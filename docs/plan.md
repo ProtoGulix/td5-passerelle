@@ -1,0 +1,22 @@
+# Plan du projet
+
+## Principes
+
+* **L'ESP32 est toujours la passerelle.** Il est le seul à dialoguer avec le calculateur. Les clients (PC, téléphone) passent par lui et ne parlent jamais directement à la K-line.
+* **Le Python sert à explorer, la logique vit dans une bibliothèque C++ unique.** Les outils Python de la phase 1 établissent la spécification du protocole. Le code définitif, qui connaît le protocole, est une seule bibliothèque C++, utilisée par le firmware.
+* **Lecture seule d'abord.** Aucune écriture vers le calculateur tant qu'elle n'a pas été validée sur un calculateur de banc (voir [securite.md](securite.md)).
+* **Les traces sont le socle des tests.** Chaque échange enregistré sur la voiture, au format décrit dans [traces/FORMAT.md](../traces/FORMAT.md), sert ensuite à tester les outils et le firmware sans véhicule.
+
+## Phases
+
+| Phase | Contenu | Critère de sortie |
+| --- | --- | --- |
+| 0 Cadrage | Cahier des charges, licences, dépôt, format des traces, contact des auteurs, tension du compte-tours VDO (la 333-045-002C est en 24 V), broche 19 à l'oscilloscope | Signal régime connu |
+| 1 Préproto PC | Câble KKL FTDI, Python en lecture seule sur la voiture (ECU NNN), spec du protocole, traces | Session stable de 30 min |
+| 2 Proto ESP32 | Transceiver K-line, alimentation provisoire, bibliothèque C++, sortie compte-tours, interface web minimale, retrait si un autre testeur est présent | Traces de la phase 1 reproduites, compte-tours fonctionnel |
+| 3 Carte dédiée | PCB KiCad format OBD, alimentation automobile (TVS, anti-inversion, abaisseur 40 V, coupure au contact), boîtier étanche | 3 mois sans incident ni décharge batterie |
+| 4 Application | Tableau de bord, défauts, enregistrement CSV, tests d'actionneurs, carnet d'entretien, écriture des réglages après validation sur calculateur de banc | Nanocom inutile pour l'entretien courant |
+| 5 Cartographie | Lecture, identification des tables, éditeur, récupération testée, écriture sur banc puis voiture | Écriture et restauration validées sur banc |
+| 6 Ouverture | Documentation, publication, extension à d'autres calculateurs | Un autre utilisateur a monté le boîtier |
+
+Le suivi de chaque phase se fait dans les jalons et les issues du dépôt GitHub.

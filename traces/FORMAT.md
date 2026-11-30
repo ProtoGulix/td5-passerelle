@@ -1,0 +1,47 @@
+# Format des traces K-line
+
+Une trace est un enregistrement des échanges entre un outil et le calculateur. Les traces servent à établir la spécification du protocole et à tester les outils et le firmware sans véhicule.
+
+## Fichier
+
+* Format **JSON Lines** : un objet JSON par ligne, encodage UTF-8, extension `.jsonl`.
+* Nom conseillé : `AAAA-MM-JJ_hhmmss_<ecu>_<description>.jsonl`, par exemple `2026-12-05_143000_NNN_ralenti.jsonl`.
+
+## Première ligne : `meta`
+
+La première ligne du fichier décrit l'enregistrement.
+
+| Champ | Type | Description |
+| --- | --- | --- |
+| `meta` | booléen | Toujours `true` : identifie la ligne d'en-tête. |
+| `format` | texte | Version du format, actuellement `"1"`. |
+| `outil` | texte | Nom de l'outil d'enregistrement. |
+| `version_outil` | texte | Version de l'outil. |
+| `port` | texte | Port série utilisé, par exemple `"COM5"`. |
+| `puce_usb` | texte | Puce de l'interface et identifiant USB, par exemple `"FT232RL 0403:6001"`. |
+| `ecu` | texte ou `null` | Référence du calculateur si elle est connue, par exemple `"NNN500250"`. |
+
+## Lignes suivantes : échanges
+
+| Champ | Type | Description |
+| --- | --- | --- |
+| `t` | texte | Horodatage ISO 8601 à la milliseconde, avec fuseau, par exemple `"2026-12-05T14:30:00.125+01:00"`. |
+| `sens` | texte | `tx` (envoyé au calculateur), `rx` (reçu), `info` (événement de l'outil), `erreur`. |
+| `hex` | texte | Octets en hexadécimal majuscule, séparés par des espaces, somme de contrôle comprise. Vide pour `info` et `erreur`. |
+| `etiquette` | texte | Libellé lisible : nom de la requête, ou message de l'événement. |
+
+## Exemple
+
+Les valeurs ci-dessous illustrent le format et ne proviennent pas d'un véhicule.
+
+```
+{"meta": true, "format": "1", "outil": "td5-trace", "version_outil": "0.1.0", "port": "COM5", "puce_usb": "FT232RL 0403:6001", "ecu": null}
+{"t": "2026-12-05T14:30:00.000+01:00", "sens": "info", "hex": "", "etiquette": "initialisation rapide"}
+{"t": "2026-12-05T14:30:00.060+01:00", "sens": "tx", "hex": "81 13 F7 81 0C", "etiquette": "StartCommunication"}
+{"t": "2026-12-05T14:30:00.120+01:00", "sens": "erreur", "hex": "", "etiquette": "pas de réponse"}
+```
+
+## Règles
+
+* L'écho de la requête relu sur la K-line n'est pas enregistré comme `rx`. S'il diffère de la requête envoyée, l'outil écrit une ligne `erreur`.
+* Une trace ne contient aucune donnée personnelle. Le VIN éventuellement lu est masqué, sauf les 3 premiers caractères.
