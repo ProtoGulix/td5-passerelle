@@ -1,6 +1,6 @@
 # Références
 
-Ce dossier contient uniquement des **sous-modules Git** pointant vers des forks, sur le compte ProtoGulix, des projets de la communauté Td5. Chaque sous-module est figé sur le commit de la branche par défaut de l'amont au moment du fork (30/11/2026).
+Ce dossier contient uniquement des **sous-modules Git** pointant vers des forks, sur le compte ProtoGulix, des projets de la communauté Td5. Chaque sous-module est figé sur le commit de la branche par défaut de l'amont au moment du fork (30/11/2026 ; 01/12/2026 pour Td5-Diagnostic-App).
 
 Ils servent à **consulter** : comprendre le protocole, comparer des trames, vérifier une conversion. **Aucun code n'en est recopié dans le reste du dépôt.** Notre code est réécrit à partir de la connaissance du protocole, documentée dans [docs/protocole-td5.md](../docs/protocole-td5.md), avec la source de chaque fait.
 
@@ -22,6 +22,7 @@ git submodule update --init
 | `LRDuinoTD5` | [BennehBoy/LRDuinoTD5](https://github.com/BennehBoy/LRDuinoTD5) | Multi-jauges STM32 + L9637D dialoguant avec l'ECU Td5 | Consultation. Licences mixtes (voir [LICENCES-TIERS.md](../LICENCES-TIERS.md)). |
 | `TD5EcuEmulator` | [BennehBoy/TD5EcuEmulator](https://github.com/BennehBoy/TD5EcuEmulator) | Émulateur d'ECU Td5 sur Arduino | Consultation uniquement : aucune licence déclarée par l'auteur. |
 | `TD5EcuEmulatorMM` | [BennehBoy/TD5EcuEmulatorMM](https://github.com/BennehBoy/TD5EcuEmulatorMM) | Émulateur d'ECU Td5 sur STM32, adapté de l'émulateur Arduino de Luca72 | Consultation uniquement : aucune licence déclarée par l'auteur. |
+| `Td5-Diagnostic-App` | [SimonRafferty/Td5-Diagnostic-App](https://github.com/SimonRafferty/Td5-Diagnostic-App) | Boîtier de diagnostic Td5 complet : firmware ESP32-S3 (C++ Arduino), application web servie en Wi-Fi, appli Android, émulation ELM327, et matériel (schéma, routage, Gerber, nomenclature, boîtier). Base matérielle et référence fonctionnelle du projet. | Consultation. Licence MIT au niveau du dépôt ; `td5comm.*` sous LGPL-2.1-or-later et `keygen.h` sous BSD-2-Clause (voir [LICENCES-TIERS.md](../LICENCES-TIERS.md)). Le firmware du projet est réécrit en Rust à partir des faits, sans copie. |
 | `td5keygen` | [pajacobson/td5keygen](https://github.com/pajacobson/td5keygen) | Générateur de clé d'accès sécurisé Td5 | Consultation. Licence BSD-2-Clause. L'algorithme n'est pas recopié dans notre documentation. |
 
 ## Règles

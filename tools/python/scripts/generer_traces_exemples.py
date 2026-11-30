@@ -71,14 +71,14 @@ class PortPerturbe(PortSimule):
 def trace_incidents():
     """Session sur le profil libre avec incidents, perte de session et réouverture.
 
-    Écritures 1 à 4 : ouverture ; 5 : défauts ; puis un cycle de 10 lectures
-    dans l'ordre de td5.donnees.REQUETES (6 à 15, 16 à 25...).
+    Écritures 1 à 4 : ouverture ; 5 : défauts ; puis un cycle de 13 lectures
+    dans l'ordre de td5.donnees.REQUETES (6 à 18, 19 à 31...).
     """
     perturbations = {
         6: "somme",      # régime, 1er cycle
         10: "tronque",   # pression collecteur et débit d'air, 1er cycle
         12: "echo",      # pédale d'accélérateur, 1er cycle
-        14: "muet", 15: "muet", 16: "muet",  # écart de régime, équilibrage, régime : session perdue, puis rouverte
+        14: "muet", 15: "muet", 16: "muet",  # écart de régime, irrégularité, EGR : session perdue, puis rouverte
     }
     port = PortPerturbe(perturbations)
     arret = threading.Event()

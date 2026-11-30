@@ -42,16 +42,19 @@ Les lectures de données utilisent le service `21` (lecture par identifiant loca
 
 | Requête | Mesures | Sources concordantes | Réserves |
 | --- | --- | --- | --- |
-| `02 21 09` | Régime (tr/min) | Ekaitza, Td5OpenDiag, TD5EcuEmulatorMM | |
-| `02 21 10` | Tension batterie (÷ 1000, V) | Ekaitza, Td5OpenDiag | |
-| `02 21 1A` | Températures liquide, air d'admission, air extérieur, carburant (÷ 10 − 273,2, °C), octets 3, 7, 11 et 15 | Ekaitza, Td5OpenDiag | Air extérieur : seulement sur les modèles EU3 selon Td5OpenDiag |
-| `02 21 0D` | Vitesse (1 octet) | Ekaitza, Td5OpenDiag, TD5Tester | Unité : km/h selon TD5Tester, mph selon un commentaire de l'émulateur |
-| `02 21 1C` | Pression collecteur absolue (÷ 100, kPa), débit d'air (÷ 10, kg/h) | Pression : Ekaitza (÷ 10 000 en bar), Td5OpenDiag. Débit : Td5OpenDiag seul | Débit : une seule lignée de sources |
-| `02 21 23` | Pression atmosphérique (÷ 100, kPa) | Ekaitza (÷ 10 000 en bar), Td5OpenDiag | |
-| `02 21 1B` | Pédale d'accélérateur, pistes 1 et 2 (÷ 1000, V) | Ekaitza, Td5OpenDiag | La suite de la réponse diffère : 4 valeurs selon Td5OpenDiag, 5 selon Ekaitza |
-| `02 21 1D` | Demande conducteur, débit injecté (÷ 100, mg/coup) | Td5OpenDiag, TD5Tester (même lignée) | Une seule lignée de sources ; 7 autres valeurs non décodées |
-| `02 21 21` | Écart de régime | Ekaitza | Signe et unité à confirmer |
-| `02 21 40` | Équilibrage des 5 injecteurs (valeurs brutes signées) | Ekaitza, Td5OpenDiag | Unité inconnue |
+| `02 21 09` | Régime (tr/min) | Ekaitza, Td5OpenDiag, TD5EcuEmulatorMM, Td5-Diagnostic-App | |
+| `02 21 10` | Tension batterie (÷ 1000, V) | Ekaitza, Td5OpenDiag, Td5-Diagnostic-App | |
+| `02 21 1A` | Températures liquide, air d'admission, air extérieur, carburant (÷ 10 − 273,2, °C), octets 3, 7, 11 et 15 | Ekaitza, Td5OpenDiag, Td5-Diagnostic-App (sauf air extérieur) | Air extérieur : seulement sur les modèles EU3 selon Td5OpenDiag. Td5-Diagnostic-App lit aux octets 5, 9 et 17 la tension des sondes (÷ 1000, V) |
+| `02 21 0D` | Vitesse (1 octet, km/h) | Ekaitza, Td5OpenDiag, TD5Tester, Td5-Diagnostic-App | Un commentaire de l'émulateur parle de mph, contredit par les autres sources |
+| `02 21 1C` | Pression collecteur absolue (÷ 100, kPa), débit d'air | Pression : Ekaitza (÷ 10 000 en bar), Td5OpenDiag, Td5-Diagnostic-App | Débit : brut ÷ 10 kg/h selon TD5Tester, brut ÷ 100 kg/h selon Td5-Diagnostic-App (facteur 10 d'écart) |
+| `02 21 23` | Pression atmosphérique (÷ 100, kPa) | Ekaitza (÷ 10 000 en bar), Td5OpenDiag, Td5-Diagnostic-App | |
+| `02 21 1B` | Pédale d'accélérateur : pistes 1, 2 et 3 (÷ 1000, V) aux octets 3, 5 et 7, alimentation 5 V aux octets 11-12 | Ekaitza, Td5-Diagnostic-App | Td5OpenDiag lit la piste 3 en % et l'alimentation aux octets 9-10 |
+| `02 21 1D` | Demande conducteur (signée), débit injecté (÷ 100, mg/coup) | Td5OpenDiag, TD5Tester, Td5-Diagnostic-App | Limites de fumée et de couple (octets 13 et 15) : ordre inversé entre TD5Tester et Td5-Diagnostic-App, non décodées |
+| `02 21 21` | Écart de régime au ralenti (signé, tr/min) | Ekaitza, Td5-Diagnostic-App | |
+| `02 21 40` | Irrégularité des 5 cylindres (signée, tr/min) | Ekaitza, Td5OpenDiag, Td5-Diagnostic-App | |
+| `02 21 37` | Vanne EGR (÷ 100, %) | Td5-Diagnostic-App | Une seule source, marquée à vérifier par son auteur |
+| `02 21 38` | Wastegate (÷ 100, %) | Td5-Diagnostic-App | Une seule source, marquée à vérifier par son auteur |
+| `02 21 45` | Volet d'admission EGR (÷ 100, %) | Td5-Diagnostic-App | Une seule source |
 
 Réponses relevées sur un calculateur de banc, d'après `TD5EcuEmulatorMM/TD5EcuEmulatorMM.ino` et son README (« sniffed from real ECU on bench ») :
 
@@ -65,9 +68,9 @@ Réponses relevées sur un calculateur de banc, d'après `TD5EcuEmulatorMM/TD5Ec
 | `02 21 23` | `06 61 23 27 70 27 45 8D` | 100,96 kPa |
 | `02 21 1D` | `14 61 1D FE 0C 75 30 11 3E 50 50 00 00 0F A0 00 00 15 7C 00 28 98` | demande −5,00, débit 205,6 mg/coup ; l'auteur de l'émulateur indique avoir réglé lui-même le débit injecté, et ces valeurs ne décrivent pas un moteur en marche |
 
-L'émulateur ne répond pas à `02 21 1B`, `02 21 21` ni `02 21 40`. Ces réponses alimentent le profil `emulateur` du simulateur de `tools/python`.
+L'émulateur ne répond pas à `02 21 1B`, `02 21 21`, `02 21 40`, `02 21 37`, `02 21 38` ni `02 21 45`. Ces réponses alimentent le profil `emulateur` du simulateur de `tools/python`.
 
-Hors liste blanche, connues des sources mais non utilisées : `02 21 20` (envoyée par l'émulateur et LRDuinoTD5 avant les lectures d'injection, rôle inconnu), `02 21 1E` (entrées), `02 21 32` (variante de cartographie), `02 1A 87` (VIN), `02 1A 9A` (type d'ECU), `02 21 37` et `02 21 38` (modules EGR, admission, wastegate), et les tests d'actionneurs `03 30 …` / `03 31 …`, qui sont des commandes.
+Hors liste blanche, connues des sources mais non utilisées : `02 21 20` (envoyée par l'émulateur et LRDuinoTD5 avant les lectures d'injection, rôle inconnu), `02 21 1E` (contacteurs : frein, embrayage, régulateur, contact ; carte de bits décodée par Td5-Diagnostic-App), `02 21 36` (relais : pompe, préchauffage, ventilateur, voyant moteur ; idem), `02 21 32` (nom de cartographie), `02 1A 87` (VIN), `02 1A 9A` (type d'ECU), et les commandes `03 30 …` / `03 31 …` (tests d'actionneurs). Td5-Diagnostic-App espace ses requêtes d'au moins 55 ms et envoie `02 3E 01` pour maintenir la session.
 
 ## Défauts
 
@@ -84,4 +87,5 @@ Hors liste blanche, connues des sources mais non utilisées : `02 21 20` (envoy�
 * Délais entre trames et temps de réponse maximal du calculateur : à mesurer sur nos traces. Valeurs de départ de l'outil Python : 10 ms avant chaque requête et 100 ms entre les étapes de l'ouverture de session, reprises d'`Ekaitza_Itzali/main.py`.
 * Maintien de session : `LRDuinoTD5/td5comm.cpp` envoie périodiquement `02 3E 01` (keep alive). Cette trame est hors liste blanche ; on vérifiera d'abord si la lecture continue suffit à garder la session ouverte pendant 30 minutes.
 * Différences de protocole entre calculateurs MSB et NNN : à établir.
-* Mesures marquées à vérifier dans [docs/donnees/mesures-td5.csv](donnees/mesures-td5.csv) : unité de la vitesse, débit d'air, suite de la réponse pédale, injection, écart de régime, unité de l'équilibrage. À confirmer sur la voiture, idéalement en comparant avec la Nanocom.
+* Mesures marquées à vérifier dans [docs/donnees/mesures-td5.csv](donnees/mesures-td5.csv) : facteur du débit d'air, EGR, wastegate, volet d'admission EGR, air extérieur. À confirmer sur la voiture, idéalement en comparant avec la Nanocom.
+* Délai entre requêtes : 10 ms dans l'outil Python (d'après Ekaitza), au moins 55 ms dans Td5-Diagnostic-App. À mesurer sur la voiture.

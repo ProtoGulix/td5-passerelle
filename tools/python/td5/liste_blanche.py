@@ -22,6 +22,9 @@ LECTURE_INJECTION = bytes.fromhex("02 21 1D")
 LECTURE_ERREUR_REGIME = bytes.fromhex("02 21 21")
 LECTURE_PRESSION_ATMOSPHERIQUE = bytes.fromhex("02 21 23")
 LECTURE_EQUILIBRAGE = bytes.fromhex("02 21 40")
+LECTURE_EGR = bytes.fromhex("02 21 37")
+LECTURE_WASTEGATE = bytes.fromhex("02 21 38")
+LECTURE_EGR_ADMISSION = bytes.fromhex("02 21 45")
 #: Lecture des défauts : ajoutée le 30/11/2026, lecture seule (docs/securite.md).
 LECTURE_DEFAUTS = bytes.fromhex("02 21 3B")
 
@@ -39,7 +42,10 @@ TRAMES_FIXES = {
     LECTURE_INJECTION: "Lecture injection",
     LECTURE_ERREUR_REGIME: "Lecture écart de régime",
     LECTURE_PRESSION_ATMOSPHERIQUE: "Lecture pression atmosphérique",
-    LECTURE_EQUILIBRAGE: "Lecture équilibrage des injecteurs",
+    LECTURE_EQUILIBRAGE: "Lecture irrégularité des cylindres",
+    LECTURE_EGR: "Lecture vanne EGR",
+    LECTURE_WASTEGATE: "Lecture wastegate",
+    LECTURE_EGR_ADMISSION: "Lecture volet d'admission EGR",
     LECTURE_DEFAUTS: "Lecture des défauts",
 }
 

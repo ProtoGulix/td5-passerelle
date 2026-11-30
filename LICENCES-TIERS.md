@@ -18,6 +18,7 @@ Ce document n'est pas un avis juridique.
 | LRDuinoTD5 | [BennehBoy/LRDuinoTD5](https://github.com/BennehBoy/LRDuinoTD5) | [ProtoGulix/LRDuinoTD5](https://github.com/ProtoGulix/LRDuinoTD5) | `fcf94d6bb664e4274af311da42e20115a3722f37` | Beerware (README) | LGPL-2.1-or-later (`td5comm.cpp`, `td5comm.h`, sans titulaire nommé) ; BSD-2-Clause (`keygen.h`, paul@discotd5.com) | Juridiquement compatible, mais licences contradictoires et titulaires incertains : pas de reprise, réécriture. |
 | TD5EcuEmulator | [BennehBoy/TD5EcuEmulator](https://github.com/BennehBoy/TD5EcuEmulator) | [ProtoGulix/TD5EcuEmulator](https://github.com/ProtoGulix/TD5EcuEmulator) | `0b6ebc9c04fdb110841065decd7eec335845c242` | Aucune | « public domain » hérité d'un exemple Arduino (`TD5EcuEmulator.ino`) ; LGPL-2.1-or-later (`SoftwareSerialEx/`) | Consultation uniquement. |
 | TD5EcuEmulatorMM | [BennehBoy/TD5EcuEmulatorMM](https://github.com/BennehBoy/TD5EcuEmulatorMM) | [ProtoGulix/TD5EcuEmulatorMM](https://github.com/ProtoGulix/TD5EcuEmulatorMM) | `e79d8dbbe9200c717e35d585b87949ac027fb588` | Aucune | « public domain » hérité d'un exemple Arduino (`TD5EcuEmulatorMM.ino`) | Consultation uniquement. |
+| Td5-Diagnostic-App | [SimonRafferty/Td5-Diagnostic-App](https://github.com/SimonRafferty/Td5-Diagnostic-App) | [ProtoGulix/Td5-Diagnostic-App](https://github.com/ProtoGulix/Td5-Diagnostic-App) | `1233bd56d955fe74ee2cfbf3d7fcf6922888eeec` | MIT, Copyright (c) 2026 Simon Rafferty | `Firmware/Td5_Diagnostic/td5comm.cpp`, `td5comm.h` : LGPL-2.1-or-later (sans titulaire nommé, code issu de LRDuinoTD5 et td5opencom) ; `keygen.h` : BSD-2-Clause (paul@discotd5.com) ; matériel (`Hardware/`) sous la licence MIT du dépôt | Réutilisation possible dans un projet GPL-3.0 : MIT et BSD avec conservation des notices ; pour `td5comm.*`, mêmes réserves que LRDuinoTD5. Le projet réécrit le firmware en Rust à partir des faits ; le matériel peut être repris en citant l'auteur. |
 | td5keygen | [pajacobson/td5keygen](https://github.com/pajacobson/td5keygen) | [ProtoGulix/td5keygen](https://github.com/ProtoGulix/td5keygen) | `dcaa338e5bf56accc9ba4a312cc160d3019aa498` | BSD-2-Clause, Copyright (c) 2017 paul@discotd5.com | BSD-2-Clause dans tous les fichiers ; `keytool.py` et `table_generator.c` mentionnent aussi Xabier Garmendia | Réutilisation possible dans un projet GPL-3.0, avec conservation de la notice BSD. |
 
 ## Détail par projet
@@ -66,6 +67,13 @@ Td5OpenDiag-android partage l'historique Git de TD5Tester (premier commit de Hai
 
 Le fichier LICENSE est la GPL-3.0. Aucun en-tête ne précise « or later ». Par prudence, on considère donc la GPL-3.0 seule.
 
+### Td5-Diagnostic-App
+
+* Le fichier LICENSE du dépôt est la licence MIT (Copyright (c) 2026 Simon Rafferty). Elle couvre l'application, les outils et le matériel (`Hardware/` : schéma, routage Altium, Gerber, nomenclature, boîtier).
+* Le cœur du dialogue K-line, `Firmware/Td5_Diagnostic/td5comm.cpp` et `td5comm.h`, garde l'en-tête LGPL-2.1-or-later de LRDuinoTD5 et td5opencom ; un commentaire mentionne la correction d'un bug du code de Luca72. `keygen.h` garde l'en-tête BSD-2-Clause de DiscoTd5. La mention MIT ne s'applique donc pas à ces fichiers.
+* Le README du dépôt ne cite pas ces sources ; elles apparaissent seulement dans le code.
+* **Usage par le projet** : référence fonctionnelle et base matérielle. Le firmware de Td5 Passerelle est écrit en Rust à partir des faits de protocole ; aucun fichier n'est copié. Les décodages qu'il confirme sont cités dans [docs/donnees/mesures-td5.csv](docs/donnees/mesures-td5.csv).
+
 ### td5keygen
 
 Tout le dépôt est sous BSD-2-Clause, Copyright (c) 2017 paul@discotd5.com. `keytool.py` et `table_generator.c` mentionnent aussi Xabier Garmendia (EA2EGA). L'algorithme est le résultat d'un désassemblage du code de l'ECU, réalisé par OffTrack selon le README d'Ekaitza_Itzali. Par choix, **l'algorithme de clé n'est recopié ni dans notre documentation ni dans notre code** tant que la question n'est pas tranchée.
@@ -78,6 +86,7 @@ Tout le dépôt est sous BSD-2-Clause, Copyright (c) 2017 paul@discotd5.com. `ke
 | LRDuinoTD5 et td5opencomstm32 (`td5comm.*`, etc.) | Licences contradictoires (Beerware, LGPL, domaine public), titulaires non nommés, code issu de td5opencom | **Réécriture**. |
 | TD5EcuEmulator, TD5EcuEmulatorMM | Aucune licence : tous droits réservés | **Réécriture** de notre propre émulateur de banc. |
 | td5keygen et `keygen.h` | Compatible (BSD-2). Reste une question de prudence sur la publication de l'algorithme | **Isolement** dans un module séparé conservant la notice BSD, ou réécriture. |
+| Td5-Diagnostic-App | Compatible (MIT, BSD-2) ; `td5comm.*` comme LRDuinoTD5 | **Réécriture** en Rust ; reprise du matériel avec citation de l'auteur. |
 | Td5MapEditor | Compatible, mais l'ensemble deviendrait GPL-3.0 seule | **Isolement** dans un outil séparé. |
 | TD5Tester, Td5OpenDiag-android | Compatible (Apache-2.0 vers GPL-3.0) | Aucune démarche nécessaire : conserver la notice. |
 

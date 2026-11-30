@@ -1,69 +1,75 @@
 {"meta": true, "format": "1", "outil": "td5-outils", "version_outil": "0.1.0", "port": "simulateur (libre, incidents)", "puce_usb": "aucune (simulateur)", "ecu": null}
-{"t": "2026-11-30T13:36:58.741+01:00", "sens": "info", "hex": "", "etiquette": "initialisation rapide"}
-{"t": "2026-11-30T13:36:59.101+01:00", "sens": "tx", "hex": "81 13 F7 81 0C", "etiquette": "StartCommunication"}
-{"t": "2026-11-30T13:36:59.101+01:00", "sens": "rx", "hex": "03 C1 57 8F AA", "etiquette": "Réponse : StartCommunication"}
-{"t": "2026-11-30T13:36:59.212+01:00", "sens": "tx", "hex": "02 10 A0 B2", "etiquette": "StartDiagnosticSession"}
-{"t": "2026-11-30T13:36:59.212+01:00", "sens": "rx", "hex": "01 50 51", "etiquette": "Réponse : StartDiagnosticSession"}
-{"t": "2026-11-30T13:36:59.322+01:00", "sens": "tx", "hex": "02 27 01 2A", "etiquette": "Demande de seed"}
-{"t": "2026-11-30T13:36:59.322+01:00", "sens": "rx", "hex": "04 67 01 12 34 B2", "etiquette": "Réponse : Demande de seed"}
-{"t": "2026-11-30T13:36:59.432+01:00", "sens": "tx", "hex": "04 27 02 00 00 2D", "etiquette": "Envoi de la clé"}
-{"t": "2026-11-30T13:36:59.432+01:00", "sens": "rx", "hex": "02 67 02 6B", "etiquette": "Réponse : Envoi de la clé"}
-{"t": "2026-11-30T13:36:59.433+01:00", "sens": "info", "hex": "", "etiquette": "session ouverte"}
-{"t": "2026-11-30T13:36:59.443+01:00", "sens": "tx", "hex": "02 21 3B 5E", "etiquette": "Lecture des défauts"}
-{"t": "2026-11-30T13:36:59.443+01:00", "sens": "rx", "hex": "25 61 3B 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 CA", "etiquette": "Réponse : Lecture des défauts"}
-{"t": "2026-11-30T13:36:59.454+01:00", "sens": "tx", "hex": "02 21 09 2C", "etiquette": "Lecture régime"}
-{"t": "2026-11-30T13:36:59.454+01:00", "sens": "erreur", "hex": "04 61 09 03 20 6E", "etiquette": "somme de contrôle fausse dans la réponse à Lecture régime", "code": "somme_fausse"}
-{"t": "2026-11-30T13:36:59.464+01:00", "sens": "tx", "hex": "02 21 10 33", "etiquette": "Lecture tension batterie"}
-{"t": "2026-11-30T13:36:59.464+01:00", "sens": "rx", "hex": "06 61 10 36 4C 36 4C 7B", "etiquette": "Réponse : Lecture tension batterie"}
-{"t": "2026-11-30T13:36:59.474+01:00", "sens": "tx", "hex": "02 21 1A 3D", "etiquette": "Lecture températures"}
-{"t": "2026-11-30T13:36:59.474+01:00", "sens": "rx", "hex": "12 61 1A 0B 74 00 00 0B 74 00 00 0B 74 00 00 0B 74 00 00 89", "etiquette": "Réponse : Lecture températures"}
-{"t": "2026-11-30T13:36:59.484+01:00", "sens": "tx", "hex": "02 21 0D 30", "etiquette": "Lecture vitesse"}
-{"t": "2026-11-30T13:36:59.484+01:00", "sens": "rx", "hex": "03 61 0D 00 71", "etiquette": "Réponse : Lecture vitesse"}
-{"t": "2026-11-30T13:36:59.495+01:00", "sens": "tx", "hex": "02 21 1C 3F", "etiquette": "Lecture pression collecteur et débit d'air"}
-{"t": "2026-11-30T13:36:59.495+01:00", "sens": "erreur", "hex": "0A 61 1C 27 D8 27 88 00 FA 00", "etiquette": "réponse incomplète à Lecture pression collecteur et débit d'air", "code": "reponse_incomplete"}
-{"t": "2026-11-30T13:36:59.505+01:00", "sens": "tx", "hex": "02 21 23 46", "etiquette": "Lecture pression atmosphérique"}
-{"t": "2026-11-30T13:36:59.505+01:00", "sens": "rx", "hex": "06 61 23 27 88 27 88 E8", "etiquette": "Réponse : Lecture pression atmosphérique"}
-{"t": "2026-11-30T13:36:59.515+01:00", "sens": "tx", "hex": "02 21 1B 3E", "etiquette": "Lecture pédale d'accélérateur"}
-{"t": "2026-11-30T13:36:59.515+01:00", "sens": "erreur", "hex": "FD 21 1B 3E", "etiquette": "écho incorrect pour Lecture pédale d'accélérateur", "code": "echo_incorrect"}
-{"t": "2026-11-30T13:36:59.525+01:00", "sens": "tx", "hex": "02 21 1D 40", "etiquette": "Lecture injection"}
-{"t": "2026-11-30T13:36:59.525+01:00", "sens": "rx", "hex": "14 61 1D 00 00 00 00 00 00 03 34 00 00 00 00 00 00 00 00 00 00 C9", "etiquette": "Réponse : Lecture injection"}
-{"t": "2026-11-30T13:36:59.535+01:00", "sens": "tx", "hex": "02 21 21 44", "etiquette": "Lecture écart de régime"}
-{"t": "2026-11-30T13:36:59.536+01:00", "sens": "erreur", "hex": "", "etiquette": "pas de réponse à Lecture écart de régime", "code": "pas_de_reponse"}
-{"t": "2026-11-30T13:36:59.546+01:00", "sens": "tx", "hex": "02 21 40 63", "etiquette": "Lecture équilibrage des injecteurs"}
-{"t": "2026-11-30T13:36:59.546+01:00", "sens": "erreur", "hex": "", "etiquette": "pas de réponse à Lecture équilibrage des injecteurs", "code": "pas_de_reponse"}
-{"t": "2026-11-30T13:36:59.556+01:00", "sens": "tx", "hex": "02 21 09 2C", "etiquette": "Lecture régime"}
-{"t": "2026-11-30T13:36:59.556+01:00", "sens": "erreur", "hex": "", "etiquette": "pas de réponse à Lecture régime", "code": "pas_de_reponse"}
-{"t": "2026-11-30T13:36:59.556+01:00", "sens": "erreur", "hex": "", "etiquette": "session interrompue : 3 erreurs consécutives, dernière : pas de réponse à Lecture régime", "code": "session_interrompue"}
-{"t": "2026-11-30T13:36:59.556+01:00", "sens": "info", "hex": "", "etiquette": "initialisation rapide"}
-{"t": "2026-11-30T13:36:59.917+01:00", "sens": "tx", "hex": "81 13 F7 81 0C", "etiquette": "StartCommunication"}
-{"t": "2026-11-30T13:36:59.917+01:00", "sens": "rx", "hex": "03 C1 57 8F AA", "etiquette": "Réponse : StartCommunication"}
-{"t": "2026-11-30T13:37:00.027+01:00", "sens": "tx", "hex": "02 10 A0 B2", "etiquette": "StartDiagnosticSession"}
-{"t": "2026-11-30T13:37:00.027+01:00", "sens": "rx", "hex": "01 50 51", "etiquette": "Réponse : StartDiagnosticSession"}
-{"t": "2026-11-30T13:37:00.138+01:00", "sens": "tx", "hex": "02 27 01 2A", "etiquette": "Demande de seed"}
-{"t": "2026-11-30T13:37:00.138+01:00", "sens": "rx", "hex": "04 67 01 12 34 B2", "etiquette": "Réponse : Demande de seed"}
-{"t": "2026-11-30T13:37:00.248+01:00", "sens": "tx", "hex": "04 27 02 00 00 2D", "etiquette": "Envoi de la clé"}
-{"t": "2026-11-30T13:37:00.249+01:00", "sens": "rx", "hex": "02 67 02 6B", "etiquette": "Réponse : Envoi de la clé"}
-{"t": "2026-11-30T13:37:00.249+01:00", "sens": "info", "hex": "", "etiquette": "session ouverte"}
-{"t": "2026-11-30T13:37:00.259+01:00", "sens": "tx", "hex": "02 21 3B 5E", "etiquette": "Lecture des défauts"}
-{"t": "2026-11-30T13:37:00.260+01:00", "sens": "rx", "hex": "25 61 3B 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 CA", "etiquette": "Réponse : Lecture des défauts"}
-{"t": "2026-11-30T13:37:00.270+01:00", "sens": "tx", "hex": "02 21 09 2C", "etiquette": "Lecture régime"}
-{"t": "2026-11-30T13:37:00.271+01:00", "sens": "rx", "hex": "04 61 09 03 20 91", "etiquette": "Réponse : Lecture régime"}
-{"t": "2026-11-30T13:37:00.281+01:00", "sens": "tx", "hex": "02 21 10 33", "etiquette": "Lecture tension batterie"}
-{"t": "2026-11-30T13:37:00.282+01:00", "sens": "rx", "hex": "06 61 10 36 4C 36 4C 7B", "etiquette": "Réponse : Lecture tension batterie"}
-{"t": "2026-11-30T13:37:00.292+01:00", "sens": "tx", "hex": "02 21 1A 3D", "etiquette": "Lecture températures"}
-{"t": "2026-11-30T13:37:00.292+01:00", "sens": "rx", "hex": "12 61 1A 0B 74 00 00 0B 74 00 00 0B 74 00 00 0B 74 00 00 89", "etiquette": "Réponse : Lecture températures"}
-{"t": "2026-11-30T13:37:00.303+01:00", "sens": "tx", "hex": "02 21 0D 30", "etiquette": "Lecture vitesse"}
-{"t": "2026-11-30T13:37:00.303+01:00", "sens": "rx", "hex": "03 61 0D 00 71", "etiquette": "Réponse : Lecture vitesse"}
-{"t": "2026-11-30T13:37:00.314+01:00", "sens": "tx", "hex": "02 21 1C 3F", "etiquette": "Lecture pression collecteur et débit d'air"}
-{"t": "2026-11-30T13:37:00.314+01:00", "sens": "rx", "hex": "0A 61 1C 27 D8 27 88 00 FA 00 00 2F", "etiquette": "Réponse : Lecture pression collecteur et débit d'air"}
-{"t": "2026-11-30T13:37:00.325+01:00", "sens": "tx", "hex": "02 21 23 46", "etiquette": "Lecture pression atmosphérique"}
-{"t": "2026-11-30T13:37:00.325+01:00", "sens": "rx", "hex": "06 61 23 27 88 27 88 E8", "etiquette": "Réponse : Lecture pression atmosphérique"}
-{"t": "2026-11-30T13:37:00.336+01:00", "sens": "tx", "hex": "02 21 1B 3E", "etiquette": "Lecture pédale d'accélérateur"}
-{"t": "2026-11-30T13:37:00.336+01:00", "sens": "rx", "hex": "0A 61 1B 02 EE 10 9A 00 00 13 88 BB", "etiquette": "Réponse : Lecture pédale d'accélérateur"}
-{"t": "2026-11-30T13:37:00.346+01:00", "sens": "tx", "hex": "02 21 1D 40", "etiquette": "Lecture injection"}
-{"t": "2026-11-30T13:37:00.346+01:00", "sens": "rx", "hex": "14 61 1D 00 00 00 00 00 00 03 34 00 00 00 00 00 00 00 00 00 00 C9", "etiquette": "Réponse : Lecture injection"}
-{"t": "2026-11-30T13:37:00.356+01:00", "sens": "tx", "hex": "02 21 21 44", "etiquette": "Lecture écart de régime"}
-{"t": "2026-11-30T13:37:00.357+01:00", "sens": "rx", "hex": "04 61 21 00 00 86", "etiquette": "Réponse : Lecture écart de régime"}
-{"t": "2026-11-30T13:37:00.367+01:00", "sens": "tx", "hex": "02 21 40 63", "etiquette": "Lecture équilibrage des injecteurs"}
-{"t": "2026-11-30T13:37:00.367+01:00", "sens": "rx", "hex": "0C 61 40 FF F4 00 08 00 03 FF FB 00 06 AB", "etiquette": "Réponse : Lecture équilibrage des injecteurs"}
-{"t": "2026-11-30T13:37:00.367+01:00", "sens": "info", "hex": "", "etiquette": "fin"}
+{"t": "2026-11-30T14:26:35.001+01:00", "sens": "info", "hex": "", "etiquette": "initialisation rapide"}
+{"t": "2026-11-30T14:26:35.434+01:00", "sens": "tx", "hex": "81 13 F7 81 0C", "etiquette": "StartCommunication"}
+{"t": "2026-11-30T14:26:35.437+01:00", "sens": "rx", "hex": "03 C1 57 8F AA", "etiquette": "Réponse : StartCommunication"}
+{"t": "2026-11-30T14:26:35.607+01:00", "sens": "tx", "hex": "02 10 A0 B2", "etiquette": "StartDiagnosticSession"}
+{"t": "2026-11-30T14:26:35.608+01:00", "sens": "rx", "hex": "01 50 51", "etiquette": "Réponse : StartDiagnosticSession"}
+{"t": "2026-11-30T14:26:35.724+01:00", "sens": "tx", "hex": "02 27 01 2A", "etiquette": "Demande de seed"}
+{"t": "2026-11-30T14:26:35.724+01:00", "sens": "rx", "hex": "04 67 01 12 34 B2", "etiquette": "Réponse : Demande de seed"}
+{"t": "2026-11-30T14:26:35.900+01:00", "sens": "tx", "hex": "04 27 02 00 00 2D", "etiquette": "Envoi de la clé"}
+{"t": "2026-11-30T14:26:35.900+01:00", "sens": "rx", "hex": "02 67 02 6B", "etiquette": "Réponse : Envoi de la clé"}
+{"t": "2026-11-30T14:26:35.901+01:00", "sens": "info", "hex": "", "etiquette": "session ouverte"}
+{"t": "2026-11-30T14:26:35.938+01:00", "sens": "tx", "hex": "02 21 3B 5E", "etiquette": "Lecture des défauts"}
+{"t": "2026-11-30T14:26:35.939+01:00", "sens": "rx", "hex": "25 61 3B 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 CA", "etiquette": "Réponse : Lecture des défauts"}
+{"t": "2026-11-30T14:26:35.989+01:00", "sens": "tx", "hex": "02 21 09 2C", "etiquette": "Lecture régime"}
+{"t": "2026-11-30T14:26:35.990+01:00", "sens": "erreur", "hex": "04 61 09 03 20 6E", "etiquette": "somme de contrôle fausse dans la réponse à Lecture régime", "code": "somme_fausse"}
+{"t": "2026-11-30T14:26:36.004+01:00", "sens": "tx", "hex": "02 21 10 33", "etiquette": "Lecture tension batterie"}
+{"t": "2026-11-30T14:26:36.005+01:00", "sens": "rx", "hex": "06 61 10 36 4C 36 4C 7B", "etiquette": "Réponse : Lecture tension batterie"}
+{"t": "2026-11-30T14:26:36.052+01:00", "sens": "tx", "hex": "02 21 1A 3D", "etiquette": "Lecture températures"}
+{"t": "2026-11-30T14:26:36.052+01:00", "sens": "rx", "hex": "12 61 1A 0B 74 00 00 0B 74 00 00 0B 74 00 00 0B 74 00 00 89", "etiquette": "Réponse : Lecture températures"}
+{"t": "2026-11-30T14:26:36.087+01:00", "sens": "tx", "hex": "02 21 0D 30", "etiquette": "Lecture vitesse"}
+{"t": "2026-11-30T14:26:36.087+01:00", "sens": "rx", "hex": "03 61 0D 00 71", "etiquette": "Réponse : Lecture vitesse"}
+{"t": "2026-11-30T14:26:36.138+01:00", "sens": "tx", "hex": "02 21 1C 3F", "etiquette": "Lecture pression collecteur et débit d'air"}
+{"t": "2026-11-30T14:26:36.139+01:00", "sens": "erreur", "hex": "0A 61 1C 27 D8 27 88 00 FA 00", "etiquette": "réponse incomplète à Lecture pression collecteur et débit d'air", "code": "reponse_incomplete"}
+{"t": "2026-11-30T14:26:36.169+01:00", "sens": "tx", "hex": "02 21 23 46", "etiquette": "Lecture pression atmosphérique"}
+{"t": "2026-11-30T14:26:36.169+01:00", "sens": "rx", "hex": "06 61 23 27 88 27 88 E8", "etiquette": "Réponse : Lecture pression atmosphérique"}
+{"t": "2026-11-30T14:26:36.217+01:00", "sens": "tx", "hex": "02 21 1B 3E", "etiquette": "Lecture pédale d'accélérateur"}
+{"t": "2026-11-30T14:26:36.218+01:00", "sens": "erreur", "hex": "FD 21 1B 3E", "etiquette": "écho incorrect pour Lecture pédale d'accélérateur", "code": "echo_incorrect"}
+{"t": "2026-11-30T14:26:36.242+01:00", "sens": "tx", "hex": "02 21 1D 40", "etiquette": "Lecture injection"}
+{"t": "2026-11-30T14:26:36.242+01:00", "sens": "rx", "hex": "14 61 1D 00 00 00 00 00 00 03 34 00 00 00 00 00 00 00 00 00 00 C9", "etiquette": "Réponse : Lecture injection"}
+{"t": "2026-11-30T14:26:36.291+01:00", "sens": "tx", "hex": "02 21 21 44", "etiquette": "Lecture écart de régime"}
+{"t": "2026-11-30T14:26:36.292+01:00", "sens": "erreur", "hex": "", "etiquette": "pas de réponse à Lecture écart de régime", "code": "pas_de_reponse"}
+{"t": "2026-11-30T14:26:36.365+01:00", "sens": "tx", "hex": "02 21 40 63", "etiquette": "Lecture irrégularité des cylindres"}
+{"t": "2026-11-30T14:26:36.365+01:00", "sens": "erreur", "hex": "", "etiquette": "pas de réponse à Lecture irrégularité des cylindres", "code": "pas_de_reponse"}
+{"t": "2026-11-30T14:26:36.414+01:00", "sens": "tx", "hex": "02 21 37 5A", "etiquette": "Lecture vanne EGR"}
+{"t": "2026-11-30T14:26:36.414+01:00", "sens": "erreur", "hex": "", "etiquette": "pas de réponse à Lecture vanne EGR", "code": "pas_de_reponse"}
+{"t": "2026-11-30T14:26:36.414+01:00", "sens": "erreur", "hex": "", "etiquette": "session interrompue : 3 erreurs consécutives, dernière : pas de réponse à Lecture vanne EGR", "code": "session_interrompue"}
+{"t": "2026-11-30T14:26:36.415+01:00", "sens": "info", "hex": "", "etiquette": "initialisation rapide"}
+{"t": "2026-11-30T14:26:36.906+01:00", "sens": "tx", "hex": "81 13 F7 81 0C", "etiquette": "StartCommunication"}
+{"t": "2026-11-30T14:26:36.906+01:00", "sens": "rx", "hex": "03 C1 57 8F AA", "etiquette": "Réponse : StartCommunication"}
+{"t": "2026-11-30T14:26:37.168+01:00", "sens": "tx", "hex": "02 10 A0 B2", "etiquette": "StartDiagnosticSession"}
+{"t": "2026-11-30T14:26:37.169+01:00", "sens": "rx", "hex": "01 50 51", "etiquette": "Réponse : StartDiagnosticSession"}
+{"t": "2026-11-30T14:26:37.330+01:00", "sens": "tx", "hex": "02 27 01 2A", "etiquette": "Demande de seed"}
+{"t": "2026-11-30T14:26:37.330+01:00", "sens": "rx", "hex": "04 67 01 12 34 B2", "etiquette": "Réponse : Demande de seed"}
+{"t": "2026-11-30T14:26:37.497+01:00", "sens": "tx", "hex": "04 27 02 00 00 2D", "etiquette": "Envoi de la clé"}
+{"t": "2026-11-30T14:26:37.497+01:00", "sens": "rx", "hex": "02 67 02 6B", "etiquette": "Réponse : Envoi de la clé"}
+{"t": "2026-11-30T14:26:37.497+01:00", "sens": "info", "hex": "", "etiquette": "session ouverte"}
+{"t": "2026-11-30T14:26:37.564+01:00", "sens": "tx", "hex": "02 21 3B 5E", "etiquette": "Lecture des défauts"}
+{"t": "2026-11-30T14:26:37.565+01:00", "sens": "rx", "hex": "25 61 3B 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 CA", "etiquette": "Réponse : Lecture des défauts"}
+{"t": "2026-11-30T14:26:37.613+01:00", "sens": "tx", "hex": "02 21 09 2C", "etiquette": "Lecture régime"}
+{"t": "2026-11-30T14:26:37.613+01:00", "sens": "rx", "hex": "04 61 09 03 20 91", "etiquette": "Réponse : Lecture régime"}
+{"t": "2026-11-30T14:26:37.642+01:00", "sens": "tx", "hex": "02 21 10 33", "etiquette": "Lecture tension batterie"}
+{"t": "2026-11-30T14:26:37.645+01:00", "sens": "rx", "hex": "06 61 10 36 4C 36 4C 7B", "etiquette": "Réponse : Lecture tension batterie"}
+{"t": "2026-11-30T14:26:37.667+01:00", "sens": "tx", "hex": "02 21 1A 3D", "etiquette": "Lecture températures"}
+{"t": "2026-11-30T14:26:37.667+01:00", "sens": "rx", "hex": "12 61 1A 0B 74 00 00 0B 74 00 00 0B 74 00 00 0B 74 00 00 89", "etiquette": "Réponse : Lecture températures"}
+{"t": "2026-11-30T14:26:37.683+01:00", "sens": "tx", "hex": "02 21 0D 30", "etiquette": "Lecture vitesse"}
+{"t": "2026-11-30T14:26:37.685+01:00", "sens": "rx", "hex": "03 61 0D 00 71", "etiquette": "Réponse : Lecture vitesse"}
+{"t": "2026-11-30T14:26:37.696+01:00", "sens": "tx", "hex": "02 21 1C 3F", "etiquette": "Lecture pression collecteur et débit d'air"}
+{"t": "2026-11-30T14:26:37.697+01:00", "sens": "rx", "hex": "0A 61 1C 27 D8 27 88 00 FA 00 00 2F", "etiquette": "Réponse : Lecture pression collecteur et débit d'air"}
+{"t": "2026-11-30T14:26:37.707+01:00", "sens": "tx", "hex": "02 21 23 46", "etiquette": "Lecture pression atmosphérique"}
+{"t": "2026-11-30T14:26:37.708+01:00", "sens": "rx", "hex": "06 61 23 27 88 27 88 E8", "etiquette": "Réponse : Lecture pression atmosphérique"}
+{"t": "2026-11-30T14:26:37.722+01:00", "sens": "tx", "hex": "02 21 1B 3E", "etiquette": "Lecture pédale d'accélérateur"}
+{"t": "2026-11-30T14:26:37.723+01:00", "sens": "rx", "hex": "0C 61 1B 02 EE 10 9A 00 00 00 00 13 88 BD", "etiquette": "Réponse : Lecture pédale d'accélérateur"}
+{"t": "2026-11-30T14:26:37.733+01:00", "sens": "tx", "hex": "02 21 1D 40", "etiquette": "Lecture injection"}
+{"t": "2026-11-30T14:26:37.734+01:00", "sens": "rx", "hex": "14 61 1D 00 00 00 00 00 00 03 34 00 00 00 00 00 00 00 00 00 00 C9", "etiquette": "Réponse : Lecture injection"}
+{"t": "2026-11-30T14:26:37.753+01:00", "sens": "tx", "hex": "02 21 21 44", "etiquette": "Lecture écart de régime"}
+{"t": "2026-11-30T14:26:37.753+01:00", "sens": "rx", "hex": "04 61 21 00 00 86", "etiquette": "Réponse : Lecture écart de régime"}
+{"t": "2026-11-30T14:26:37.768+01:00", "sens": "tx", "hex": "02 21 40 63", "etiquette": "Lecture irrégularité des cylindres"}
+{"t": "2026-11-30T14:26:37.768+01:00", "sens": "rx", "hex": "0C 61 40 FF F4 00 08 00 03 FF FB 00 06 AB", "etiquette": "Réponse : Lecture irrégularité des cylindres"}
+{"t": "2026-11-30T14:26:37.779+01:00", "sens": "tx", "hex": "02 21 37 5A", "etiquette": "Lecture vanne EGR"}
+{"t": "2026-11-30T14:26:37.780+01:00", "sens": "rx", "hex": "04 61 37 0D AC 55", "etiquette": "Réponse : Lecture vanne EGR"}
+{"t": "2026-11-30T14:26:37.790+01:00", "sens": "tx", "hex": "02 21 38 5B", "etiquette": "Lecture wastegate"}
+{"t": "2026-11-30T14:26:37.791+01:00", "sens": "rx", "hex": "04 61 38 04 B0 51", "etiquette": "Réponse : Lecture wastegate"}
+{"t": "2026-11-30T14:26:37.801+01:00", "sens": "tx", "hex": "02 21 45 68", "etiquette": "Lecture volet d'admission EGR"}
+{"t": "2026-11-30T14:26:37.802+01:00", "sens": "rx", "hex": "04 61 45 00 00 AA", "etiquette": "Réponse : Lecture volet d'admission EGR"}
+{"t": "2026-11-30T14:26:37.803+01:00", "sens": "info", "hex": "", "etiquette": "fin"}

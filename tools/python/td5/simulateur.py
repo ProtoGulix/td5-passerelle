@@ -53,7 +53,10 @@ def _mot(valeur, signe=False):
 #: Les positions suivent docs/donnees/mesures-td5.csv.
 REPONSES_LIBRE = {
     bytes.fromhex("21 0D"): lambda t: b"\x61\x0D" + bytes([0]),
-    bytes.fromhex("21 1B"): lambda t: b"\x61\x1B" + _mot(750) + _mot(4250) + _mot(0) + _mot(5000),
+    bytes.fromhex("21 1B"): lambda t: b"\x61\x1B" + _mot(750) + _mot(4250) + _mot(0) + _mot(0) + _mot(5000),
+    bytes.fromhex("21 37"): lambda t: b"\x61\x37" + _mot(3500),
+    bytes.fromhex("21 38"): lambda t: b"\x61\x38" + _mot(1200 + 300 * math.sin(t / 3)),
+    bytes.fromhex("21 45"): lambda t: b"\x61\x45" + _mot(0),
     bytes.fromhex("21 1C"): lambda t: b"\x61\x1C" + _mot(10200 + 300 * math.sin(t / 3)) + _mot(10120)
     + _mot(250 + 40 * math.sin(t / 3)) + _mot(0),
     bytes.fromhex("21 1D"): lambda t: b"\x61\x1D" + _mot(0, True) * 3 + _mot(820 + 60 * math.sin(t / 3), True)

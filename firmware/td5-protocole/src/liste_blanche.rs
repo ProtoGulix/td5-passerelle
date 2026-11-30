@@ -19,6 +19,9 @@ pub const LECTURE_INJECTION: &[u8] = &[0x02, 0x21, 0x1D];
 pub const LECTURE_ERREUR_REGIME: &[u8] = &[0x02, 0x21, 0x21];
 pub const LECTURE_PRESSION_ATMOSPHERIQUE: &[u8] = &[0x02, 0x21, 0x23];
 pub const LECTURE_EQUILIBRAGE: &[u8] = &[0x02, 0x21, 0x40];
+pub const LECTURE_EGR: &[u8] = &[0x02, 0x21, 0x37];
+pub const LECTURE_WASTEGATE: &[u8] = &[0x02, 0x21, 0x38];
+pub const LECTURE_EGR_ADMISSION: &[u8] = &[0x02, 0x21, 0x45];
 /// Lecture des défauts : ajoutée le 30/11/2026, lecture seule (docs/securite.md).
 pub const LECTURE_DEFAUTS: &[u8] = &[0x02, 0x21, 0x3B];
 
@@ -42,7 +45,10 @@ pub const TRAMES_FIXES: &[(&[u8], &str)] = &[
         LECTURE_PRESSION_ATMOSPHERIQUE,
         "Lecture pression atmosphérique",
     ),
-    (LECTURE_EQUILIBRAGE, "Lecture équilibrage des injecteurs"),
+    (LECTURE_EQUILIBRAGE, "Lecture irrégularité des cylindres"),
+    (LECTURE_EGR, "Lecture vanne EGR"),
+    (LECTURE_WASTEGATE, "Lecture wastegate"),
+    (LECTURE_EGR_ADMISSION, "Lecture volet d'admission EGR"),
     (LECTURE_DEFAUTS, "Lecture des défauts"),
 ];
 

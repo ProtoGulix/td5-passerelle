@@ -53,7 +53,7 @@ Elles reprennent [securite.md](securite.md) et priment sur toutes les autres.
 | Id | Exigence | Phase |
 | --- | --- | --- |
 | M-01 | Prototype PC : câble KKL 409.1 à puce FTDI FT232RL (identifiant USB `0403:6001`). | 1 |
-| M-02 | Interface K-line par transceiver dédié (type L9637D ou équivalent), conforme ISO 9141 / 14230, 10400 bauds. | 2 |
+| M-02 | Interface K-line par transceiver dédié (L9637D), conforme ISO 9141 / 14230, 10400 bauds, sur la base du matériel de Td5-Diagnostic-App (XIAO ESP32-S3). | 2 |
 | M-03 | Alimentation depuis la prise OBD (12 V nominal), protégée : suppresseur de transitoires, protection contre l'inversion de polarité, régulateur abaisseur tolérant 40 V en entrée. | 3 |
 | M-04 | Coupure automatique au contact coupé ; consommation au repos inférieure à 1 mA **(proposition)**. | 3 |
 | M-05 | Carte au format d'une fiche OBD, dans un boîtier étanche. | 3 |

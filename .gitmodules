@@ -25,3 +25,6 @@
 [submodule "references/TD5Tester"]
 	path = references/TD5Tester
 	url = https://github.com/ProtoGulix/TD5Tester
+[submodule "references/Td5-Diagnostic-App"]
+	path = references/Td5-Diagnostic-App
+	url = https://github.com/ProtoGulix/Td5-Diagnostic-App

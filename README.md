@@ -78,7 +78,7 @@ Pour la phase de prototypage sur PC :
 * un câble USB K-line de type « KKL 409.1 » **à puce FTDI FT232RL** (les câbles à puce CH340 posent des problèmes de synchronisation sur la K-line) ;
 * un PC sous Windows avec Python 3.
 
-Le matériel du boîtier (carte ESP32, interface K-line, alimentation) sera décrit en phases 2 et 3, avec ses schémas dans [hardware/](hardware/).
+Le matériel du boîtier reprend la carte de [Td5-Diagnostic-App](https://github.com/SimonRafferty/Td5-Diagnostic-App) de Simon Rafferty (XIAO ESP32-S3, interface K-line L9637D, veille profonde moteur coupé). Ses adaptations éventuelles seront dans [hardware/](hardware/).
 
 ## Sécurité et responsabilité
 
@@ -126,7 +126,7 @@ Les contributions sont bienvenues, en français ou en anglais :
 
 ## Remerciements
 
-Ce projet n'existerait pas sans ceux qui ont étudié le Td5 avant lui : EA2EGA (Ekaitza_Itzali), Luca72 (Td5MapEditor, émulateur Td5), BennehBoy (LRDuinoTD5, émulateur Td5), Paul de DiscoTd5 (TD5 Technics), Andrew Revill (outils MEMS3), ainsi que les membres des forums defender2.net, LandyZone et AULRO. Le détail de chaque contribution est dans [SOURCES.md](SOURCES.md).
+Ce projet n'existerait pas sans ceux qui ont étudié le Td5 avant lui : Simon Rafferty (Td5-Diagnostic-App, dont le matériel sert de base au boîtier), EA2EGA (Ekaitza_Itzali), Luca72 (Td5MapEditor, émulateur Td5), BennehBoy (LRDuinoTD5, émulateur Td5), Paul de DiscoTd5 (TD5 Technics), Andrew Revill (outils MEMS3), ainsi que les membres des forums defender2.net, LandyZone et AULRO. Le détail de chaque contribution est dans [SOURCES.md](SOURCES.md).
 
 ## Licence
 

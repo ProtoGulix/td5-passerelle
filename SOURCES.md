@@ -16,12 +16,18 @@ Ce projet s'appuie sur le travail publié par la communauté Td5. Rien n'est cop
 | LRDuinoTD5 | https://github.com/BennehBoy/LRDuinoTD5 | https://github.com/ProtoGulix/LRDuinoTD5 | Multi-jauges STM32 + L9637D de BennehBoy dialoguant avec l'ECU Td5 : `td5comm.cpp`, lecture des défauts. |
 | TD5EcuEmulator | https://github.com/BennehBoy/TD5EcuEmulator | https://github.com/ProtoGulix/TD5EcuEmulator | Émulateur d'ECU Td5 sur Arduino de BennehBoy, utile pour les essais de banc. |
 | TD5EcuEmulatorMM | https://github.com/BennehBoy/TD5EcuEmulatorMM | https://github.com/ProtoGulix/TD5EcuEmulatorMM | Émulateur d'ECU Td5 sur STM32 (init, seed/key, régime, températures, MAP, batterie, vitesse, injection), adapté de l'émulateur de Luca72. |
+| Td5-Diagnostic-App | https://github.com/SimonRafferty/Td5-Diagnostic-App | https://github.com/ProtoGulix/Td5-Diagnostic-App | Boîtier ESP32-S3 complet de Simon Rafferty (2026) : matériel prêt à fabriquer, firmware validé sur véhicule et contre la Nanocom, application web en Wi-Fi. Base matérielle et référence fonctionnelle du projet ; confirme et complète la table des mesures. |
 | td5keygen | https://github.com/pajacobson/td5keygen | https://github.com/ProtoGulix/td5keygen | Générateur de clé d'accès sécurisé Td5 (DiscoTd5, Paul Jacobson) et description de l'échange seed/key. |
 
 **Sources non retrouvées ou disparues :**
 
 * **td5opencom** (Luca72), l'outil de diagnostic Arduino d'origine, et l'**émulateur d'ECU Arduino d'origine** de Luca72 : ils ne sont pas sur GitHub. td5opencom était publié sur http://luca72.xoom.it/td5mapsuiteweb/archive/td5opencom/ (disponibilité non vérifiée).
 * **muki01/OBD2_K-line_Reader** et **muki01/obd2_kline_library** : lecteur et bibliothèque K-line ISO 9141 / 14230 pour ESP32 et Arduino. Le compte `muki01` n'existe plus sur GitHub au 30/11/2026, et aucun fork n'a pu être fait.
+
+**Autres projets Td5 consultés (non forkés) :**
+
+* https://github.com/k0sci3j/BinOwl_Td5Gauge : firmware ESP32 BinOwl (GPL-3.0), affichage des paramètres moteur dans le navigateur.
+* https://github.com/1FiniUm/TD5-GIGA-Diagnostics : outil de diagnostic sur Arduino GIGA, interface K-line isolée galvaniquement.
 
 ## Andrew Revill
 
