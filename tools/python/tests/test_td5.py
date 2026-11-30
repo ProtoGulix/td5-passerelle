@@ -8,7 +8,7 @@ from td5.__main__ import main
 from td5.donnees import LECTURES, regime, temperature_liquide, tension_batterie
 from td5.kline import ErreurKLine, LigneK, ReponseNegative
 from td5.session import Session
-from td5.simulateur import SEED_SIMULE, PortSimule
+from td5.simulateur import SEED_LIBRE, PortSimule
 from td5.trames import avec_somme, en_hex, longueur_totale, somme_valide
 
 
@@ -77,7 +77,7 @@ def test_session_complete(tmp_path):
     valeurs = {l.nom: session.lire(l) for l in LECTURES}
     t.fermer()
 
-    assert seeds == [SEED_SIMULE]
+    assert seeds == [SEED_LIBRE]
     assert 600 <= valeurs["Régime"] <= 1000
     assert 13 < valeurs["Batterie"] < 15
     assert 19 < valeurs["Liquide"] < 86
@@ -166,3 +166,56 @@ def test_commande_lire_simulateur(tmp_path, capsys):
 
 def test_commande_lire_exige_une_cle_sur_un_vrai_port(capsys):
     assert main(["lire", "--port", "COM99"]) == 2
+
+
+# --- profil emulateur --------------------------------------------------------
+
+from td5.simulateur import CLE_EMULATEUR, SEED_EMULATEUR
+
+
+def test_emulateur_valeurs_relevees(tmp_path):
+    session, t = _session(tmp_path, port=PortSimule("emulateur"), generer=lambda seed: CLE_EMULATEUR)
+    session.ouvrir()
+    valeurs = {l.nom: session.lire(l) for l in LECTURES}
+    t.fermer()
+    assert session.seed == SEED_EMULATEUR
+    assert valeurs["Régime"] == 749
+    assert valeurs["Batterie"] == pytest.approx(13.929)
+    assert valeurs["Liquide"] == pytest.approx(28.9)
+
+
+def test_emulateur_refuse_une_mauvaise_cle(tmp_path):
+    session, t = _session(tmp_path, port=PortSimule("emulateur"), generer=lambda seed: 0x0000)
+    with pytest.raises(ReponseNegative) as e:
+        session.ouvrir()
+    assert (e.value.service_refuse, e.value.code) == (0x27, 0x35)
+    t.fermer()
+
+
+def test_emulateur_expiration_de_session(tmp_path):
+    temps = [0.0]
+    port = PortSimule("emulateur", horloge=lambda: temps[0])
+    session, t = _session(tmp_path, port=port, generer=lambda seed: CLE_EMULATEUR)
+    session.ouvrir()
+    temps[0] += 4.0
+    session.lire(LECTURES[0])          # moins de 5 s : la session tient
+    temps[0] += 6.0
+    with pytest.raises(ErreurKLine, match="pas de réponse"):
+        session.lire(LECTURES[0])      # plus de 5 s sans requête : session perdue
+    session.ouvrir()                   # une nouvelle ouverture la rétablit
+    assert session.lire(LECTURES[0]) == 749
+    t.fermer()
+
+
+def test_commande_cle(tmp_path, capsys):
+    bonne = tmp_path / "bonne.py"
+    bonne.write_text(f"def generer_cle(seed):\n    return {CLE_EMULATEUR} if seed == {SEED_EMULATEUR} else 0\n", encoding="utf-8")
+    mauvaise = tmp_path / "mauvaise.py"
+    mauvaise.write_text("def generer_cle(seed):\n    return 0\n", encoding="utf-8")
+    assert main(["cle", "--cle", str(bonne)]) == 0
+    assert main(["cle", "--cle", str(mauvaise)]) == 1
+    assert "attendu F88B" in capsys.readouterr().out
+
+
+def test_commande_lire_emulateur_sans_cle_echoue(tmp_path):
+    assert main(["lire", "--simulateur", "emulateur", "--duree", "0.2", "--sortie", str(tmp_path / "e.jsonl")]) == 1

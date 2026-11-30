@@ -2,9 +2,15 @@
 """Calculateur Td5 simulé, pour essayer les outils et les tester sans véhicule.
 
 Il imite un port série pyserial relié à la K-line : chaque octet écrit revient
-en écho, suivi de la réponse du calculateur. **Les valeurs renvoyées sont
-inventées** et ne décrivent pas un véritable calculateur. Le simulateur
-accepte n'importe quelle clé : il ne contient aucun algorithme de clé.
+en écho, suivi de la réponse du calculateur. Il ne contient aucun algorithme
+de clé. Deux profils :
+
+* ``libre`` : valeurs inventées qui varient dans le temps, n'importe quelle
+  clé est acceptée. Pour essayer l'outil sans générateur de clé.
+* ``emulateur`` : réponses fixes, seed / clé, et expiration de session telles
+  que documentées dans docs/protocole-td5.md, d'après TD5EcuEmulatorMM
+  (BennehBoy, commit e79d8db), dont les réponses ont été relevées sur un
+  calculateur de banc. Seule la clé correspondant au seed est acceptée.
 """
 
 import math
@@ -12,21 +18,52 @@ import time
 
 from .trames import avec_somme, longueur_totale
 
-SEED_SIMULE = 0x1234
+PROFILS = ("libre", "emulateur")
+
+SEED_LIBRE = 0x1234
+
+#: Couple seed / clé valide (TD5EcuEmulatorMM.ino, réponse à la demande de seed
+#: et seule clé acceptée). Sert de vecteur de test au générateur de clé.
+SEED_EMULATEUR = 0x45DA
+CLE_EMULATEUR = 0xF88B
+
+#: Réponses du profil emulateur, sans octet de longueur ni somme de contrôle,
+#: indexées par la requête utile (service et paramètre).
+REPONSES_EMULATEUR = {
+    bytes.fromhex("81"): bytes.fromhex("C1 57 8F"),
+    bytes.fromhex("10 A0"): bytes.fromhex("50"),
+    bytes.fromhex("21 09"): bytes.fromhex("61 09 02 ED"),
+    bytes.fromhex("21 10"): bytes.fromhex("61 10 36 69 36 99"),
+    bytes.fromhex("21 1A"): bytes.fromhex("61 1A 0B CD 09 A9 0B B9 0A 0A 0B B9 0A 05 0B C9 09 C1"),
+}
+
+#: L'émulateur revient au repos après 5 s sans requête.
+EXPIRATION_EMULATEUR = 5.0
+
+# Codes de réponse négative ISO 14230
+NON_PRIS_EN_CHARGE = 0x11
+CLE_INVALIDE = 0x35
 
 
 class PortSimule:
-    def __init__(self, *, muet_pour=(), refuse=()):
-        """``muet_pour`` : services (2e octet utile) auxquels il ne répond pas.
-        ``refuse`` : services auxquels il répond par une réponse négative."""
+    def __init__(self, profil="libre", *, muet_pour=(), refuse=(), horloge=time.monotonic):
+        """``muet_pour`` : services auxquels il ne répond pas.
+        ``refuse`` : services auxquels il répond par une réponse négative.
+        ``horloge`` : fonction renvoyant le temps en secondes (remplaçable en test)."""
+        if profil not in PROFILS:
+            raise ValueError(f"profil inconnu : {profil!r}")
+        self.profil = profil
+        self.muet_pour = set(muet_pour)
+        self.refuse = set(refuse)
+        self._horloge = horloge
+        self._debut = horloge()
         self._entree = bytearray()   # octets à lire par l'outil
         self._requete = bytearray()  # requête en cours de réception
         self._break_vu = False
-        self._debut = time.monotonic()
-        self.muet_pour = set(muet_pour)
-        self.refuse = set(refuse)
+        self._en_session = False
+        self._derniere_requete = None
         self.break_condition = False
-        self.port = "simulateur"
+        self.port = f"simulateur ({profil})"
 
     # --- interface pyserial -------------------------------------------------
 
@@ -46,7 +83,7 @@ class PortSimule:
             if len(self._requete) < total:
                 break
             trame, self._requete = bytes(self._requete[:total]), self._requete[total:]
-            self._repondre(trame)
+            self._recevoir(trame)
         return len(octets)
 
     def read(self, n=1):
@@ -58,45 +95,67 @@ class PortSimule:
 
     # --- calculateur ---------------------------------------------------------
 
-    def _repondre(self, trame):
-        if trame[0] & 0x80:
-            sid, donnees = trame[3], trame[4:-1]
-        else:
-            sid, donnees = trame[1], trame[2:-1]
-        if sid == 0x81 and not self._break_vu:
-            return  # pas d'initialisation rapide : le calculateur reste muet
+    def _recevoir(self, trame):
+        maintenant = self._horloge()
+        if (self.profil == "emulateur" and self._en_session
+                and maintenant - self._derniere_requete > EXPIRATION_EMULATEUR):
+            self._en_session = False
+            self._break_vu = False
+        self._derniere_requete = maintenant
+
+        utile = trame[3:-1] if trame[0] & 0x80 else trame[1:-1]
+        sid = utile[0]
+        if sid == 0x81:
+            if not self._break_vu:
+                return  # pas d'initialisation rapide : le calculateur reste muet
+            self._en_session = True
+        elif not self._en_session:
+            return
         if sid in self.muet_pour:
             return
         if sid in self.refuse:
-            self._emettre(bytes([0x7F, sid, 0x22]))
+            self._negative(sid, 0x22)
             return
-        utile = self._donnees(sid, bytes(donnees))
-        if utile is None:
-            self._emettre(bytes([0x7F, sid, 0x11]))  # service non pris en charge
+        reponse = self._reponse(bytes(utile))
+        if reponse is None:
+            self._negative(sid, NON_PRIS_EN_CHARGE)
+        elif isinstance(reponse, int):
+            self._negative(sid, reponse)
         else:
-            self._emettre(bytes([sid + 0x40]) + utile)
+            self._emettre(reponse)
+
+    def _negative(self, sid, code):
+        self._emettre(bytes([0x7F, sid, code]))
 
     def _emettre(self, utile):
         self._entree += avec_somme(bytes([len(utile)]) + utile)
 
-    def _donnees(self, sid, donnees):
-        t = time.monotonic() - self._debut
-        if sid == 0x81:
-            return bytes([0x57, 0x8F])
-        if sid == 0x10:
-            return b""
-        if sid == 0x27 and donnees[:1] == b"\x01":
-            return b"\x01" + SEED_SIMULE.to_bytes(2, "big")
-        if sid == 0x27 and donnees[:1] == b"\x02":
-            return b"\x02"
-        if sid == 0x21 and donnees == b"\x09":
+    def _reponse(self, utile):
+        """Renvoie la réponse utile, un code de réponse négative, ou None."""
+        if utile[:2] == b"\x27\x01":
+            seed = SEED_EMULATEUR if self.profil == "emulateur" else SEED_LIBRE
+            return b"\x67\x01" + seed.to_bytes(2, "big")
+        if utile[:2] == b"\x27\x02":
+            if self.profil == "emulateur" and utile[2:] != CLE_EMULATEUR.to_bytes(2, "big"):
+                return CLE_INVALIDE
+            return b"\x67\x02"
+        if self.profil == "emulateur":
+            return REPONSES_EMULATEUR.get(utile)
+        return self._reponse_libre(utile)
+
+    def _reponse_libre(self, utile):
+        t = self._horloge() - self._debut
+        if utile == b"\x81":
+            return bytes.fromhex("C1 57 8F")
+        if utile == b"\x10\xA0":
+            return b"\x50"
+        if utile == b"\x21\x09":
             tr_min = int(800 + 150 * math.sin(t / 3))
-            return b"\x09" + tr_min.to_bytes(2, "big")
-        if sid == 0x21 and donnees == b"\x10":
-            mv = int(13900 + 100 * math.sin(t / 7))
-            return b"\x10" + mv.to_bytes(2, "big") + mv.to_bytes(2, "big")
-        if sid == 0x21 and donnees == b"\x1A":
-            liquide = int((273.2 + min(85.0, 20 + t)) * 10)
-            valeur = liquide.to_bytes(2, "big") + b"\x00\x00"
-            return b"\x1A" + valeur * 4
+            return b"\x61\x09" + tr_min.to_bytes(2, "big")
+        if utile == b"\x21\x10":
+            mv = int(13900 + 100 * math.sin(t / 7)).to_bytes(2, "big")
+            return b"\x61\x10" + mv + mv
+        if utile == b"\x21\x1A":
+            liquide = int((273.2 + min(85.0, 20 + t)) * 10).to_bytes(2, "big")
+            return b"\x61\x1A" + (liquide + b"\x00\x00") * 4
         return None

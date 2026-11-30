@@ -35,7 +35,7 @@ L'outil ouvre la session (initialisation rapide, StartCommunication, StartDiagno
 | Option | Rôle |
 | --- | --- |
 | `--port` | Port série du câble, par exemple `COM5` |
-| `--simulateur` | Calculateur simulé à la place du port, pour essayer sans véhicule. **Valeurs inventées.** |
+| `--simulateur [libre\|emulateur]` | Calculateur simulé à la place du port (voir ci-dessous) |
 | `--cle` | Générateur de clé, obligatoire sur un vrai calculateur (voir ci-dessous) |
 | `--ecu` | Référence du calculateur, reportée dans la trace |
 | `--sortie` | Fichier de trace ; par défaut `AAAA-MM-JJ_hhmmss_<ecu>_lecture.jsonl` dans le dossier courant |
@@ -44,6 +44,28 @@ L'outil ouvre la session (initialisation rapide, StartCommunication, StartDiagno
 | `--max-erreurs` | Erreurs consécutives avant arrêt (défaut 5) |
 
 À la fin, l'outil affiche le nombre de cycles, d'erreurs et la durée : c'est la mesure du critère de sortie de la phase 1, une session stable de 30 minutes (`--duree 1800`).
+
+### Essayer sans câble ni véhicule
+
+```
+python -m td5 lire --simulateur
+python -m td5 lire --simulateur emulateur --cle C:\chemin\hors\depot\generateur_cle.py
+```
+
+| Profil | Réponses | Clé | Session |
+| --- | --- | --- | --- |
+| `libre` (par défaut) | Valeurs inventées qui varient dans le temps | Toute clé acceptée | Sans expiration |
+| `emulateur` | Réponses relevées sur un calculateur de banc, d'après TD5EcuEmulatorMM ([docs/protocole-td5.md](../../docs/protocole-td5.md)) | Seed `45DA`, seule la clé `F88B` est acceptée | Perdue après 5 s sans requête |
+
+Le profil `emulateur` reproduit le comportement de l'émulateur de BennehBoy sans reprendre son code : seuls les faits de protocole sont utilisés.
+
+### Vérifier un générateur de clé
+
+```
+python -m td5 cle --cle C:\chemin\hors\depot\generateur_cle.py
+```
+
+Compare la clé produite pour le seed `45DA` à la clé attendue `F88B`.
 
 ### Contrôler une trace
 
@@ -60,7 +82,7 @@ def generer_cle(seed: int) -> int:
     ...  # seed sur 16 bits, renvoie la clé sur 16 bits
 ```
 
-Le simulateur accepte n'importe quelle clé : `--cle` y est facultatif.
+Le profil `libre` du simulateur accepte n'importe quelle clé ; le profil `emulateur` n'accepte que la bonne. `python -m td5 cle` vérifie un générateur avant de l'utiliser.
 
 ## Tests
 

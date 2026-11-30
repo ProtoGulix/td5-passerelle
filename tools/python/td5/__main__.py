@@ -4,6 +4,7 @@
 * ``ports``    : liste les ports série et repère les câbles FTDI.
 * ``lire``     : ouvre une session en lecture seule, affiche les données et enregistre la trace.
 * ``verifier`` : contrôle le format d'une ou plusieurs traces.
+* ``cle``      : vérifie un générateur de clé sur le couple seed / clé connu.
 """
 
 import argparse
@@ -14,7 +15,7 @@ from pathlib import Path
 
 from . import __version__, cle, trace
 from .donnees import LECTURES
-from .kline import DEBIT, ErreurKLine, LigneK
+from .kline import DEBIT, ErreurKLine, LigneK, ReponseNegative
 from .session import Session
 
 OUTIL = "td5-outils"
@@ -55,7 +56,8 @@ def _ouvrir_port(args):
     """Renvoie (port, nom du port, puce USB)."""
     if args.simulateur:
         from .simulateur import PortSimule
-        return PortSimule(), "simulateur", "aucune (simulateur)"
+        port = PortSimule(args.simulateur)
+        return port, port.port, "aucune (simulateur)"
     import serial
     puce = "inconnue"
     for p in _ports_serie():
@@ -117,6 +119,8 @@ def commande_lire(args):
         except ErreurKLine as e:
             t.erreur(f"session interrompue : {e}")
             print(f"\nSession interrompue : {e}", file=sys.stderr)
+            if isinstance(e, ReponseNegative) and e.service_refuse == 0x27 and e.code == 0x35:
+                print("Clé refusée : vérifiez le générateur avec « python -m td5 cle --cle ... ».", file=sys.stderr)
             code = 1
         finally:
             duree = time.monotonic() - debut
@@ -142,6 +146,20 @@ def commande_verifier(args):
     return code
 
 
+def commande_cle(args):
+    from .simulateur import CLE_EMULATEUR, SEED_EMULATEUR
+    try:
+        obtenue = cle.charger(args.cle)(SEED_EMULATEUR)
+    except Exception as e:  # fichier fourni par l'utilisateur : toute erreur est rapportée
+        print(f"Générateur inutilisable : {e}")
+        return 1
+    if obtenue == CLE_EMULATEUR:
+        print(f"Correct : seed {SEED_EMULATEUR:04X} -> clé {obtenue:04X}.")
+        return 0
+    print(f"Incorrect : seed {SEED_EMULATEUR:04X} -> clé {obtenue:04X}, attendu {CLE_EMULATEUR:04X}.")
+    return 1
+
+
 def main(argv=None):
     analyseur = argparse.ArgumentParser(prog="td5", description="Outils de prototypage Td5 Passerelle (lecture seule).")
     analyseur.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -152,7 +170,9 @@ def main(argv=None):
     lire = sous.add_parser("lire", help="ouvrir une session en lecture seule et enregistrer la trace")
     source = lire.add_mutually_exclusive_group(required=True)
     source.add_argument("--port", help="port série du câble K-line, par exemple COM5")
-    source.add_argument("--simulateur", action="store_true", help="utiliser le calculateur simulé (valeurs inventées)")
+    source.add_argument("--simulateur", nargs="?", const="libre", choices=("libre", "emulateur"),
+                        help="calculateur simulé : libre (valeurs inventées, toute clé acceptée, par défaut) "
+                             "ou emulateur (réponses relevées sur un calculateur de banc, clé vérifiée)")
     lire.add_argument("--cle", help="fichier Python définissant generer_cle(seed), hors du dépôt")
     lire.add_argument("--ecu", help="référence du calculateur, reportée dans la trace")
     lire.add_argument("--sortie", help="chemin du fichier de trace (par défaut : nom horodaté dans le dossier courant)")
@@ -164,6 +184,10 @@ def main(argv=None):
     verifier = sous.add_parser("verifier", help="contrôler le format de traces")
     verifier.add_argument("traces", nargs="+")
     verifier.set_defaults(fonction=commande_verifier)
+
+    verif_cle = sous.add_parser("cle", help="vérifier un générateur de clé sur le couple seed / clé connu")
+    verif_cle.add_argument("--cle", required=True, help="fichier Python définissant generer_cle(seed)")
+    verif_cle.set_defaults(fonction=commande_cle)
 
     args = analyseur.parse_args(argv)
     return args.fonction(args)
