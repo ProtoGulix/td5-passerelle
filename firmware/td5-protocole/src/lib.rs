@@ -18,6 +18,7 @@ pub mod donnees;
 pub mod ligne_k;
 pub mod liste_blanche;
 pub mod session;
+pub mod simulateur;
 pub mod trames;
 
 pub use ligne_k::{Erreur, Journal, LigneK, PortK, Reponse, SansJournal};
