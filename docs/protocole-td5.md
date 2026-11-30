@@ -45,6 +45,7 @@ Les octets sont notés en hexadécimal. Pour les sources issues des sous-modules
 
 * Ekaitza_Itzali envoie une requête `02 21 02` juste après l'envoi de la clé, sans que son rôle soit documenté. Elle est hors de la liste blanche de la phase 1 (voir [securite.md](securite.md)) tant qu'on ne sait pas ce qu'elle fait.
 * La trame de lecture des défauts n'est pas encore dans la liste blanche. Elle sera documentée et ajoutée après relecture.
-* Délais entre trames, délai de maintien de session (keep alive) et temps de réponse maximal du calculateur : à mesurer sur nos traces.
+* Délais entre trames et temps de réponse maximal du calculateur : à mesurer sur nos traces. Valeurs de départ de l'outil Python : 10 ms avant chaque requête et 100 ms entre les étapes de l'ouverture de session, reprises d'`Ekaitza_Itzali/main.py`.
+* Maintien de session : `LRDuinoTD5/td5comm.cpp` envoie périodiquement `02 3E 01` (keep alive). Cette trame est hors liste blanche ; on vérifiera d'abord si la lecture continue suffit à garder la session ouverte pendant 30 minutes.
 * Différences de protocole entre calculateurs MSB et NNN : à établir.
 * Signification des autres valeurs renvoyées par `02 21 1A` (air, extérieur, carburant) : à confirmer sur la voiture.

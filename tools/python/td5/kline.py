@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Dialogue sur la K-line : initialisation rapide et échange requête / réponse.
+
+Faits de protocole utilisés (docs/protocole-td5.md) :
+
+* 10400 bauds, initialisation rapide 25 ms bas puis 25 ms haut (ISO 14230) ;
+* somme de contrôle modulo 256 en dernier octet ;
+* l'écho de la requête est relu avant la réponse.
+
+L'impulsion basse est produite par l'état « break » du port série, que les
+puces FTDI savent tenir. Le port est un objet compatible pyserial :
+``write``, ``read``, ``reset_input_buffer`` et ``break_condition``.
+"""
+
+import time
+
+from . import liste_blanche
+from .trames import TrameInvalide, avec_somme, longueur_totale, service, somme_valide
+
+DEBIT = 10400
+REPOS_AVANT_INIT = 0.300    # ligne au repos avant l'impulsion (ISO 14230, W5)
+IMPULSION_BAS = 0.025
+IMPULSION_HAUT = 0.025
+DELAI_ENTRE_TRAMES = 0.010  # délai avant chaque requête, valeur d'Ekaitza_Itzali (main.py)
+SERVICE_REPONSE_NEGATIVE = 0x7F
+
+
+class ErreurKLine(IOError):
+    """Échec d'un échange : pas de réponse, écho faux, trame invalide."""
+
+
+class ReponseNegative(ErreurKLine):
+    """Le calculateur a répondu ``7F <service> <code>``."""
+
+    def __init__(self, service_refuse, code, trame):
+        super().__init__(f"réponse négative au service {service_refuse:02X}, code {code:02X}")
+        self.service_refuse = service_refuse
+        self.code = code
+        self.trame = trame
+
+
+def attendre(duree: float):
+    """Attente précise à la milliseconde : time.sleep seul est trop grossier sous Windows."""
+    fin = time.perf_counter() + duree
+    while True:
+        reste = fin - time.perf_counter()
+        if reste <= 0:
+            return
+        if reste > 0.003:
+            time.sleep(reste - 0.002)
+
+
+class LigneK:
+    def __init__(self, port, trace=None):
+        self.port = port
+        self.trace = trace
+
+    def _erreur(self, message, octets=b""):
+        if self.trace:
+            self.trace.erreur(message, octets)
+        return ErreurKLine(message)
+
+    def init_rapide(self):
+        """Impulsion d'initialisation rapide : 25 ms bas, 25 ms haut."""
+        if self.trace:
+            self.trace.info("initialisation rapide")
+        self.port.break_condition = False
+        attendre(REPOS_AVANT_INIT)
+        self.port.break_condition = True
+        attendre(IMPULSION_BAS)
+        self.port.break_condition = False
+        attendre(IMPULSION_HAUT)
+        self.port.reset_input_buffer()
+
+    def echanger(self, requete: bytes) -> bytes:
+        """Envoie une requête de la liste blanche et renvoie la réponse complète.
+
+        ``requete`` est donnée sans somme de contrôle. La réponse renvoyée
+        contient sa somme de contrôle, déjà vérifiée.
+        """
+        etiquette = liste_blanche.verifier(requete)  # lève TrameInterdite avant tout envoi
+        trame = avec_somme(requete)
+
+        attendre(DELAI_ENTRE_TRAMES)
+        self.port.reset_input_buffer()
+        self.port.write(trame)
+        if self.trace:
+            self.trace.tx(trame, etiquette)
+
+        echo = self.port.read(len(trame))
+        if echo != trame:
+            raise self._erreur(f"écho incorrect pour {etiquette}", echo)
+
+        entete = self.port.read(1)
+        if not entete:
+            raise self._erreur(f"pas de réponse à {etiquette}")
+        try:
+            total = longueur_totale(entete[0])
+        except TrameInvalide as e:
+            raise self._erreur(f"réponse à {etiquette} : {e}", entete) from None
+        reponse = entete + self.port.read(total - 1)
+        if len(reponse) != total:
+            raise self._erreur(f"réponse incomplète à {etiquette}", reponse)
+        if not somme_valide(reponse):
+            raise self._erreur(f"somme de contrôle fausse dans la réponse à {etiquette}", reponse)
+        if self.trace:
+            self.trace.rx(reponse, f"Réponse : {etiquette}")
+
+        if service(reponse) == SERVICE_REPONSE_NEGATIVE:
+            raise ReponseNegative(reponse[-3], reponse[-2], reponse)
+        if service(reponse) != service(trame) + 0x40:
+            raise self._erreur(f"service inattendu dans la réponse à {etiquette}", reponse)
+        return reponse

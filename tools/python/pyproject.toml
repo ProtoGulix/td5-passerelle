@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "td5-outils"
+version = "0.1.0"
+description = "Outils de prototypage PC de Td5 Passerelle : dialogue K-line en lecture seule et enregistrement de traces"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.9"
+dependencies = ["pyserial>=3.5"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+td5 = "td5.__main__:main"
+
+[tool.setuptools]
+packages = ["td5"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

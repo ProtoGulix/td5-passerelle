@@ -1,3 +1,84 @@
-# Outils Python
+# Outils Python (phase 1)
 
-Ce dossier accueillera les outils de prototypage sur PC de la phase 1 : dialogue en lecture seule avec le calculateur par un câble USB K-line FTDI, et enregistrement de traces au format décrit dans [traces/FORMAT.md](../../traces/FORMAT.md). Ils servent à explorer et à spécifier le protocole ; la logique définitive vivra ensuite dans la bibliothèque C++ du firmware.
+Outils de prototypage sur PC : dialogue **en lecture seule** avec le calculateur Td5 par un câble USB K-line FTDI, et enregistrement de traces au format décrit dans [traces/FORMAT.md](../../traces/FORMAT.md). Ils servent à explorer et à spécifier le protocole ; la logique définitive vivra ensuite dans la bibliothèque C++ du firmware.
+
+> **Sécurité.** L'outil n'envoie que les trames de la liste blanche de [docs/securite.md](../../docs/securite.md). Toute autre trame est refusée par le code avant envoi (`td5/liste_blanche.py`). Aucun autre outil de diagnostic ne doit être branché en même temps.
+
+## Installation
+
+Depuis ce dossier, dans PowerShell :
+
+```
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -e ".[test]"
+```
+
+## Commandes
+
+### Vérifier le câble
+
+```
+python -m td5 ports
+```
+
+Liste les ports série avec leur identifiant USB. Le câble attendu apparaît en `0403:6001` (FTDI FT232R). Un câble CH340 (`1A86:7523`) est signalé comme à éviter.
+
+### Lire les données moteur
+
+```
+python -m td5 lire --port COM5 --cle C:\chemin\hors\depot\generateur_cle.py --ecu NNN500250
+```
+
+L'outil ouvre la session (initialisation rapide, StartCommunication, StartDiagnosticSession, accès sécurisé), puis lit en boucle le régime, la tension batterie et la température du liquide de refroidissement. Il enregistre tout dans une trace horodatée et s'arrête par Ctrl+C.
+
+| Option | Rôle |
+| --- | --- |
+| `--port` | Port série du câble, par exemple `COM5` |
+| `--simulateur` | Calculateur simulé à la place du port, pour essayer sans véhicule. **Valeurs inventées.** |
+| `--cle` | Générateur de clé, obligatoire sur un vrai calculateur (voir ci-dessous) |
+| `--ecu` | Référence du calculateur, reportée dans la trace |
+| `--sortie` | Fichier de trace ; par défaut `AAAA-MM-JJ_hhmmss_<ecu>_lecture.jsonl` dans le dossier courant |
+| `--duree` | Durée en secondes ; par défaut jusqu'à Ctrl+C |
+| `--intervalle` | Secondes entre deux cycles de lecture (défaut 0,5) |
+| `--max-erreurs` | Erreurs consécutives avant arrêt (défaut 5) |
+
+À la fin, l'outil affiche le nombre de cycles, d'erreurs et la durée : c'est la mesure du critère de sortie de la phase 1, une session stable de 30 minutes (`--duree 1800`).
+
+### Contrôler une trace
+
+```
+python -m td5 verifier trace1.jsonl trace2.jsonl
+```
+
+## Générateur de clé
+
+L'accès sécurisé exige de calculer une clé à partir du seed envoyé par le calculateur. **L'algorithme ne fait pas partie de ce dépôt** (voir [LICENCES-TIERS.md](../../LICENCES-TIERS.md), section td5keygen). Il se fournit dans un fichier Python **gardé hors du dépôt**, qui définit :
+
+```python
+def generer_cle(seed: int) -> int:
+    ...  # seed sur 16 bits, renvoie la clé sur 16 bits
+```
+
+Le simulateur accepte n'importe quelle clé : `--cle` y est facultatif.
+
+## Tests
+
+```
+python -m pytest
+```
+
+Les tests utilisent le calculateur simulé et ne demandent ni câble ni véhicule.
+
+## Organisation
+
+| Module | Rôle |
+| --- | --- |
+| `td5/trames.py` | Somme de contrôle, longueur des trames, conversion hexadécimale |
+| `td5/liste_blanche.py` | Requêtes autorisées en phase 1 |
+| `td5/kline.py` | Initialisation rapide (état « break » du port FTDI), échange avec écho, contrôles |
+| `td5/session.py` | Ouverture de session et lectures |
+| `td5/donnees.py` | Conversions documentées dans [docs/protocole-td5.md](../../docs/protocole-td5.md) |
+| `td5/cle.py` | Chargement du générateur de clé externe |
+| `td5/trace.py` | Écriture et contrôle des traces |
+| `td5/simulateur.py` | Calculateur simulé pour les essais et les tests |

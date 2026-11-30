@@ -36,3 +36,7 @@ $RECYCLE.BIN/
 # Divers
 *.log
 .env
+
+# Outils Python : générateur de clé local et traces produites hors de traces/
+generateur_cle*.py
+tools/python/*.jsonl
