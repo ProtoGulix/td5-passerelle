@@ -1,0 +1,27 @@
+[submodule "references/Ekaitza_Itzali"]
+	path = references/Ekaitza_Itzali
+	url = https://github.com/ProtoGulix/Ekaitza_Itzali
+[submodule "references/Td5OpenDiag-android"]
+	path = references/Td5OpenDiag-android
+	url = https://github.com/ProtoGulix/Td5OpenDiag-android
+[submodule "references/Td5MapEditor"]
+	path = references/Td5MapEditor
+	url = https://github.com/ProtoGulix/Td5MapEditor
+[submodule "references/TD5EcuEmulatorMM"]
+	path = references/TD5EcuEmulatorMM
+	url = https://github.com/ProtoGulix/TD5EcuEmulatorMM
+[submodule "references/LRDuinoTD5"]
+	path = references/LRDuinoTD5
+	url = https://github.com/ProtoGulix/LRDuinoTD5
+[submodule "references/TD5EcuEmulator"]
+	path = references/TD5EcuEmulator
+	url = https://github.com/ProtoGulix/TD5EcuEmulator
+[submodule "references/td5opencomstm32"]
+	path = references/td5opencomstm32
+	url = https://github.com/ProtoGulix/td5opencomstm32
+[submodule "references/td5keygen"]
+	path = references/td5keygen
+	url = https://github.com/ProtoGulix/td5keygen
+[submodule "references/TD5Tester"]
+	path = references/TD5Tester
+	url = https://github.com/ProtoGulix/TD5Tester
