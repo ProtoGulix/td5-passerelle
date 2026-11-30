@@ -219,3 +219,83 @@ def test_commande_cle(tmp_path, capsys):
 
 def test_commande_lire_emulateur_sans_cle_echoue(tmp_path):
     assert main(["lire", "--simulateur", "emulateur", "--duree", "0.2", "--sortie", str(tmp_path / "e.jsonl")]) == 1
+
+
+# --- boîtier simulé : acquisition et serveur ---------------------------------
+
+import threading
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from td5.acquisition import Acquisition
+from td5.serveur import Diffuseur, creer_serveur
+
+DOSSIER_APP = Path(__file__).resolve().parents[3] / "app"
+
+
+def test_acquisition_publie_etats_et_mesures():
+    evenements = []
+    acquisition = Acquisition(PortSimule("emulateur"), lambda seed: CLE_EMULATEUR, source="test", intervalle=0)
+    assert acquisition.executer(lambda t, d: evenements.append((t, d)), duree=0.05) == 0
+    etats = [d["session"] for t, d in evenements if t == "etat"]
+    assert etats[:2] == ["ouverture", "ouverte"] and etats[-1] == "fermee"
+    mesures = [d for t, d in evenements if t == "mesures"]
+    assert mesures and mesures[0]["valeurs"]["liquide"]["valeur"] == 28.9
+
+
+def test_acquisition_reouvre_apres_une_session_perdue():
+    port = PortSimule("emulateur", muet_pour={0x21})
+    evenements = []
+    arret = threading.Event()
+    acquisition = Acquisition(port, lambda seed: CLE_EMULATEUR, source="test", intervalle=0, max_erreurs=2,
+                              reouvrir=True, delai_reouverture=0)
+
+    def publier(type_, donnees):
+        evenements.append((type_, donnees))
+        if sum(1 for t, d in evenements if t == "etat" and d["session"] == "erreur") >= 2:
+            arret.set()
+
+    assert acquisition.executer(publier, arret) == 0
+    sessions = [d["session"] for t, d in evenements if t == "etat"]
+    assert sessions[:5] == ["ouverture", "ouverte", "erreur", "ouverture", "ouverte"]
+
+
+def test_serveur_interface(tmp_path):
+    diffuseur = Diffuseur()
+    arret = threading.Event()
+    acquisition = Acquisition(PortSimule("emulateur"), lambda seed: CLE_EMULATEUR, source="simulateur (emulateur)",
+                              intervalle=0.01)
+    fil = threading.Thread(target=acquisition.executer, args=(diffuseur.publier, arret), daemon=True)
+    serveur = creer_serveur("127.0.0.1", 0, DOSSIER_APP, diffuseur)
+    threading.Thread(target=serveur.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{serveur.server_address[1]}"
+    fil.start()
+    try:
+        for _ in range(100):
+            if diffuseur.derniers["mesures"]:
+                break
+            arret.wait(0.02)
+        etat = json.load(urllib.request.urlopen(f"{base}/api/etat"))
+        assert etat["version"] == "1" and etat["session"] == "ouverte" and etat["cycles"] >= 1
+        mesures = json.load(urllib.request.urlopen(f"{base}/api/mesures"))
+        assert mesures["valeurs"]["regime"]["valeur"] == 749
+
+        with urllib.request.urlopen(f"{base}/api/flux", timeout=5) as flux:
+            assert flux.headers["Content-Type"].startswith("text/event-stream")
+            types = []
+            while len(types) < 3:
+                ligne = flux.readline().decode("utf-8").strip()
+                if ligne.startswith("event: "):
+                    types.append(ligne[7:])
+        assert types[:2] == ["etat", "mesures"] and types[2] in ("etat", "mesures")
+
+        assert b"Td5 Passerelle" in urllib.request.urlopen(f"{base}/").read()
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(f"{base}/api/inconnue")
+        assert e.value.code == 404
+    finally:
+        arret.set()
+        serveur.shutdown()
+        serveur.server_close()
+        fil.join(timeout=5)

@@ -33,6 +33,7 @@ def temperature_liquide(reponse: bytes) -> float:
 
 @dataclass(frozen=True)
 class Lecture:
+    ident: str
     nom: str
     requete: bytes
     decoder: Callable[[bytes], float]
@@ -41,7 +42,7 @@ class Lecture:
 
 
 LECTURES = (
-    Lecture("Régime", liste_blanche.LECTURE_REGIME, regime, "tr/min", "{:.0f}"),
-    Lecture("Batterie", liste_blanche.LECTURE_BATTERIE, tension_batterie, "V", "{:.2f}"),
-    Lecture("Liquide", liste_blanche.LECTURE_TEMPERATURES, temperature_liquide, "°C", "{:.1f}"),
+    Lecture("regime", "Régime", liste_blanche.LECTURE_REGIME, regime, "tr/min", "{:.0f}"),
+    Lecture("batterie", "Batterie", liste_blanche.LECTURE_BATTERIE, tension_batterie, "V", "{:.2f}"),
+    Lecture("liquide", "Liquide", liste_blanche.LECTURE_TEMPERATURES, temperature_liquide, "°C", "{:.1f}"),
 )

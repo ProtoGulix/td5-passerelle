@@ -67,6 +67,22 @@ python -m td5 cle --cle C:\chemin\hors\depot\generateur_cle.py
 
 Compare la clé produite pour le seed `45DA` à la clé attendue `F88B`.
 
+### Boîtier simulé : l'application web sur PC
+
+```
+python -m td5 serveur --simulateur
+python -m td5 serveur --port COM5 --cle C:\chemin\hors\depot\generateur_cle.py --ecu NNN500250
+```
+
+Le PC joue le rôle du boîtier : il ouvre la session, lit en continu, enregistre la trace, et sert l'[application web](../../app/) avec l'interface de [docs/api.md](../../docs/api.md). Ouvrez ensuite http://localhost:8000/ dans un navigateur. Si la session est perdue, il la rouvre après 2 s.
+
+| Option | Rôle |
+| --- | --- |
+| `--port`, `--simulateur`, `--cle`, `--ecu`, `--sortie`, `--intervalle`, `--max-erreurs` | Comme pour `lire` |
+| `--hote` | Adresse d'écoute ; `0.0.0.0` pour ouvrir l'application à un téléphone sur le même réseau Wi-Fi (défaut `127.0.0.1`, ce PC seulement). L'interface n'a pas de mot de passe : ne l'ouvrez que sur un réseau de confiance. |
+| `--port-http` | Port HTTP (défaut 8000) |
+| `--app` | Dossier de l'application (défaut : `app/` du dépôt) |
+
 ### Contrôler une trace
 
 ```
@@ -104,3 +120,5 @@ Les tests utilisent le calculateur simulé et ne demandent ni câble ni véhicul
 | `td5/cle.py` | Chargement du générateur de clé externe |
 | `td5/trace.py` | Écriture et contrôle des traces |
 | `td5/simulateur.py` | Calculateur simulé pour les essais et les tests |
+| `td5/acquisition.py` | Boucle d'acquisition commune à `lire` et `serveur` |
+| `td5/serveur.py` | Boîtier simulé : application web et interface de docs/api.md |

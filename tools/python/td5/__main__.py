@@ -15,8 +15,8 @@ from pathlib import Path
 
 from . import __version__, cle, trace
 from .donnees import LECTURES
-from .kline import DEBIT, ErreurKLine, LigneK, ReponseNegative
-from .session import Session
+from .acquisition import Acquisition
+from .kline import DEBIT, ReponseNegative
 
 OUTIL = "td5-outils"
 ID_FTDI_FT232R = (0x0403, 0x6001)
@@ -67,68 +67,101 @@ def _ouvrir_port(args):
     return port, args.port, puce
 
 
+def _generateur(args):
+    """Charge le générateur de clé demandé, ou renvoie None après avoir affiché l'erreur."""
+    if not args.cle:
+        if args.simulateur:
+            return lambda seed: 0
+        print("Erreur : --cle est obligatoire sur un vrai calculateur (voir tools/python/README.md).", file=sys.stderr)
+        return None
+    try:
+        return cle.charger(args.cle)
+    except cle.GenerateurCleInvalide as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return None
+
+
 def commande_lire(args):
-    if args.simulateur:
-        generer = cle.charger(args.cle) if args.cle else (lambda seed: 0)
-    else:
-        if not args.cle:
-            print("Erreur : --cle est obligatoire sur un vrai calculateur (voir tools/python/README.md).", file=sys.stderr)
-            return 2
-        try:
-            generer = cle.charger(args.cle)
-        except cle.GenerateurCleInvalide as e:
-            print(f"Erreur : {e}", file=sys.stderr)
-            return 2
+    generer = _generateur(args)
+    if generer is None:
+        return 2
 
     port, nom_port, puce = _ouvrir_port(args)
     chemin = Path(args.sortie) if args.sortie else Path(_nom_trace(args.ecu))
-    stats = {"cycles": 0, "erreurs": 0}
     debut = time.monotonic()
-    code = 0
+    code = 1
+
+    def afficher(type_, donnees):
+        if type_ == "etat" and donnees["session"] == "ouverte":
+            print(f"Session ouverte (seed {acquisition.session.seed:04X}). Ctrl+C pour arrêter.")
+        elif type_ == "mesures":
+            ecoule = int(time.monotonic() - debut)
+            valeurs = [
+                f"{l.nom} {l.format.format(v)} {l.unite}" if (v := donnees["valeurs"][l.ident]["valeur"]) is not None
+                else f"{l.nom} ?"
+                for l in LECTURES
+            ]
+            print(f"\r[{ecoule // 60:02d}:{ecoule % 60:02d}] " + " | ".join(valeurs) + "   ", end="", flush=True)
 
     with trace.Trace(chemin, outil=OUTIL, version_outil=__version__, port=nom_port, puce_usb=puce, ecu=args.ecu) as t:
-        ligne = LigneK(port, t)
-        session = Session(ligne, generer)
+        acquisition = Acquisition(port, generer, t, source=nom_port, ecu=args.ecu,
+                                  intervalle=args.intervalle, max_erreurs=args.max_erreurs)
         print(f"Trace : {chemin}")
         try:
-            session.ouvrir()
-            print(f"Session ouverte (seed {session.seed:04X}). Ctrl+C pour arrêter.")
-            erreurs_suivies = 0
-            while args.duree is None or time.monotonic() - debut < args.duree:
-                debut_cycle = time.monotonic()
-                valeurs = []
-                for lecture in LECTURES:
-                    try:
-                        valeur = session.lire(lecture)
-                        valeurs.append(f"{lecture.nom} {lecture.format.format(valeur)} {lecture.unite}")
-                        erreurs_suivies = 0
-                    except ErreurKLine as e:
-                        stats["erreurs"] += 1
-                        erreurs_suivies += 1
-                        valeurs.append(f"{lecture.nom} ?")
-                        if erreurs_suivies >= args.max_erreurs:
-                            raise ErreurKLine(f"{erreurs_suivies} erreurs consécutives, dernière : {e}") from e
-                stats["cycles"] += 1
-                ecoule = int(time.monotonic() - debut)
-                print(f"\r[{ecoule // 60:02d}:{ecoule % 60:02d}] " + " | ".join(valeurs) + "   ", end="", flush=True)
-                reste = args.intervalle - (time.monotonic() - debut_cycle)
-                if reste > 0:
-                    time.sleep(reste)
+            code = acquisition.executer(afficher, duree=args.duree)
         except KeyboardInterrupt:
             t.info("arrêt demandé par l'utilisateur")
-        except ErreurKLine as e:
-            t.erreur(f"session interrompue : {e}")
-            print(f"\nSession interrompue : {e}", file=sys.stderr)
-            if isinstance(e, ReponseNegative) and e.service_refuse == 0x27 and e.code == 0x35:
-                print("Clé refusée : vérifiez le générateur avec « python -m td5 cle --cle ... ».", file=sys.stderr)
-            code = 1
+            code = 0
         finally:
             duree = time.monotonic() - debut
-            t.info(f"fin : {stats['cycles']} cycles, {stats['erreurs']} erreurs, {duree:.0f} s")
+            etat = acquisition.etat
+            t.info(f"fin : {etat['cycles']} cycles, {etat['erreurs']} erreurs, {duree:.0f} s")
             port.close()
 
-    print(f"\nFin : {stats['cycles']} cycles, {stats['erreurs']} erreurs, {duree:.0f} s. Trace : {chemin}")
+    e = acquisition.derniere_erreur
+    if code:
+        print(f"\nSession interrompue : {e}", file=sys.stderr)
+        if isinstance(e, ReponseNegative) and e.service_refuse == 0x27 and e.code == 0x35:
+            print("Clé refusée : vérifiez le générateur avec « python -m td5 cle --cle ... ».", file=sys.stderr)
+    print(f"\nFin : {etat['cycles']} cycles, {etat['erreurs']} erreurs, {duree:.0f} s. Trace : {chemin}")
     return code
+
+
+def commande_serveur(args):
+    import threading
+
+    from .serveur import Diffuseur, creer_serveur
+
+    generer = _generateur(args)
+    if generer is None:
+        return 2
+    dossier_app = Path(args.app) if args.app else Path(__file__).resolve().parents[3] / "app"
+    if not (dossier_app / "index.html").is_file():
+        print(f"Erreur : application introuvable dans {dossier_app} (option --app).", file=sys.stderr)
+        return 2
+
+    port, nom_port, puce = _ouvrir_port(args)
+    chemin = Path(args.sortie) if args.sortie else Path(_nom_trace(args.ecu))
+    diffuseur = Diffuseur()
+    arret = threading.Event()
+    with trace.Trace(chemin, outil=OUTIL, version_outil=__version__, port=nom_port, puce_usb=puce, ecu=args.ecu) as t:
+        acquisition = Acquisition(port, generer, t, source=nom_port, ecu=args.ecu, intervalle=args.intervalle,
+                                  max_erreurs=args.max_erreurs, reouvrir=True)
+        fil = threading.Thread(target=acquisition.executer, args=(diffuseur.publier, arret), daemon=True)
+        serveur = creer_serveur(args.hote, args.port_http, dossier_app, diffuseur)
+        fil.start()
+        print(f"Application : http://{'localhost' if args.hote in ('127.0.0.1', 'localhost') else args.hote}:{args.port_http}/")
+        print(f"Source : {nom_port}. Trace : {chemin}. Ctrl+C pour arrêter.")
+        try:
+            serveur.serve_forever()
+        except KeyboardInterrupt:
+            t.info("arrêt demandé par l'utilisateur")
+        finally:
+            arret.set()
+            fil.join(timeout=5)
+            serveur.server_close()
+            port.close()
+    return 0
 
 
 def commande_verifier(args):
@@ -180,6 +213,22 @@ def main(argv=None):
     lire.add_argument("--intervalle", type=float, default=0.5, help="secondes entre deux cycles de lecture (défaut 0,5)")
     lire.add_argument("--max-erreurs", type=int, default=5, help="erreurs consécutives avant arrêt (défaut 5)")
     lire.set_defaults(fonction=commande_lire)
+
+    serveur = sous.add_parser("serveur", help="boîtier simulé : servir l'application web et l'interface de docs/api.md")
+    source = serveur.add_mutually_exclusive_group(required=True)
+    source.add_argument("--port", help="port série du câble K-line, par exemple COM5")
+    source.add_argument("--simulateur", nargs="?", const="libre", choices=("libre", "emulateur"),
+                        help="calculateur simulé : libre (par défaut) ou emulateur")
+    serveur.add_argument("--cle", help="fichier Python définissant generer_cle(seed), hors du dépôt")
+    serveur.add_argument("--ecu", help="référence du calculateur, reportée dans la trace")
+    serveur.add_argument("--sortie", help="chemin du fichier de trace (par défaut : nom horodaté dans le dossier courant)")
+    serveur.add_argument("--intervalle", type=float, default=0.5, help="secondes entre deux cycles de lecture (défaut 0,5)")
+    serveur.add_argument("--max-erreurs", type=int, default=5, help="erreurs consécutives avant réouverture (défaut 5)")
+    serveur.add_argument("--hote", default="127.0.0.1",
+                         help="adresse d'écoute ; 0.0.0.0 pour l'ouvrir aux autres appareils du réseau (défaut 127.0.0.1)")
+    serveur.add_argument("--port-http", type=int, default=8000, help="port HTTP (défaut 8000)")
+    serveur.add_argument("--app", help="dossier de l'application web (défaut : app/ du dépôt)")
+    serveur.set_defaults(fonction=commande_serveur)
 
     verifier = sous.add_parser("verifier", help="contrôler le format de traces")
     verifier.add_argument("traces", nargs="+")

@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Boucle d'acquisition : ouvre la session, lit en continu et publie les événements.
+
+Utilisée par la commande ``lire`` (affichage dans le terminal) et par la
+commande ``serveur`` (application web). Les événements publiés suivent le
+format de docs/api.md :
+
+* ``("etat", dict)`` à chaque changement d'état de la session ;
+* ``("mesures", dict)`` à chaque cycle de lecture.
+"""
+
+import threading
+import time
+
+from .donnees import LECTURES
+from .kline import ErreurKLine, LigneK
+from .session import Session
+from .trace import horodatage
+
+FERMEE, OUVERTURE, OUVERTE, ERREUR = "fermee", "ouverture", "ouverte", "erreur"
+
+
+class Acquisition:
+    def __init__(self, port, generer_cle, trace=None, *, source, ecu=None, intervalle=0.5,
+                 max_erreurs=5, reouvrir=False, delai_reouverture=2.0):
+        """``reouvrir`` : après une session perdue, attendre ``delai_reouverture``
+        puis rouvrir la session, au lieu de s'arrêter."""
+        self.session = Session(LigneK(port, trace), generer_cle)
+        self.trace = trace
+        self.intervalle = intervalle
+        self.max_erreurs = max_erreurs
+        self.reouvrir = reouvrir
+        self.delai_reouverture = delai_reouverture
+        self.derniere_erreur = None
+        self.etat = {
+            "session": FERMEE,
+            "erreur": None,
+            "source": source,
+            "ecu": ecu,
+            "cycles": 0,
+            "erreurs": 0,
+            "depuis": horodatage(),
+        }
+
+    def _changer(self, publier, session, erreur=None):
+        self.etat.update(session=session, erreur=erreur, depuis=horodatage())
+        publier("etat", dict(self.etat))
+
+    def executer(self, publier, arret=None, duree=None):
+        """Tourne jusqu'à ``arret`` (threading.Event), la fin de ``duree`` (secondes)
+        ou une session perdue sans réouverture. Renvoie 0, ou 1 après une erreur."""
+        arret = arret or threading.Event()
+        debut = time.monotonic()
+
+        def termine():
+            return arret.is_set() or (duree is not None and time.monotonic() - debut >= duree)
+
+        while not termine():
+            try:
+                self._changer(publier, OUVERTURE)
+                self.session.ouvrir()
+                self._changer(publier, OUVERTE)
+                self._lire_en_continu(publier, termine)
+            except ErreurKLine as e:
+                self.derniere_erreur = e
+                if self.trace:
+                    self.trace.erreur(f"session interrompue : {e}")
+                self._changer(publier, ERREUR, str(e))
+                if not self.reouvrir:
+                    return 1
+                arret.wait(self.delai_reouverture)
+        self._changer(publier, FERMEE)
+        return 0
+
+    def _lire_en_continu(self, publier, termine):
+        erreurs_suivies = 0
+        while not termine():
+            debut_cycle = time.monotonic()
+            valeurs = {}
+            for lecture in LECTURES:
+                try:
+                    valeur = self.session.lire(lecture)
+                    erreurs_suivies = 0
+                except ErreurKLine as e:
+                    valeur = None
+                    self.etat["erreurs"] += 1
+                    erreurs_suivies += 1
+                    if erreurs_suivies >= self.max_erreurs:
+                        raise ErreurKLine(f"{erreurs_suivies} erreurs consécutives, dernière : {e}") from e
+                if valeur is not None:
+                    valeur = round(valeur, 3)  # retire les résidus de calcul en virgule flottante
+                valeurs[lecture.ident] = {"nom": lecture.nom, "valeur": valeur, "unite": lecture.unite}
+            self.etat["cycles"] += 1
+            publier("mesures", {"t": horodatage(), "cycle": self.etat["cycles"], "erreurs": self.etat["erreurs"],
+                               "valeurs": valeurs})
+            reste = self.intervalle - (time.monotonic() - debut_cycle)
+            if reste > 0:
+                time.sleep(reste)

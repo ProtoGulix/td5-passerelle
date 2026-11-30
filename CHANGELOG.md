@@ -13,3 +13,6 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 - Outil Python de la phase 1 (`tools/python`) : liste blanche appliquée avant envoi, initialisation rapide, session en lecture seule, enregistrement et contrôle des traces, calculateur simulé et tests.
 - Profil `emulateur` du simulateur (réponses relevées sur un calculateur de banc, couple seed / clé de référence, expiration de session) et commande `td5 cle` de vérification d'un générateur de clé.
 - Bibliothèque Rust `no_std` `firmware/td5-protocole` : trames, liste blanche, échange sur la K-line, session et décodage, avec rejeu des traces de `traces/exemples` dans les tests. Le langage du firmware passe du C++ au Rust.
+- Interface entre le boîtier et l'application (`docs/api.md`, version 1, lecture seule) : état, dernières mesures et flux Server-Sent Events.
+- Boîtier simulé sur PC (`python -m td5 serveur`), avec réouverture automatique de la session, sur simulateur ou sur câble.
+- Première application web (`app/`) : état de la session, régime, batterie, liquide de refroidissement avec courbes de la dernière minute, tableau des mesures, thèmes clair et sombre.

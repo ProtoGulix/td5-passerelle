@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Td5 Passerelle</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main class="viz-root">
+    <header class="entete">
+      <h1>Td5 Passerelle</h1>
+      <p id="etat" class="etat etat--neutre" role="status" aria-live="polite">
+        <span class="etat__icone" aria-hidden="true">…</span>
+        <span class="etat__texte">Connexion au boîtier</span>
+      </p>
+    </header>
+
+    <p id="source" class="source"></p>
+    <p id="simulation" class="bandeau" hidden>
+      <span aria-hidden="true">ⓘ</span>
+      Données simulées : ces valeurs ne viennent pas d'un véhicule.
+    </p>
+    <p id="erreur" class="erreur" hidden></p>
+
+    <section class="hero" aria-labelledby="titre-regime">
+      <h2 id="titre-regime" class="tuile__titre">Régime</h2>
+      <p class="hero__valeur"><span data-valeur="regime">—</span> <span class="unite">tr/min</span></p>
+      <div class="courbe" data-courbe="regime" aria-hidden="true"></div>
+    </section>
+
+    <section class="kpi" aria-label="Autres mesures">
+      <article class="tuile" aria-labelledby="titre-batterie">
+        <h2 id="titre-batterie" class="tuile__titre">Batterie</h2>
+        <p class="tuile__valeur"><span data-valeur="batterie">—</span> <span class="unite">V</span></p>
+        <div class="courbe" data-courbe="batterie" aria-hidden="true"></div>
+      </article>
+      <article class="tuile" aria-labelledby="titre-liquide">
+        <h2 id="titre-liquide" class="tuile__titre">Liquide de refroidissement</h2>
+        <p class="tuile__valeur"><span data-valeur="liquide">—</span> <span class="unite">°C</span></p>
+        <div class="courbe" data-courbe="liquide" aria-hidden="true"></div>
+      </article>
+    </section>
+    <p class="legende-courbes">Courbes : dernière minute. Survolez ou touchez une courbe pour lire une valeur.</p>
+
+    <details class="tableau">
+      <summary>Tableau des dernières mesures</summary>
+      <table>
+        <thead>
+          <tr><th scope="col">Heure</th><th scope="col">Régime (tr/min)</th><th scope="col">Batterie (V)</th><th scope="col">Liquide (°C)</th></tr>
+        </thead>
+        <tbody id="lignes"></tbody>
+      </table>
+    </details>
+
+    <footer class="pied">
+      <span>Lecture seule</span>
+      <span id="compteurs"></span>
+    </footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

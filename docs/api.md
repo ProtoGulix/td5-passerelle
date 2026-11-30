@@ -1,0 +1,73 @@
+# Interface entre le boîtier et l'application web
+
+> **État : version 1, phase 1 et 2, lecture seule.** Cette interface est servie aujourd'hui par le boîtier simulé sur PC (`python -m td5 serveur`, voir [tools/python](../tools/python/README.md)). Le firmware ESP32 la servira à l'identique en phase 2. Toute évolution incrémente `version` et met à jour ce document.
+
+Le boîtier sert l'application web (fichiers de [app/](../app/)) et l'interface ci-dessous, en HTTP, sur le même hôte. Toutes les réponses sont en JSON UTF-8, sauf le flux, qui utilise les *Server-Sent Events*. Les horodatages sont au format ISO 8601 à la milliseconde, avec fuseau, comme dans les traces.
+
+L'interface est **en lecture seule** : aucune requête de l'application ne déclenche d'envoi vers le calculateur. Le boîtier reste seul maître du dialogue sur la K-line (voir [securite.md](securite.md)).
+
+## `GET /api/etat`
+
+État courant de la session.
+
+```json
+{
+  "version": "1",
+  "session": "ouverte",
+  "erreur": null,
+  "source": "COM5",
+  "ecu": "NNN500250",
+  "cycles": 1204,
+  "erreurs": 3,
+  "depuis": "2026-12-05T14:30:00.125+01:00"
+}
+```
+
+| Champ | Type | Description |
+| --- | --- | --- |
+| `version` | texte | Version de l'interface, actuellement `"1"`. |
+| `session` | texte | `fermee`, `ouverture` (ouverture en cours), `ouverte`, `erreur` (session perdue ; le boîtier retente l'ouverture). |
+| `erreur` | texte ou `null` | Message de la dernière erreur quand `session` vaut `erreur`. |
+| `source` | texte | Origine des données : port série, ou `simulateur (libre)` / `simulateur (emulateur)`. |
+| `ecu` | texte ou `null` | Référence du calculateur si elle est connue. |
+| `cycles` | entier | Cycles de lecture effectués depuis le démarrage. |
+| `erreurs` | entier | Lectures en échec depuis le démarrage. |
+| `depuis` | texte | Horodatage du dernier changement de `session`. |
+
+## `GET /api/mesures`
+
+Dernier cycle de mesures, ou `null` si aucun cycle n'a encore abouti.
+
+```json
+{
+  "t": "2026-12-05T14:30:12.500+01:00",
+  "cycle": 25,
+  "erreurs": 3,
+  "valeurs": {
+    "regime":   { "nom": "Régime",   "valeur": 749,    "unite": "tr/min" },
+    "batterie": { "nom": "Batterie", "valeur": 13.929, "unite": "V" },
+    "liquide":  { "nom": "Liquide",  "valeur": 28.9,   "unite": "°C" }
+  }
+}
+```
+
+`cycle` et `erreurs` sont les compteurs de `GET /api/etat` à l'instant du cycle. `valeur` est arrondie à 3 décimales et vaut `null` quand la lecture a échoué pendant ce cycle. Les identifiants (`regime`, `batterie`, `liquide`) sont stables ; de nouvelles mesures s'ajouteront avec de nouveaux identifiants, sans changer les existants.
+
+## `GET /api/flux`
+
+Flux *Server-Sent Events* (`text/event-stream`). À la connexion, le boîtier envoie l'état courant puis le dernier cycle de mesures connu, puis chaque nouvel événement :
+
+```
+event: etat
+data: {"version": "1", "session": "ouverte", ...}
+
+event: mesures
+data: {"t": "...", "cycle": 26, "valeurs": {...}}
+```
+
+| Événement | Contenu | Quand |
+| --- | --- | --- |
+| `etat` | Même objet que `GET /api/etat` | À chaque changement de `session` ; entre deux, les compteurs suivent les événements `mesures` |
+| `mesures` | Même objet que `GET /api/mesures` | À chaque cycle de lecture (toutes les 0,5 s par défaut) |
+
+Un commentaire `: ping` est envoyé après 15 s sans événement, pour garder la connexion ouverte. L'application considère les données comme figées si aucun événement `mesures` n'arrive pendant 3 s alors que la session est ouverte.
