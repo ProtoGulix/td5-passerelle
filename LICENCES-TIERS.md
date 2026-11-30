@@ -14,8 +14,8 @@ Ce document n'est pas un avis juridique.
 | Td5OpenDiag-android | [Td5OpenDiag/Td5OpenDiag-android](https://github.com/Td5OpenDiag/Td5OpenDiag-android) | [ProtoGulix/Td5OpenDiag-android](https://github.com/ProtoGulix/Td5OpenDiag-android) | `7ab31e76b2890430babaf963be7bfcd5747585cf` | Apache-2.0 | Aucun en-tête de licence dans les sources | Réutilisation possible dans un projet GPL-3.0, avec conservation des mentions et de la notice Apache. |
 | TD5Tester | [hairyone/TD5Tester](https://github.com/hairyone/TD5Tester) | [ProtoGulix/TD5Tester](https://github.com/ProtoGulix/TD5Tester) | `cc79c5e9f447604f9b01f59280d0e4a67596fa95` | Apache-2.0 | Aucun en-tête de licence dans les sources | Idem Td5OpenDiag-android. |
 | Td5MapEditor | [Luca72/Td5MapEditor](https://github.com/Luca72/Td5MapEditor) | [ProtoGulix/Td5MapEditor](https://github.com/ProtoGulix/Td5MapEditor) | `1b6017df26f0107432136a82dd97800ba247fcae` | GPL-3.0 (fichier LICENSE ; le README dit « GNU license » sans version) | En-têtes « Copyright: Luca Veronesi » sans texte de licence ; `src/tinyxml/` sous licence zlib (Lee Thomason) | Réutilisation possible, mais l'ensemble deviendrait GPL-3.0 seule (pas « or later »). |
-| td5opencomstm32 | [BennehBoy/td5opencomstm32](https://github.com/BennehBoy/td5opencomstm32) | [ProtoGulix/td5opencomstm32](https://github.com/ProtoGulix/td5opencomstm32) | `a8a78e168ace1c163268cc9ae58fbee2a355ad18` | Aucune | LGPL-2.1-or-later (sans titulaire nommé) ; « public domain » (Luca Veronesi) ; BSD-2-Clause (`keygen.h`) | Juridiquement compatible, mais titulaires des droits incertains : demande d'accord avant toute reprise. |
-| LRDuinoTD5 | [BennehBoy/LRDuinoTD5](https://github.com/BennehBoy/LRDuinoTD5) | [ProtoGulix/LRDuinoTD5](https://github.com/ProtoGulix/LRDuinoTD5) | `fcf94d6bb664e4274af311da42e20115a3722f37` | Beerware (README) | LGPL-2.1-or-later (`td5comm.cpp`, `td5comm.h`, sans titulaire nommé) ; BSD-2-Clause (`keygen.h`, paul@discotd5.com) | Juridiquement compatible, mais licences contradictoires et titulaires incertains : demande d'accord avant toute reprise. |
+| td5opencomstm32 | [BennehBoy/td5opencomstm32](https://github.com/BennehBoy/td5opencomstm32) | [ProtoGulix/td5opencomstm32](https://github.com/ProtoGulix/td5opencomstm32) | `a8a78e168ace1c163268cc9ae58fbee2a355ad18` | Aucune | LGPL-2.1-or-later (sans titulaire nommé) ; « public domain » (Luca Veronesi) ; BSD-2-Clause (`keygen.h`) | Juridiquement compatible, mais titulaires des droits incertains : pas de reprise, réécriture. |
+| LRDuinoTD5 | [BennehBoy/LRDuinoTD5](https://github.com/BennehBoy/LRDuinoTD5) | [ProtoGulix/LRDuinoTD5](https://github.com/ProtoGulix/LRDuinoTD5) | `fcf94d6bb664e4274af311da42e20115a3722f37` | Beerware (README) | LGPL-2.1-or-later (`td5comm.cpp`, `td5comm.h`, sans titulaire nommé) ; BSD-2-Clause (`keygen.h`, paul@discotd5.com) | Juridiquement compatible, mais licences contradictoires et titulaires incertains : pas de reprise, réécriture. |
 | TD5EcuEmulator | [BennehBoy/TD5EcuEmulator](https://github.com/BennehBoy/TD5EcuEmulator) | [ProtoGulix/TD5EcuEmulator](https://github.com/ProtoGulix/TD5EcuEmulator) | `0b6ebc9c04fdb110841065decd7eec335845c242` | Aucune | « public domain » hérité d'un exemple Arduino (`TD5EcuEmulator.ino`) ; LGPL-2.1-or-later (`SoftwareSerialEx/`) | Consultation uniquement. |
 | TD5EcuEmulatorMM | [BennehBoy/TD5EcuEmulatorMM](https://github.com/BennehBoy/TD5EcuEmulatorMM) | [ProtoGulix/TD5EcuEmulatorMM](https://github.com/ProtoGulix/TD5EcuEmulatorMM) | `e79d8dbbe9200c717e35d585b87949ac027fb588` | Aucune | « public domain » hérité d'un exemple Arduino (`TD5EcuEmulatorMM.ino`) | Consultation uniquement. |
 | td5keygen | [pajacobson/td5keygen](https://github.com/pajacobson/td5keygen) | [ProtoGulix/td5keygen](https://github.com/ProtoGulix/td5keygen) | `dcaa338e5bf56accc9ba4a312cc160d3019aa498` | BSD-2-Clause, Copyright (c) 2017 paul@discotd5.com | BSD-2-Clause dans tous les fichiers ; `keytool.py` et `table_generator.c` mentionnent aussi Xabier Garmendia | Réutilisation possible dans un projet GPL-3.0, avec conservation de la notice BSD. |
@@ -27,7 +27,7 @@ Ce document n'est pas un avis juridique.
 * **Pas de fichier LICENSE**, aucune mention de licence dans le README.
 * **Les en-têtes des six fichiers Python portent pourtant la licence BSD 2 clauses**, Copyright (c) 2017 Xabier Garmendia : `main.py`, `main_menu.py`, `fuelling_to_json.py`, `read_NNN_Flash.py`, `read_NNN_RAM.py`, `sniffer.py`.
 * Le dépôt embarque aussi des bibliothèques tierces (`SteelSeries-Canvas-master/`, jQuery) et des fichiers générés (`build/`, `dist/`, `__pycache__/`), qui ont leurs propres licences.
-* **Décision du projet : référence uniquement, aucun code repris**, ni dans le code ni dans la documentation. Seuls des faits de protocole sont cités, avec leur source. Les en-têtes BSD rendraient une reprise juridiquement possible, mais leur portée n'est pas confirmée par l'auteur au niveau du dépôt. On lui demande d'ajouter un fichier LICENSE (voir [docs/contacts-auteurs.md](docs/contacts-auteurs.md)).
+* **Décision du projet : référence uniquement, aucun code repris**, ni dans le code ni dans la documentation. Seuls des faits de protocole sont cités, avec leur source. Les en-têtes BSD rendraient une reprise juridiquement possible, mais leur portée n'est pas confirmée par l'auteur au niveau du dépôt. Les auteurs ne seront pas sollicités.
 
 ### LRDuinoTD5
 
@@ -72,13 +72,13 @@ Tout le dépôt est sous BSD-2-Clause, Copyright (c) 2017 paul@discotd5.com. `ke
 
 ## Compatibilité avec la GPL-3.0-or-later, en cas de reprise de code
 
-| Cas | Problème | Options |
+| Cas | Problème | Voie retenue |
 | --- | --- | --- |
-| Ekaitza_Itzali | Pas de licence au niveau du dépôt ; les en-têtes BSD-2 ne sont pas confirmés | 1. **Réécriture** à partir des faits de protocole (choix actuel). 2. Demande à l'auteur d'ajouter un fichier LICENSE. |
-| LRDuinoTD5 et td5opencomstm32 (`td5comm.*`, etc.) | Licences contradictoires (Beerware, LGPL, domaine public), titulaires non nommés, code issu de td5opencom | 1. **Réécriture** (recommandé). 2. Demande d'accord conjointe à BennehBoy et Luca72. |
-| TD5EcuEmulator, TD5EcuEmulatorMM | Aucune licence : tous droits réservés | 1. **Réécriture** de notre propre émulateur de banc. 2. Demande d'accord à BennehBoy, et à Luca72 pour la version MM. |
-| td5keygen et `keygen.h` | Compatible (BSD-2). Reste une question de prudence sur la publication de l'algorithme | 1. **Isolement** dans un module séparé conservant la notice BSD. 2. Accord explicite de l'auteur pour l'intégrer. |
-| Td5MapEditor | Compatible, mais l'ensemble deviendrait GPL-3.0 seule | 1. **Isolement** (outil séparé). 2. Demande à Luca72 de passer à « or later ». |
+| Ekaitza_Itzali | Pas de licence au niveau du dépôt ; les en-têtes BSD-2 ne sont pas confirmés | **Réécriture** à partir des faits de protocole. |
+| LRDuinoTD5 et td5opencomstm32 (`td5comm.*`, etc.) | Licences contradictoires (Beerware, LGPL, domaine public), titulaires non nommés, code issu de td5opencom | **Réécriture**. |
+| TD5EcuEmulator, TD5EcuEmulatorMM | Aucune licence : tous droits réservés | **Réécriture** de notre propre émulateur de banc. |
+| td5keygen et `keygen.h` | Compatible (BSD-2). Reste une question de prudence sur la publication de l'algorithme | **Isolement** dans un module séparé conservant la notice BSD, ou réécriture. |
+| Td5MapEditor | Compatible, mais l'ensemble deviendrait GPL-3.0 seule | **Isolement** dans un outil séparé. |
 | TD5Tester, Td5OpenDiag-android | Compatible (Apache-2.0 vers GPL-3.0) | Aucune démarche nécessaire : conserver la notice. |
 
-**Aucune licence rencontrée n'est strictement incompatible avec la GPL-3.0-or-later.** Les obstacles viennent de l'absence de licence ou de titulaires mal identifiés.
+**Aucune licence rencontrée n'est strictement incompatible avec la GPL-3.0-or-later.** Les obstacles viennent de l'absence de licence ou de titulaires mal identifiés. Le projet ne sollicite pas les auteurs : en cas de besoin, la voie retenue est la réécriture à partir des faits de protocole, ou l'isolement.

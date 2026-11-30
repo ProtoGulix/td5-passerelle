@@ -11,7 +11,7 @@
 
 | Phase | Contenu | Critère de sortie |
 | --- | --- | --- |
-| 0 Cadrage | Cahier des charges, licences, dépôt, format des traces, contact des auteurs, tension du compte-tours VDO (la 333-045-002C est en 24 V), broche 19 à l'oscilloscope | Signal régime connu |
+| 0 Cadrage | Cahier des charges, licences, dépôt, format des traces, tension du compte-tours VDO (la 333-045-002C est en 24 V), broche 19 à l'oscilloscope | Signal régime connu |
 | 1 Préproto PC | Câble KKL FTDI, Python en lecture seule sur la voiture (ECU NNN), spec du protocole, traces | Session stable de 30 min |
 | 2 Proto ESP32 | Transceiver K-line, alimentation provisoire, bibliothèque C++, sortie compte-tours, interface web minimale, retrait si un autre testeur est présent | Traces de la phase 1 reproduites, compte-tours fonctionnel |
 | 3 Carte dédiée | PCB KiCad format OBD, alimentation automobile (TVS, anti-inversion, abaisseur 40 V, coupure au contact), boîtier étanche | 3 mois sans incident ni décharge batterie |
