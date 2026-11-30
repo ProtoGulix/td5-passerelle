@@ -158,6 +158,8 @@ h1 { font-size: 1.25rem; margin: 0; }
 .toutes th:nth-child(2) { text-align: right; }
 .toutes td:nth-child(3) { color: var(--text-secondary); }
 .toutes sup { color: var(--text-secondary); font-weight: 600; }
+.toutes__export { margin: 0.75rem 0 0; font-size: 0.875rem; }
+.toutes__export a { color: var(--series-1); font-weight: 600; }
 .toutes__reserves { margin: 0.75rem 0 0; padding-left: 1.25rem; font-size: 0.75rem; color: var(--text-secondary); }
 
 /* Défauts */

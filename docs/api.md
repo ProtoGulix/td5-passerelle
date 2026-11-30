@@ -51,7 +51,7 @@ Dernier cycle de mesures, ou `null` si aucun cycle n'a encore abouti.
 }
 ```
 
-`cycle` et `erreurs` sont les compteurs de `GET /api/etat` à l'instant du cycle. `valeur` est arrondie à 3 décimales et vaut `null` quand la lecture a échoué pendant ce cycle. `valeurs` contient toutes les mesures de `GET /api/definitions` ; une mesure dont la requête est refusée par le calculateur vaut `null`. Les identifiants sont stables ; de nouvelles mesures s'ajouteront avec de nouveaux identifiants, sans changer les existants.
+`cycle` et `erreurs` sont les compteurs de `GET /api/etat` à l'instant du cycle. Lors du rejeu d'une trace, `t` est l'heure du rejeu et un champ `t_trace` donne l'heure d'origine ; `source` vaut alors `rejeu : <fichier>`. `valeur` est arrondie à 3 décimales et vaut `null` quand la lecture a échoué pendant ce cycle. `valeurs` contient toutes les mesures de `GET /api/definitions` ; une mesure dont la requête est refusée par le calculateur vaut `null`. Les identifiants sont stables ; de nouvelles mesures s'ajouteront avec de nouveaux identifiants, sans changer les existants.
 
 ## `GET /api/definitions`
 
@@ -93,6 +93,10 @@ Dernière lecture des défauts, ou `null` si aucune lecture n'a encore eu lieu. 
 | `defauts[].a_verifier` | Réserve sur le libellé, ou `null`. |
 
 L'interface ne permet pas d'effacer les défauts.
+
+## `GET /api/enregistrement.csv`
+
+Mesures de la session depuis le démarrage du boîtier, en CSV (`text/csv`, UTF-8 avec BOM) : une ligne par cycle, colonne `heure` puis une colonne par mesure de `GET /api/definitions`, séparateur `;` et virgule décimale. Une lecture en échec laisse sa case vide. Le boîtier simulé garde les 28 800 derniers cycles (4 h à 0,5 s par cycle) ; la capacité du boîtier ESP32 sera fixée en phase 2.
 
 ## `GET /api/flux`
 

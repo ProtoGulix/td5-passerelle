@@ -380,3 +380,71 @@ def test_commande_defauts(tmp_path, capsys):
     assert main(["defauts", "--simulateur", "--sortie", str(tmp_path / "d.jsonl")]) == 0
     sortie = capsys.readouterr().out
     assert "02-4" in sortie and "Tension batterie" in sortie
+
+
+# --- relecture de trace, CSV et rejeu ----------------------------------------
+
+from td5 import lecture_trace
+from td5.rejeu import Rejeu
+
+TRACES = Path(__file__).resolve().parents[3] / "traces" / "exemples"
+
+
+def test_evenements_de_la_trace_avec_incidents():
+    _, evts = lecture_trace.evenements(TRACES / "simulateur-incidents.jsonl")
+    types = [e[1] for e in evts]
+    assert types.count("ouverture") == 2 and types.count("erreur") == 1
+    lus = [d for _, t, d in evts if t == "defauts"]
+    assert [[x["code"] for x in l] for l in lus] == [["02-4", "20-1"]] * 2
+    cycles = [d for _, t, d in evts if t == "mesures"]
+    assert cycles[0]["regime"] is None            # somme fausse au 1er régime
+    assert cycles[0]["debit_air"] is None         # réponse tronquée
+    assert cycles[0]["batterie"] is not None
+    assert all(set(c) == set(PAR_IDENT) for c in cycles)
+
+
+def test_cycles_de_la_trace_emulateur():
+    cycles = lecture_trace.cycles(TRACES / "simulateur-emulateur.jsonl")
+    assert len(cycles) == 2
+    assert cycles[0][1]["regime"] == 749 and cycles[0][1]["pedale_piste1"] is None
+
+
+def test_commande_csv(tmp_path, capsys):
+    sortie = tmp_path / "e.csv"
+    assert main(["csv", str(TRACES / "simulateur-emulateur.jsonl"), "--sortie", str(sortie)]) == 0
+    lignes = sortie.read_text(encoding="utf-8-sig").splitlines()
+    assert len(lignes) == 3
+    entete = lignes[0].split(";")
+    assert entete[:3] == ["heure", "Régime (tr/min)", "Batterie (V)"]
+    valeurs = dict(zip(entete, lignes[1].split(";")))
+    assert valeurs["Batterie (V)"] == "13,93" and valeurs["Régime (tr/min)"] == "749"
+    assert valeurs["Pédale d'accélérateur, piste 1 (V)"] == ""
+    assert main(["csv", str(TRACES / "simulateur-emulateur.jsonl"), "--sortie", str(sortie), "--point"]) == 0
+    assert "13.93" in sortie.read_text(encoding="utf-8-sig")
+
+
+def test_rejeu_publie_la_session():
+    evenements = []
+    Rejeu(TRACES / "simulateur-incidents.jsonl", vitesse=1e6).executer(lambda t, d: evenements.append((t, d)))
+    sessions = [d["session"] for t, d in evenements if t == "etat"]
+    assert sessions == ["fermee", "ouverte", "erreur", "ouverte", "fermee"]
+    mesures = [d for t, d in evenements if t == "mesures"]
+    assert mesures and "t_trace" in mesures[0] and mesures[0]["valeurs"]["batterie"]["unite"] == "V"
+    assert sum(1 for t, _ in evenements if t == "defauts") == 2
+
+
+def test_serveur_export_csv():
+    diffuseur = Diffuseur()
+    Rejeu(TRACES / "simulateur-emulateur.jsonl", vitesse=1e6).executer(diffuseur.publier)
+    serveur = creer_serveur("127.0.0.1", 0, DOSSIER_APP, diffuseur)
+    threading.Thread(target=serveur.serve_forever, daemon=True).start()
+    try:
+        r = urllib.request.urlopen(f"http://127.0.0.1:{serveur.server_address[1]}/api/enregistrement.csv")
+        assert r.headers["Content-Type"].startswith("text/csv")
+        texte = r.read().decode("utf-8-sig")
+        assert len(texte.splitlines()) == 3 and "749" in texte
+        assert texte.splitlines()[1].startswith(lecture_trace.cycles(TRACES / "simulateur-emulateur.jsonl")[0][0]
+                                                .isoformat(timespec="milliseconds"))
+    finally:
+        serveur.shutdown()
+        serveur.server_close()

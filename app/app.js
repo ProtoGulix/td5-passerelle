@@ -66,7 +66,12 @@ function recevoirEtat(etat) {
   etatSession = etat;
   document.getElementById("source").textContent =
     `Source : ${etat.source} · ECU : ${etat.ecu ?? "inconnu"}`;
-  document.getElementById("simulation").hidden = !etat.source.startsWith("simulateur");
+  const simulee = etat.source.startsWith("simulateur");
+  const rejouee = etat.source.startsWith("rejeu");
+  document.getElementById("simulation").hidden = !(simulee || rejouee);
+  document.getElementById("simulation-texte").textContent = rejouee
+    ? "Rejeu d'une trace enregistrée : ces valeurs ne sont pas lues en direct."
+    : "Données simulées : ces valeurs ne viennent pas d'un véhicule.";
   document.getElementById("compteurs").textContent = `${etat.cycles} cycles · ${etat.erreurs} erreurs`;
   afficherEtat();
 }
@@ -215,6 +220,7 @@ function preparerCourbe(conteneur) {
   const point = document.createElementNS(SVG, "circle");
   point.setAttribute("class", "point");
   point.setAttribute("r", 4);
+  point.style.display = "none"; // affiché à la première mesure
   svg.append(ligne, repere, point);
   const bulle = document.createElement("span");
   bulle.className = "bulle";

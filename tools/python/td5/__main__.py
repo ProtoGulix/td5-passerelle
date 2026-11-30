@@ -5,6 +5,9 @@
 * ``lire``     : ouvre une session en lecture seule, affiche les données et enregistre la trace.
 * ``verifier`` : contrôle le format d'une ou plusieurs traces.
 * ``cle``      : vérifie un générateur de clé sur le couple seed / clé connu.
+* ``defauts``  : lit les défauts une fois.
+* ``serveur``  : boîtier simulé, application web.
+* ``csv``      : convertit une trace en tableau CSV.
 """
 
 import argparse
@@ -158,17 +161,65 @@ def commande_defauts(args):
     return 0
 
 
+def commande_csv(args):
+    from .lecture_trace import cycles, ecrire_csv
+
+    try:
+        lignes = cycles(args.trace)
+    except (OSError, ValueError) as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    sortie = Path(args.sortie) if args.sortie else Path(args.trace).with_suffix(".csv")
+    with open(sortie, "w", encoding="utf-8-sig", newline="") as f:
+        ecrire_csv(lignes, f, virgule_decimale=not args.point)
+    print(f"{len(lignes)} cycles écrits dans {sortie}")
+    return 0
+
+
+def _servir(args, dossier_app, executer, diffuseur, arret, trace_ouverte=None):
+    """Lance l'acquisition (ou le rejeu) dans un fil et sert l'application jusqu'à Ctrl+C."""
+    import threading
+
+    from .serveur import creer_serveur
+
+    fil = threading.Thread(target=executer, args=(diffuseur.publier, arret), daemon=True)
+    serveur = creer_serveur(args.hote, args.port_http, dossier_app, diffuseur)
+    fil.start()
+    print(f"Application : http://{'localhost' if args.hote in ('127.0.0.1', 'localhost') else args.hote}:{args.port_http}/")
+    try:
+        serveur.serve_forever()
+    except KeyboardInterrupt:
+        if trace_ouverte:
+            trace_ouverte.info("arrêt demandé par l'utilisateur")
+    finally:
+        arret.set()
+        fil.join(timeout=5)
+        serveur.server_close()
+
+
 def commande_serveur(args):
     import threading
 
-    from .serveur import Diffuseur, creer_serveur
+    from .serveur import Diffuseur
 
-    generer = _generateur(args)
-    if generer is None:
-        return 2
     dossier_app = Path(args.app) if args.app else Path(__file__).resolve().parents[3] / "app"
     if not (dossier_app / "index.html").is_file():
         print(f"Erreur : application introuvable dans {dossier_app} (option --app).", file=sys.stderr)
+        return 2
+
+    if args.rejeu:
+        from .rejeu import Rejeu
+        try:
+            rejeu = Rejeu(args.rejeu, vitesse=args.vitesse, boucle=args.boucle)
+        except (OSError, ValueError) as e:
+            print(f"Erreur : {e}", file=sys.stderr)
+            return 2
+        print(f"Rejeu de {args.rejeu} : {sum(1 for e in rejeu.evenements if e[1] == 'mesures')} cycles. Ctrl+C pour arrêter.")
+        _servir(args, dossier_app, rejeu.executer, Diffuseur(), threading.Event())
+        return 0
+
+    generer = _generateur(args)
+    if generer is None:
         return 2
 
     port, nom_port, puce = _ouvrir_port(args)
@@ -178,19 +229,10 @@ def commande_serveur(args):
     with trace.Trace(chemin, outil=OUTIL, version_outil=__version__, port=nom_port, puce_usb=puce, ecu=args.ecu) as t:
         acquisition = Acquisition(port, generer, t, source=nom_port, ecu=args.ecu, intervalle=args.intervalle,
                                   max_erreurs=args.max_erreurs, reouvrir=True)
-        fil = threading.Thread(target=acquisition.executer, args=(diffuseur.publier, arret), daemon=True)
-        serveur = creer_serveur(args.hote, args.port_http, dossier_app, diffuseur)
-        fil.start()
-        print(f"Application : http://{'localhost' if args.hote in ('127.0.0.1', 'localhost') else args.hote}:{args.port_http}/")
         print(f"Source : {nom_port}. Trace : {chemin}. Ctrl+C pour arrêter.")
         try:
-            serveur.serve_forever()
-        except KeyboardInterrupt:
-            t.info("arrêt demandé par l'utilisateur")
+            _servir(args, dossier_app, acquisition.executer, diffuseur, arret, t)
         finally:
-            arret.set()
-            fil.join(timeout=5)
-            serveur.server_close()
             port.close()
     return 0
 
@@ -260,6 +302,9 @@ def main(argv=None):
     source.add_argument("--port", help="port série du câble K-line, par exemple COM5")
     source.add_argument("--simulateur", nargs="?", const="libre", choices=("libre", "emulateur"),
                         help="calculateur simulé : libre (par défaut) ou emulateur")
+    source.add_argument("--rejeu", help="rejouer une trace enregistrée dans l'application")
+    serveur.add_argument("--vitesse", type=float, default=1.0, help="rejeu : facteur de vitesse (défaut 1)")
+    serveur.add_argument("--boucle", action="store_true", help="rejeu : recommencer à la fin de la trace")
     serveur.add_argument("--cle", help="fichier Python définissant generer_cle(seed), hors du dépôt")
     serveur.add_argument("--ecu", help="référence du calculateur, reportée dans la trace")
     serveur.add_argument("--sortie", help="chemin du fichier de trace (par défaut : nom horodaté dans le dossier courant)")
@@ -270,6 +315,12 @@ def main(argv=None):
     serveur.add_argument("--port-http", type=int, default=8000, help="port HTTP (défaut 8000)")
     serveur.add_argument("--app", help="dossier de l'application web (défaut : app/ du dépôt)")
     serveur.set_defaults(fonction=commande_serveur)
+
+    vers_csv = sous.add_parser("csv", help="convertir une trace en tableau CSV (un cycle par ligne)")
+    vers_csv.add_argument("trace")
+    vers_csv.add_argument("--sortie", help="fichier CSV (défaut : la trace avec l'extension .csv)")
+    vers_csv.add_argument("--point", action="store_true", help="point décimal au lieu de la virgule")
+    vers_csv.set_defaults(fonction=commande_csv)
 
     verifier = sous.add_parser("verifier", help="contrôler le format de traces")
     verifier.add_argument("traces", nargs="+")

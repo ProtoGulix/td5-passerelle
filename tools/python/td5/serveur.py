@@ -8,13 +8,18 @@ reçoit les événements par sa propre file. Bibliothèque standard uniquement.
 import json
 import queue
 import threading
+from collections import deque
+from datetime import datetime
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 from .donnees import MESURES
+from .lecture_trace import csv_texte
 
 VERSION_API = "1"
 DELAI_PING = 15.0
+#: Cycles gardés pour l'export CSV : 4 h à 0,5 s par cycle.
+CYCLES_ENREGISTRES = 28_800
 
 
 class Diffuseur:
@@ -24,12 +29,17 @@ class Diffuseur:
         self._verrou = threading.Lock()
         self._abonnes = set()
         self.derniers = {"etat": None, "mesures": None, "defauts": None}
+        #: Cycles de mesures depuis le démarrage, pour /api/enregistrement.csv.
+        self.enregistrement = deque(maxlen=CYCLES_ENREGISTRES)
 
     def publier(self, type_, donnees):
         if type_ == "etat":
             donnees = {"version": VERSION_API, **donnees}
         with self._verrou:
             self.derniers[type_] = donnees
+            if type_ == "mesures":
+                self.enregistrement.append((datetime.fromisoformat(donnees.get("t_trace", donnees["t"])),
+                                            {i: v["valeur"] for i, v in donnees["valeurs"].items()}))
             if type_ == "mesures" and self.derniers["etat"] is not None:
                 # garde les compteurs de /api/etat à jour entre deux changements d'état
                 self.derniers["etat"] = {**self.derniers["etat"], "cycles": donnees["cycle"],
@@ -77,6 +87,16 @@ class Gestionnaire(SimpleHTTPRequestHandler):
             self._json(self.diffuseur.derniers["mesures"])
         elif chemin == "/api/definitions":
             self._json({"version": VERSION_API, "mesures": [m.definition() for m in MESURES]})
+        elif chemin == "/api/enregistrement.csv":
+            with self.diffuseur._verrou:
+                lignes = list(self.diffuseur.enregistrement)
+            corps = ("\ufeff" + csv_texte(lignes)).encode("utf-8")  # BOM : accents lus correctement par Excel
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="td5-mesures.csv"')
+            self.send_header("Content-Length", str(len(corps)))
+            self.end_headers()
+            self.wfile.write(corps)
         elif chemin == "/api/defauts":
             self._json(self.diffuseur.derniers["defauts"])
         elif chemin == "/api/flux":

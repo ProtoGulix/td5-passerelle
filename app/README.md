@@ -8,8 +8,8 @@ Application servie par le boîtier en Wi-Fi, affichée dans le navigateur d'un t
 * Régime en grand chiffre ; batterie, liquide de refroidissement, pression collecteur et vitesse en tuiles, chacun avec la courbe de la dernière minute ; valeur et âge au survol ou au toucher.
 * Tableau de toutes les mesures, avec renvoi vers les réserves des mesures à vérifier.
 * Défauts signalés par le calculateur, avec leur état (mémorisé ou présent) et les réserves sur les libellés. Pas d'effacement.
-* Tableau des 20 dernières mesures.
-* Bandeau « Données simulées » quand la source est le simulateur.
+* Tableau des 20 dernières mesures, et téléchargement de toutes les mesures de la session en CSV.
+* Bandeau « Données simulées » quand la source est le simulateur, ou « Rejeu » quand elle est une trace enregistrée.
 * Thème clair ou sombre selon le réglage de l'appareil.
 
 ## Contraintes
@@ -26,4 +26,4 @@ python -m td5 serveur --simulateur
 
 puis ouvrir http://localhost:8000/. Voir [tools/python](../tools/python/README.md).
 
-La phase 4 ajoutera l'effacement des défauts (après validation sur banc), l'enregistrement CSV, le carnet d'entretien et les réglages.
+La phase 4 ajoutera l'effacement des défauts (après validation sur banc), l'enregistrement sur le boîtier, le carnet d'entretien et les réglages.

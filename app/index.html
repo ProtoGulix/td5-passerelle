@@ -19,7 +19,7 @@
     <p id="source" class="source"></p>
     <p id="simulation" class="bandeau" hidden>
       <span aria-hidden="true">ⓘ</span>
-      Données simulées : ces valeurs ne viennent pas d'un véhicule.
+      <span id="simulation-texte">Données simulées : ces valeurs ne viennent pas d'un véhicule.</span>
     </p>
     <p id="erreur" class="erreur" hidden></p>
 
@@ -60,6 +60,9 @@
         <tbody id="toutes-lignes"></tbody>
       </table>
       <ol id="toutes-reserves" class="toutes__reserves"></ol>
+      <p class="toutes__export">
+        <a href="api/enregistrement.csv" download>Télécharger les mesures de la session (CSV)</a>
+      </p>
     </section>
 
     <section class="defauts" aria-labelledby="titre-defauts">

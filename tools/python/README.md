@@ -87,9 +87,26 @@ Le PC joue le rôle du boîtier : il ouvre la session, lit en continu, enregistr
 | Option | Rôle |
 | --- | --- |
 | `--port`, `--simulateur`, `--cle`, `--ecu`, `--sortie`, `--intervalle`, `--max-erreurs` | Comme pour `lire` |
+| `--rejeu`, `--vitesse`, `--boucle` | Rejeu d'une trace à la place d'une source en direct (voir ci-dessous) |
 | `--hote` | Adresse d'écoute ; `0.0.0.0` pour ouvrir l'application à un téléphone sur le même réseau Wi-Fi (défaut `127.0.0.1`, ce PC seulement). L'interface n'a pas de mot de passe : ne l'ouvrez que sur un réseau de confiance. |
 | `--port-http` | Port HTTP (défaut 8000) |
 | `--app` | Dossier de l'application (défaut : `app/` du dépôt) |
+
+### Convertir une trace en CSV
+
+```
+python -m td5 csv 2026-12-05_143000_NNN500250_lecture.jsonl
+```
+
+Écrit un tableau à côté de la trace (même nom, extension `.csv`) : une ligne par cycle de lecture, une colonne par mesure avec son unité. Séparateur `;` et virgule décimale, pour un tableur réglé en français ; `--point` pour le point décimal, `--sortie` pour choisir le fichier. Une lecture en échec laisse sa case vide.
+
+### Rejouer une trace dans l'application
+
+```
+python -m td5 serveur --rejeu 2026-12-05_143000_NNN500250_lecture.jsonl
+```
+
+Sert l'application comme le boîtier, mais avec les mesures, les défauts et les changements de session d'une trace enregistrée, au rythme d'origine. `--vitesse 4` rejoue 4 fois plus vite, `--boucle` recommence à la fin. Un bandeau signale le rejeu dans l'application.
 
 ### Contrôler une trace
 
@@ -131,4 +148,6 @@ Les tests utilisent le calculateur simulé et ne demandent ni câble ni véhicul
 | `td5/acquisition.py` | Boucle d'acquisition commune à `lire` et `serveur` |
 | `td5/serveur.py` | Boîtier simulé : application web et interface de docs/api.md |
 | `td5/defauts.py` | Décodage de la carte des défauts et libellés |
+| `td5/lecture_trace.py` | Relecture d'une trace : cycles, défauts, export CSV |
+| `td5/rejeu.py` | Rejeu d'une trace dans l'application |
 | `scripts/generer_traces_exemples.py` | Régénère les traces de `traces/exemples` |
