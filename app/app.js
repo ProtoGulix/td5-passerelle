@@ -537,7 +537,8 @@ document.addEventListener("fullscreenchange", () => {
 // --- connexion au boîtier --------------------------------------------------------------
 
 function connecter() {
-  const flux = new EventSource("api/flux");
+  // L'heure du téléphone sert d'horloge au boîtier, qui n'en a pas (docs/api.md).
+  const flux = new EventSource(`api/flux?horloge=${Date.now()}`);
   flux.addEventListener("open", () => {
     boitierJoignable = true;
     afficherEtat();

@@ -15,6 +15,8 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 - Bibliothèque Rust `no_std` `firmware/td5-protocole` : trames, liste blanche, échange sur la K-line, session et décodage, avec rejeu des traces de `traces/exemples` dans les tests. Le langage du firmware passe du C++ au Rust.
 - Interface entre le boîtier et l'application (`docs/api.md`, version 1, lecture seule) : état, dernières mesures et flux Server-Sent Events.
 - Boîtier simulé sur PC (`python -m td5 serveur`), avec réouverture automatique de la session, sur simulateur ou sur câble.
+- Firmware Rust du boîtier (`firmware/boitier`, ESP32-S3) : point d'accès Wi-Fi WPA2, serveur DHCP, application web et interface de `docs/api.md` servies par la carte, acquisition sur le calculateur simulé de td5-protocole. Compile ; pas encore essayé sur carte.
+- td5-protocole : calculateur simulé `no_std`.
 - Base matérielle : le boîtier reprend le matériel de Td5-Diagnostic-App (Simon Rafferty, MIT), forké et ajouté en sous-module ; son firmware Arduino sert de référence au firmware Rust.
 - Table des mesures confirmée et complétée par Td5-Diagnostic-App : réserves levées (vitesse, écart de régime au ralenti, irrégularité des cylindres en tr/min, pédale à trois pistes et alimentation), écart d'un facteur 10 documenté sur le débit d'air, lectures EGR, wastegate et volet d'admission EGR ajoutées (`02 21 37`, `38`, `45`).
 - Refonte de l'application : style tableau de bord sombre par défaut, quatre vues à onglets (tableau de bord, mesures, défauts, session), cadrans du régime et de la suralimentation, tuiles compactes, mode conduite plein écran avec quatre valeurs au choix et écran maintenu allumé, réglage du thème.

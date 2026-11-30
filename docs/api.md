@@ -116,4 +116,6 @@ data: {"t": "...", "cycle": 26, "valeurs": {...}}
 | `mesures` | Même objet que `GET /api/mesures` | À chaque cycle de lecture (toutes les 0,5 s par défaut) |
 | `defauts` | Même objet que `GET /api/defauts` | À chaque lecture des défauts |
 
+Paramètre facultatif `horloge=<millisecondes depuis le 1er janvier 1970>` : l'heure de l'appareil client. Le boîtier ESP32 n'a pas d'horloge réelle ; il s'en sert pour horodater les événements (en UTC, suffixe `Z`). Le boîtier simulé sur PC l'ignore.
+
 Un commentaire `: ping` est envoyé après 15 s sans événement, pour garder la connexion ouverte. L'application considère les données comme figées si aucun événement `mesures` n'arrive pendant 3 s alors que la session est ouverte.
