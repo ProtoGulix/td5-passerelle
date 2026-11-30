@@ -11,6 +11,14 @@ pub const DEMANDE_SEED: &[u8] = &[0x02, 0x27, 0x01];
 pub const LECTURE_REGIME: &[u8] = &[0x02, 0x21, 0x09];
 pub const LECTURE_BATTERIE: &[u8] = &[0x02, 0x21, 0x10];
 pub const LECTURE_TEMPERATURES: &[u8] = &[0x02, 0x21, 0x1A];
+/// Lectures de données ajoutées le 30/11/2026 (docs/donnees/mesures-td5.csv).
+pub const LECTURE_VITESSE: &[u8] = &[0x02, 0x21, 0x0D];
+pub const LECTURE_PEDALE: &[u8] = &[0x02, 0x21, 0x1B];
+pub const LECTURE_PRESSION_DEBIT: &[u8] = &[0x02, 0x21, 0x1C];
+pub const LECTURE_INJECTION: &[u8] = &[0x02, 0x21, 0x1D];
+pub const LECTURE_ERREUR_REGIME: &[u8] = &[0x02, 0x21, 0x21];
+pub const LECTURE_PRESSION_ATMOSPHERIQUE: &[u8] = &[0x02, 0x21, 0x23];
+pub const LECTURE_EQUILIBRAGE: &[u8] = &[0x02, 0x21, 0x40];
 /// Lecture des défauts : ajoutée le 30/11/2026, lecture seule (docs/securite.md).
 pub const LECTURE_DEFAUTS: &[u8] = &[0x02, 0x21, 0x3B];
 
@@ -22,6 +30,19 @@ pub const TRAMES_FIXES: &[(&[u8], &str)] = &[
     (LECTURE_REGIME, "Lecture régime"),
     (LECTURE_BATTERIE, "Lecture tension batterie"),
     (LECTURE_TEMPERATURES, "Lecture températures"),
+    (LECTURE_VITESSE, "Lecture vitesse"),
+    (LECTURE_PEDALE, "Lecture pédale d'accélérateur"),
+    (
+        LECTURE_PRESSION_DEBIT,
+        "Lecture pression collecteur et débit d'air",
+    ),
+    (LECTURE_INJECTION, "Lecture injection"),
+    (LECTURE_ERREUR_REGIME, "Lecture écart de régime"),
+    (
+        LECTURE_PRESSION_ATMOSPHERIQUE,
+        "Lecture pression atmosphérique",
+    ),
+    (LECTURE_EQUILIBRAGE, "Lecture équilibrage des injecteurs"),
     (LECTURE_DEFAUTS, "Lecture des défauts"),
 ];
 

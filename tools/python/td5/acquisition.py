@@ -13,7 +13,7 @@ format de docs/api.md :
 import threading
 import time
 
-from .donnees import LECTURES
+from .donnees import MESURES, REQUETES, mesures_de
 from .kline import ErreurKLine, LigneK, ReponseNegative
 from .session import Session
 from .trace import horodatage
@@ -101,20 +101,19 @@ class Acquisition:
                     erreurs_suivies += 1
                     if erreurs_suivies >= self.max_erreurs:
                         raise ErreurKLine(f"{erreurs_suivies} erreurs consécutives, dernière : {e}") from e
-            valeurs = {}
-            for lecture in LECTURES:
+            lues = {}
+            for requete in REQUETES:
                 try:
-                    valeur = self.session.lire(lecture)
+                    lues.update(self.session.lire(requete))
                     erreurs_suivies = 0
+                except ReponseNegative:
+                    pass  # requête refusée par ce calculateur : ses mesures restent vides
                 except ErreurKLine as e:
-                    valeur = None
                     self.etat["erreurs"] += 1
                     erreurs_suivies += 1
                     if erreurs_suivies >= self.max_erreurs:
                         raise ErreurKLine(f"{erreurs_suivies} erreurs consécutives, dernière : {e}") from e
-                if valeur is not None:
-                    valeur = round(valeur, 3)  # retire les résidus de calcul en virgule flottante
-                valeurs[lecture.ident] = {"nom": lecture.nom, "valeur": valeur, "unite": lecture.unite}
+            valeurs = {m.ident: {"nom": m.nom, "valeur": lues.get(m.ident), "unite": m.unite} for m in MESURES}
             self.etat["cycles"] += 1
             publier("mesures", {"t": horodatage(), "cycle": self.etat["cycles"], "erreurs": self.etat["erreurs"],
                                "valeurs": valeurs})

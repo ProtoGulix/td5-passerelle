@@ -14,11 +14,13 @@ from datetime import datetime
 from pathlib import Path
 
 from . import __version__, cle, trace
-from .donnees import LECTURES
+from .donnees import PAR_IDENT
 from .acquisition import Acquisition
 from .kline import DEBIT, ReponseNegative
 
 OUTIL = "td5-outils"
+#: Mesures affichées par la commande lire (toutes sont enregistrées dans la trace).
+AFFICHAGE_LIRE = ("regime", "batterie", "liquide", "pression_collecteur", "vitesse")
 ID_FTDI_FT232R = (0x0403, 0x6001)
 IDS_CH340 = {(0x1A86, 0x7523), (0x1A86, 0x5523)}
 
@@ -97,9 +99,8 @@ def commande_lire(args):
         elif type_ == "mesures":
             ecoule = int(time.monotonic() - debut)
             valeurs = [
-                f"{l.nom} {l.format.format(v)} {l.unite}" if (v := donnees["valeurs"][l.ident]["valeur"]) is not None
-                else f"{l.nom} ?"
-                for l in LECTURES
+                f"{PAR_IDENT[i].nom} {PAR_IDENT[i].formater(donnees['valeurs'][i]['valeur'])} {PAR_IDENT[i].unite}"
+                for i in AFFICHAGE_LIRE
             ]
             print(f"\r[{ecoule // 60:02d}:{ecoule % 60:02d}] " + " | ".join(valeurs) + "   ", end="", flush=True)
 

@@ -39,6 +39,28 @@ REPONSES_EMULATEUR = {
     bytes.fromhex("21 09"): bytes.fromhex("61 09 02 ED"),
     bytes.fromhex("21 10"): bytes.fromhex("61 10 36 69 36 99"),
     bytes.fromhex("21 1A"): bytes.fromhex("61 1A 0B CD 09 A9 0B B9 0A 0A 0B B9 0A 05 0B C9 09 C1"),
+    bytes.fromhex("21 0D"): bytes.fromhex("61 0D 27"),
+    bytes.fromhex("21 1C"): bytes.fromhex("61 1C 27 48 27 1C 02 61 07 E9"),
+    bytes.fromhex("21 1D"): bytes.fromhex("61 1D FE 0C 75 30 11 3E 50 50 00 00 0F A0 00 00 15 7C 00 28"),
+    bytes.fromhex("21 23"): bytes.fromhex("61 23 27 70 27 45"),
+}
+
+def _mot(valeur, signe=False):
+    return int(valeur).to_bytes(2, "big", signed=signe)
+
+
+#: Réponses inventées du profil libre pour les autres lectures, en fonction du temps t.
+#: Les positions suivent docs/donnees/mesures-td5.csv.
+REPONSES_LIBRE = {
+    bytes.fromhex("21 0D"): lambda t: b"\x61\x0D" + bytes([0]),
+    bytes.fromhex("21 1B"): lambda t: b"\x61\x1B" + _mot(750) + _mot(4250) + _mot(0) + _mot(5000),
+    bytes.fromhex("21 1C"): lambda t: b"\x61\x1C" + _mot(10200 + 300 * math.sin(t / 3)) + _mot(10120)
+    + _mot(250 + 40 * math.sin(t / 3)) + _mot(0),
+    bytes.fromhex("21 1D"): lambda t: b"\x61\x1D" + _mot(0, True) * 3 + _mot(820 + 60 * math.sin(t / 3), True)
+    + _mot(0, True) * 5,
+    bytes.fromhex("21 21"): lambda t: b"\x61\x21" + _mot(15 * math.sin(t / 2), True),
+    bytes.fromhex("21 23"): lambda t: b"\x61\x23" + _mot(10120) + _mot(10120),
+    bytes.fromhex("21 40"): lambda t: b"\x61\x40" + b"".join(_mot(v, True) for v in (-12, 8, 3, -5, 6)),
 }
 
 #: L'émulateur revient au repos après 5 s sans requête.
@@ -159,6 +181,8 @@ class PortSimule:
         if utile == b"\x21\x10":
             mv = int(13900 + 100 * math.sin(t / 7)).to_bytes(2, "big")
             return b"\x61\x10" + mv + mv
+        if utile in REPONSES_LIBRE:
+            return REPONSES_LIBRE[utile](t)
         if utile == b"\x21\x3B":
             carte = bytearray(35)
             for octet, bit in DEFAUTS_LIBRE:

@@ -40,8 +40,27 @@
         <p class="tuile__valeur"><span data-valeur="liquide">—</span> <span class="unite">°C</span></p>
         <div class="courbe" data-courbe="liquide" aria-hidden="true"></div>
       </article>
+      <article class="tuile" aria-labelledby="titre-pression">
+        <h2 id="titre-pression" class="tuile__titre">Pression collecteur (absolue)</h2>
+        <p class="tuile__valeur"><span data-valeur="pression_collecteur">—</span> <span class="unite">kPa</span></p>
+        <div class="courbe" data-courbe="pression_collecteur" aria-hidden="true"></div>
+      </article>
+      <article class="tuile" aria-labelledby="titre-vitesse">
+        <h2 id="titre-vitesse" class="tuile__titre">Vitesse</h2>
+        <p class="tuile__valeur"><span data-valeur="vitesse">—</span> <span class="unite">km/h</span></p>
+        <div class="courbe" data-courbe="vitesse" aria-hidden="true"></div>
+      </article>
     </section>
     <p class="legende-courbes">Courbes : dernière minute. Survolez ou touchez une courbe pour lire une valeur.</p>
+
+    <section class="toutes" aria-labelledby="titre-toutes">
+      <h2 id="titre-toutes">Toutes les mesures</h2>
+      <table>
+        <thead><tr><th scope="col">Mesure</th><th scope="col">Valeur</th><th scope="col">Unité</th></tr></thead>
+        <tbody id="toutes-lignes"></tbody>
+      </table>
+      <ol id="toutes-reserves" class="toutes__reserves"></ol>
+    </section>
 
     <section class="defauts" aria-labelledby="titre-defauts">
       <h2 id="titre-defauts">Défauts</h2>

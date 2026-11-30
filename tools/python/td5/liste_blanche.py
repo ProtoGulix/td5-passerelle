@@ -14,6 +14,14 @@ DEMANDE_SEED = bytes.fromhex("02 27 01")
 LECTURE_REGIME = bytes.fromhex("02 21 09")
 LECTURE_BATTERIE = bytes.fromhex("02 21 10")
 LECTURE_TEMPERATURES = bytes.fromhex("02 21 1A")
+#: Lectures de données ajoutées le 30/11/2026 (docs/donnees/mesures-td5.csv).
+LECTURE_VITESSE = bytes.fromhex("02 21 0D")
+LECTURE_PEDALE = bytes.fromhex("02 21 1B")
+LECTURE_PRESSION_DEBIT = bytes.fromhex("02 21 1C")
+LECTURE_INJECTION = bytes.fromhex("02 21 1D")
+LECTURE_ERREUR_REGIME = bytes.fromhex("02 21 21")
+LECTURE_PRESSION_ATMOSPHERIQUE = bytes.fromhex("02 21 23")
+LECTURE_EQUILIBRAGE = bytes.fromhex("02 21 40")
 #: Lecture des défauts : ajoutée le 30/11/2026, lecture seule (docs/securite.md).
 LECTURE_DEFAUTS = bytes.fromhex("02 21 3B")
 
@@ -25,6 +33,13 @@ TRAMES_FIXES = {
     LECTURE_REGIME: "Lecture régime",
     LECTURE_BATTERIE: "Lecture tension batterie",
     LECTURE_TEMPERATURES: "Lecture températures",
+    LECTURE_VITESSE: "Lecture vitesse",
+    LECTURE_PEDALE: "Lecture pédale d'accélérateur",
+    LECTURE_PRESSION_DEBIT: "Lecture pression collecteur et débit d'air",
+    LECTURE_INJECTION: "Lecture injection",
+    LECTURE_ERREUR_REGIME: "Lecture écart de régime",
+    LECTURE_PRESSION_ATMOSPHERIQUE: "Lecture pression atmosphérique",
+    LECTURE_EQUILIBRAGE: "Lecture équilibrage des injecteurs",
     LECTURE_DEFAUTS: "Lecture des défauts",
 }
 

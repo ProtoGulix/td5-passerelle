@@ -30,7 +30,7 @@ Liste les ports série avec leur identifiant USB. Le câble attendu apparaît en
 python -m td5 lire --port COM5 --cle C:\chemin\hors\depot\generateur_cle.py --ecu NNN500250
 ```
 
-L'outil ouvre la session (initialisation rapide, StartCommunication, StartDiagnosticSession, accès sécurisé), puis lit en boucle le régime, la tension batterie et la température du liquide de refroidissement. Il enregistre tout dans une trace horodatée et s'arrête par Ctrl+C.
+L'outil ouvre la session (initialisation rapide, StartCommunication, StartDiagnosticSession, accès sécurisé), puis lit en boucle toutes les mesures de [docs/donnees/mesures-td5.csv](../../docs/donnees/mesures-td5.csv), et les défauts toutes les 10 s. Il affiche le régime, la batterie, le liquide de refroidissement, la pression collecteur et la vitesse, enregistre tout dans une trace horodatée et s'arrête par Ctrl+C.
 
 | Option | Rôle |
 | --- | --- |
@@ -124,7 +124,7 @@ Les tests utilisent le calculateur simulé et ne demandent ni câble ni véhicul
 | `td5/liste_blanche.py` | Requêtes autorisées en phase 1 |
 | `td5/kline.py` | Initialisation rapide (état « break » du port FTDI), échange avec écho, contrôles |
 | `td5/session.py` | Ouverture de session et lectures |
-| `td5/donnees.py` | Conversions documentées dans [docs/protocole-td5.md](../../docs/protocole-td5.md) |
+| `td5/donnees.py` | Mesures et conversions, lues dans [docs/donnees/mesures-td5.csv](../../docs/donnees/mesures-td5.csv) |
 | `td5/cle.py` | Chargement du générateur de clé externe |
 | `td5/trace.py` | Écriture et contrôle des traces |
 | `td5/simulateur.py` | Calculateur simulé pour les essais et les tests |

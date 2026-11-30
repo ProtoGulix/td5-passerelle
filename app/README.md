@@ -5,7 +5,8 @@ Application servie par le boîtier en Wi-Fi, affichée dans le navigateur d'un t
 ## Contenu actuel (phase 1 et 2)
 
 * État de la session, avec icône et libellé, et signalement d'un boîtier injoignable ou de données figées.
-* Régime en grand chiffre, tension batterie et température du liquide de refroidissement en tuiles, chacun avec la courbe de la dernière minute ; valeur et âge au survol ou au toucher.
+* Régime en grand chiffre ; batterie, liquide de refroidissement, pression collecteur et vitesse en tuiles, chacun avec la courbe de la dernière minute ; valeur et âge au survol ou au toucher.
+* Tableau de toutes les mesures, avec renvoi vers les réserves des mesures à vérifier.
 * Défauts signalés par le calculateur, avec leur état (mémorisé ou présent) et les réserves sur les libellés. Pas d'effacement.
 * Tableau des 20 dernières mesures.
 * Bandeau « Données simulées » quand la source est le simulateur.

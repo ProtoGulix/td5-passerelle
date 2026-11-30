@@ -12,10 +12,10 @@ from pathlib import Path
 
 from td5 import __version__, trace
 from td5.acquisition import Acquisition
-from td5.donnees import LECTURES
+from td5.donnees import REQUETES
 from td5.kline import LigneK
 from td5.session import Session
-from td5.simulateur import CLE_EMULATEUR, PortSimule
+from td5.simulateur import CLE_EMULATEUR, REPONSES_EMULATEUR, PortSimule
 
 DOSSIER = Path(__file__).resolve().parents[3] / "traces" / "exemples"
 
@@ -26,13 +26,15 @@ def ouvrir_trace(nom, source):
 
 
 def emulateur():
-    """Session sans incident sur le profil emulateur : 2 cycles de lecture."""
+    """Session sans incident sur le profil emulateur : 2 cycles des lectures auxquelles
+    l'émulateur répond."""
     with ouvrir_trace("simulateur-emulateur.jsonl", "simulateur (emulateur)") as t:
         session = Session(LigneK(PortSimule("emulateur"), t), lambda seed: CLE_EMULATEUR)
         session.ouvrir()
+        lectures = [r for r in REQUETES if r[1:] in REPONSES_EMULATEUR]
         for _ in range(2):
-            for lecture in LECTURES:
-                session.lire(lecture)
+            for requete in lectures:
+                session.lire(requete)
         t.info("fin : 2 cycles")
 
 
@@ -69,14 +71,14 @@ class PortPerturbe(PortSimule):
 def trace_incidents():
     """Session sur le profil libre avec incidents, perte de session et réouverture.
 
-    Écritures 1 à 4 : ouverture ; 5 : défauts ; puis, par cycle : régime,
-    batterie, températures (6 à 8, 9 à 11, 12 à 14...).
+    Écritures 1 à 4 : ouverture ; 5 : défauts ; puis un cycle de 10 lectures
+    dans l'ordre de td5.donnees.REQUETES (6 à 15, 16 à 25...).
     """
     perturbations = {
         6: "somme",      # régime, 1er cycle
-        10: "tronque",   # batterie, 2e cycle
-        12: "echo",      # régime, 3e cycle
-        14: "muet", 15: "muet", 16: "muet",  # 3 silences de suite : session perdue, puis rouverte
+        10: "tronque",   # pression collecteur et débit d'air, 1er cycle
+        12: "echo",      # pédale d'accélérateur, 1er cycle
+        14: "muet", 15: "muet", 16: "muet",  # écart de régime, équilibrage, régime : session perdue, puis rouverte
     }
     port = PortPerturbe(perturbations)
     arret = threading.Event()

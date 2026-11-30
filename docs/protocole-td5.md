@@ -36,21 +36,38 @@ Les octets sont notés en hexadécimal. Pour les sources issues des sous-modules
 
 ## Données
 
-| Donnée | Requête | Réponse | Conversion | Source |
-| --- | --- | --- | --- | --- |
-| Régime | `02 21 09` | 2 octets | valeur brute en tr/min | `Ekaitza_Itzali/main.py` |
-| Tension batterie | `02 21 10` | 2 octets | valeur ÷ 1000, en V | `Ekaitza_Itzali/main.py` |
-| Températures | `02 21 1A` | plusieurs valeurs de 2 octets | première valeur (liquide de refroidissement) ÷ 10 − 273,2, en °C | `Ekaitza_Itzali/main.py` |
+Les lectures de données utilisent le service `21` (lecture par identifiant local) : requête `02 21 pp`, réponse `LL 61 pp` suivie des valeurs, puis la somme de contrôle. Les valeurs sur 2 octets sont en poids fort d'abord. Td5OpenDiag-android les lit toutes comme des entiers signés.
+
+**La table de référence est [docs/donnees/mesures-td5.csv](donnees/mesures-td5.csv)** : pour chaque mesure, la requête, la position et la taille de la valeur dans la réponse, le signe, la conversion `brut × facteur + décalage`, les sources et les réserves. La bibliothèque Rust et l'outil Python la lisent tous deux.
+
+| Requête | Mesures | Sources concordantes | Réserves |
+| --- | --- | --- | --- |
+| `02 21 09` | Régime (tr/min) | Ekaitza, Td5OpenDiag, TD5EcuEmulatorMM | |
+| `02 21 10` | Tension batterie (÷ 1000, V) | Ekaitza, Td5OpenDiag | |
+| `02 21 1A` | Températures liquide, air d'admission, air extérieur, carburant (÷ 10 − 273,2, °C), octets 3, 7, 11 et 15 | Ekaitza, Td5OpenDiag | Air extérieur : seulement sur les modèles EU3 selon Td5OpenDiag |
+| `02 21 0D` | Vitesse (1 octet) | Ekaitza, Td5OpenDiag, TD5Tester | Unité : km/h selon TD5Tester, mph selon un commentaire de l'émulateur |
+| `02 21 1C` | Pression collecteur absolue (÷ 100, kPa), débit d'air (÷ 10, kg/h) | Pression : Ekaitza (÷ 10 000 en bar), Td5OpenDiag. Débit : Td5OpenDiag seul | Débit : une seule lignée de sources |
+| `02 21 23` | Pression atmosphérique (÷ 100, kPa) | Ekaitza (÷ 10 000 en bar), Td5OpenDiag | |
+| `02 21 1B` | Pédale d'accélérateur, pistes 1 et 2 (÷ 1000, V) | Ekaitza, Td5OpenDiag | La suite de la réponse diffère : 4 valeurs selon Td5OpenDiag, 5 selon Ekaitza |
+| `02 21 1D` | Demande conducteur, débit injecté (÷ 100, mg/coup) | Td5OpenDiag, TD5Tester (même lignée) | Une seule lignée de sources ; 7 autres valeurs non décodées |
+| `02 21 21` | Écart de régime | Ekaitza | Signe et unité à confirmer |
+| `02 21 40` | Équilibrage des 5 injecteurs (valeurs brutes signées) | Ekaitza, Td5OpenDiag | Unité inconnue |
 
 Réponses relevées sur un calculateur de banc, d'après `TD5EcuEmulatorMM/TD5EcuEmulatorMM.ino` et son README (« sniffed from real ECU on bench ») :
 
-| Requête | Réponse | Valeur décodée |
+| Requête | Réponse | Valeurs décodées |
 | --- | --- | --- |
 | `02 21 09` | `04 61 09 02 ED 5D` | 749 tr/min |
 | `02 21 10` | `06 61 10 36 69 36 99 E5` | 13,929 V |
-| `02 21 1A` | `12 61 1A 0B CD 09 A9 0B B9 0A 0A 0B B9 0A 05 0B C9 09 C1 60` | liquide 28,9 °C |
+| `02 21 1A` | `12 61 1A 0B CD 09 A9 0B B9 0A 0A 0B B9 0A 05 0B C9 09 C1 60` | liquide 28,9 °C, air d'admission 26,9 °C, air extérieur 26,9 °C, carburant 28,5 °C |
+| `02 21 0D` | `03 61 0D 27 98` | 39 |
+| `02 21 1C` | `0A 61 1C 27 48 27 1C 02 61 07 E9 8C` | 100,56 kPa, 60,9 kg/h |
+| `02 21 23` | `06 61 23 27 70 27 45 8D` | 100,96 kPa |
+| `02 21 1D` | `14 61 1D FE 0C 75 30 11 3E 50 50 00 00 0F A0 00 00 15 7C 00 28 98` | demande −5,00, débit 205,6 mg/coup ; l'auteur de l'émulateur indique avoir réglé lui-même le débit injecté, et ces valeurs ne décrivent pas un moteur en marche |
 
-Elles alimentent le profil `emulateur` du simulateur de `tools/python`.
+L'émulateur ne répond pas à `02 21 1B`, `02 21 21` ni `02 21 40`. Ces réponses alimentent le profil `emulateur` du simulateur de `tools/python`.
+
+Hors liste blanche, connues des sources mais non utilisées : `02 21 20` (envoyée par l'émulateur et LRDuinoTD5 avant les lectures d'injection, rôle inconnu), `02 21 1E` (entrées), `02 21 32` (variante de cartographie), `02 1A 87` (VIN), `02 1A 9A` (type d'ECU), `02 21 37` et `02 21 38` (modules EGR, admission, wastegate), et les tests d'actionneurs `03 30 …` / `03 31 …`, qui sont des commandes.
 
 ## Défauts
 
@@ -67,4 +84,4 @@ Elles alimentent le profil `emulateur` du simulateur de `tools/python`.
 * Délais entre trames et temps de réponse maximal du calculateur : à mesurer sur nos traces. Valeurs de départ de l'outil Python : 10 ms avant chaque requête et 100 ms entre les étapes de l'ouverture de session, reprises d'`Ekaitza_Itzali/main.py`.
 * Maintien de session : `LRDuinoTD5/td5comm.cpp` envoie périodiquement `02 3E 01` (keep alive). Cette trame est hors liste blanche ; on vérifiera d'abord si la lecture continue suffit à garder la session ouverte pendant 30 minutes.
 * Différences de protocole entre calculateurs MSB et NNN : à établir.
-* Signification des autres valeurs renvoyées par `02 21 1A` (air, extérieur, carburant) : à confirmer sur la voiture.
+* Mesures marquées à vérifier dans [docs/donnees/mesures-td5.csv](donnees/mesures-td5.csv) : unité de la vitesse, débit d'air, suite de la réponse pédale, injection, écart de régime, unité de l'équilibrage. À confirmer sur la voiture, idéalement en comparant avec la Nanocom.

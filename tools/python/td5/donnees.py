@@ -1,48 +1,74 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Décodage des données moteur de la phase 1.
+"""Données moteur : décodage des réponses aux requêtes de lecture (service 21).
 
-Seules les conversions documentées dans docs/protocole-td5.md (section Données)
-sont décodées. Les autres octets des réponses restent dans la trace.
+Les mesures viennent de docs/donnees/mesures-td5.csv, table unique du projet
+partagée avec la bibliothèque Rust. Chaque mesure lit une valeur de 1 ou 2
+octets (poids fort en premier) à une position de la réponse complète, puis
+applique ``brut × facteur + décalage``.
 """
 
+import csv
 from dataclasses import dataclass
-from typing import Callable
+from pathlib import Path
 
-from . import liste_blanche
-
-
-def _mot(reponse: bytes, index: int) -> int:
-    """Valeur 16 bits, poids fort en premier, à partir de ``index``."""
-    return (reponse[index] << 8) | reponse[index + 1]
-
-
-def regime(reponse: bytes) -> float:
-    """``04 61 09 hh ll cs`` : régime en tr/min."""
-    return float(_mot(reponse, 3))
-
-
-def tension_batterie(reponse: bytes) -> float:
-    """Première valeur ÷ 1000, en volts."""
-    return _mot(reponse, 3) / 1000
-
-
-def temperature_liquide(reponse: bytes) -> float:
-    """Première valeur ÷ 10 − 273,2, en °C (liquide de refroidissement)."""
-    return _mot(reponse, 3) / 10 - 273.2
+TABLE = Path(__file__).resolve().parents[3] / "docs" / "donnees" / "mesures-td5.csv"
 
 
 @dataclass(frozen=True)
-class Lecture:
+class Mesure:
+    requete: bytes
     ident: str
     nom: str
-    requete: bytes
-    decoder: Callable[[bytes], float]
     unite: str
-    format: str
+    octet: int
+    taille: int
+    signe: bool
+    facteur: float
+    decalage: float
+    decimales: int
+    sources: str
+    a_verifier: str
+
+    def decoder(self, reponse: bytes) -> float:
+        """Valeur de la mesure dans une réponse complète. Lève ValueError si elle est trop courte."""
+        brut = reponse[self.octet:self.octet + self.taille]
+        if len(brut) != self.taille:
+            raise ValueError(f"réponse trop courte pour {self.ident}")
+        return int.from_bytes(brut, "big", signed=self.signe) * self.facteur + self.decalage
+
+    def formater(self, valeur) -> str:
+        return "—" if valeur is None else f"{valeur:.{self.decimales}f}"
+
+    def definition(self) -> dict:
+        """Description publiée par l'interface web (docs/api.md)."""
+        return {"ident": self.ident, "nom": self.nom, "unite": self.unite, "decimales": self.decimales,
+                "a_verifier": self.a_verifier or None}
 
 
-LECTURES = (
-    Lecture("regime", "Régime", liste_blanche.LECTURE_REGIME, regime, "tr/min", "{:.0f}"),
-    Lecture("batterie", "Batterie", liste_blanche.LECTURE_BATTERIE, tension_batterie, "V", "{:.2f}"),
-    Lecture("liquide", "Liquide", liste_blanche.LECTURE_TEMPERATURES, temperature_liquide, "°C", "{:.1f}"),
-)
+def _charger():
+    with open(TABLE, encoding="utf-8", newline="") as f:
+        return tuple(
+            Mesure(
+                requete=bytes.fromhex(l["requete"]), ident=l["ident"], nom=l["nom"], unite=l["unite"],
+                octet=int(l["octet"]), taille=int(l["taille"]), signe=l["signe"] == "s",
+                facteur=float(l["facteur"]), decalage=float(l["decalage"]), decimales=int(l["decimales"]),
+                sources=l["sources"], a_verifier=l["a_verifier"],
+            )
+            for l in csv.DictReader(f, delimiter=";")
+        )
+
+
+#: Toutes les mesures, dans l'ordre de la table.
+MESURES = _charger()
+#: Requêtes de lecture distinctes, dans l'ordre de la table.
+REQUETES = tuple(dict.fromkeys(m.requete for m in MESURES))
+PAR_IDENT = {m.ident: m for m in MESURES}
+
+
+def mesures_de(requete: bytes):
+    return [m for m in MESURES if m.requete == bytes(requete)]
+
+
+def decoder(requete: bytes, reponse: bytes) -> dict:
+    """Valeurs de toutes les mesures d'une requête, arrondies à 3 décimales."""
+    return {m.ident: round(m.decoder(reponse), 3) for m in mesures_de(requete)}

@@ -5,8 +5,7 @@
 //! StartCommunication, StartDiagnosticSession, demande de seed, envoi de la clé.
 
 use crate::defauts::CarteDefauts;
-use crate::donnees::Lecture;
-use crate::ligne_k::{Erreur, Journal, LigneK, PortK};
+use crate::ligne_k::{Erreur, Journal, LigneK, PortK, Reponse};
 use crate::liste_blanche;
 
 /// Pause entre les étapes de l'ouverture, valeur d'Ekaitza_Itzali (main.py).
@@ -52,10 +51,10 @@ impl<P: PortK, J: Journal> Session<P, J> {
         Ok(())
     }
 
-    /// Effectue une lecture de [`crate::donnees::LECTURES`] et renvoie la valeur décodée.
-    pub fn lire(&mut self, lecture: &Lecture) -> Result<f32, Erreur> {
-        let reponse = self.ligne.echanger(lecture.requete)?;
-        (lecture.decoder)(reponse.octets()).ok_or(Erreur::ReponseInvalide)
+    /// Envoie une requête de lecture de [`crate::donnees::requetes`] et renvoie la
+    /// réponse, à décoder avec [`crate::donnees::mesures_de`].
+    pub fn lire(&mut self, requete: &[u8]) -> Result<Reponse, Erreur> {
+        self.ligne.echanger(requete)
     }
 
     /// Lit la carte des défauts (`02 21 3B`).

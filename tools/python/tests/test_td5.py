@@ -5,7 +5,8 @@ import pytest
 
 from td5 import cle, kline, liste_blanche, trace
 from td5.__main__ import main
-from td5.donnees import LECTURES, regime, temperature_liquide, tension_batterie
+from td5 import donnees
+from td5.donnees import PAR_IDENT, REQUETES
 from td5.kline import ErreurKLine, LigneK, ReponseNegative
 from td5.session import Session
 from td5.simulateur import SEED_LIBRE, PortSimule
@@ -58,9 +59,22 @@ def test_trame_interdite_jamais_envoyee():
 # --- décodage ----------------------------------------------------------------
 
 def test_conversions():
-    assert regime(avec_somme(bytes.fromhex("04 61 09 03 20"))) == 800
-    assert tension_batterie(avec_somme(bytes.fromhex("06 61 10 36 4C 36 4C"))) == pytest.approx(13.9)
-    assert temperature_liquide(avec_somme(bytes.fromhex("04 61 1A 0E 76"))) == pytest.approx(97.0)
+    assert PAR_IDENT["regime"].decoder(avec_somme(bytes.fromhex("04 61 09 03 20"))) == 800
+    assert PAR_IDENT["batterie"].decoder(avec_somme(bytes.fromhex("06 61 10 36 4C 36 4C"))) == pytest.approx(13.9)
+    assert PAR_IDENT["liquide"].decoder(avec_somme(bytes.fromhex("04 61 1A 0E 76"))) == pytest.approx(97.0)
+    assert PAR_IDENT["equilibrage_1"].decoder(bytes.fromhex("0C 61 40 FF 9C")) == -100
+    with pytest.raises(ValueError):
+        PAR_IDENT["regime"].decoder(bytes.fromhex("04 61 09"))
+
+
+def test_table_des_mesures():
+    idents = [m.ident for m in donnees.MESURES]
+    assert len(idents) == len(set(idents))
+    for requete in REQUETES:
+        assert liste_blanche.verifier(requete)
+    # les mesures d'une même requête sont contiguës dans la table
+    ordre = [m.requete for m in donnees.MESURES]
+    assert [r for i, r in enumerate(ordre) if i == 0 or ordre[i - 1] != r] == list(REQUETES)
 
 
 # --- session contre le simulateur --------------------------------------------
@@ -74,13 +88,17 @@ def test_session_complete(tmp_path):
     seeds = []
     session, t = _session(tmp_path, generer=lambda seed: seeds.append(seed) or 0x4321)
     session.ouvrir()
-    valeurs = {l.nom: session.lire(l) for l in LECTURES}
+    valeurs = {}
+    for requete in REQUETES:
+        valeurs.update(session.lire(requete))
     t.fermer()
 
     assert seeds == [SEED_LIBRE]
-    assert 600 <= valeurs["Régime"] <= 1000
-    assert 13 < valeurs["Batterie"] < 15
-    assert 19 < valeurs["Liquide"] < 86
+    assert set(valeurs) == set(PAR_IDENT)
+    assert 600 <= valeurs["regime"] <= 1000
+    assert 13 < valeurs["batterie"] < 15
+    assert 19 < valeurs["liquide"] < 86
+    assert 95 < valeurs["pression_collecteur"] < 110
 
     meta, echanges = trace.lire(tmp_path / "t.jsonl")
     envoyees = [e["hex"] for e in echanges if e["sens"] == "tx"]
@@ -176,12 +194,19 @@ from td5.simulateur import CLE_EMULATEUR, SEED_EMULATEUR
 def test_emulateur_valeurs_relevees(tmp_path):
     session, t = _session(tmp_path, port=PortSimule("emulateur"), generer=lambda seed: CLE_EMULATEUR)
     session.ouvrir()
-    valeurs = {l.nom: session.lire(l) for l in LECTURES}
+    valeurs = {}
+    for requete in REQUETES:
+        try:
+            valeurs.update(session.lire(requete))
+        except ReponseNegative:
+            pass
     t.fermer()
     assert session.seed == SEED_EMULATEUR
-    assert valeurs["Régime"] == 749
-    assert valeurs["Batterie"] == pytest.approx(13.929)
-    assert valeurs["Liquide"] == pytest.approx(28.9)
+    assert valeurs == {
+        "regime": 749, "batterie": 13.929, "liquide": 28.9, "air_admission": 26.9, "air_exterieur": 26.9,
+        "carburant": 28.5, "vitesse": 39, "pression_collecteur": 100.56, "debit_air": 60.9,
+        "pression_atmospherique": 100.96, "demande_conducteur": -5.0, "debit_injecte": 205.6,
+    }
 
 
 def test_emulateur_refuse_une_mauvaise_cle(tmp_path):
@@ -198,12 +223,12 @@ def test_emulateur_expiration_de_session(tmp_path):
     session, t = _session(tmp_path, port=port, generer=lambda seed: CLE_EMULATEUR)
     session.ouvrir()
     temps[0] += 4.0
-    session.lire(LECTURES[0])          # moins de 5 s : la session tient
+    session.lire(REQUETES[0])          # moins de 5 s : la session tient
     temps[0] += 6.0
     with pytest.raises(ErreurKLine, match="pas de réponse"):
-        session.lire(LECTURES[0])      # plus de 5 s sans requête : session perdue
+        session.lire(REQUETES[0])      # plus de 5 s sans requête : session perdue
     session.ouvrir()                   # une nouvelle ouverture la rétablit
-    assert session.lire(LECTURES[0]) == 749
+    assert session.lire(REQUETES[0]) == {"regime": 749}
     t.fermer()
 
 

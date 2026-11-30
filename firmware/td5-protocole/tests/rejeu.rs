@@ -11,7 +11,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use td5_protocole::defauts::CarteDefauts;
-use td5_protocole::donnees::LECTURES;
+use td5_protocole::donnees;
 use td5_protocole::liste_blanche;
 use td5_protocole::trames::somme_controle;
 use td5_protocole::{Erreur, LigneK, PortK, Session};
@@ -198,9 +198,9 @@ fn rejouer(chemin: &Path) -> Bilan {
         match (&echange.issue, &resultat) {
             (Issue::Reponse(rx), Ok(reponse)) => {
                 assert_eq!(reponse.octets(), rx.as_slice(), "{contexte}");
-                if let Some(lecture) = LECTURES.iter().find(|l| l.requete == requete) {
-                    let valeur = (lecture.decoder)(reponse.octets()).expect(&contexte);
-                    bilan.valeurs.push((lecture.nom, valeur));
+                for mesure in donnees::mesures_de(requete) {
+                    let valeur = mesure.decoder(reponse.octets()).expect(&contexte);
+                    bilan.valeurs.push((mesure.ident, valeur));
                 }
                 if requete == liste_blanche::LECTURE_DEFAUTS {
                     let carte = CarteDefauts::depuis_reponse(reponse.octets()).expect(&contexte);
@@ -265,15 +265,25 @@ fn toutes_les_traces_exemples_sont_reproduites() {
 fn trace_emulateur_valeurs_decodees() {
     let bilan = rejouer(&dossier_exemples().join("simulateur-emulateur.jsonl"));
     assert_eq!((bilan.ouvertures, bilan.erreurs), (1, 0));
-    assert_eq!(bilan.valeurs.len(), 6);
-    for (nom, valeur) in bilan.valeurs {
-        let attendu = match nom {
-            "Régime" => 749.0,
-            "Batterie" => 13.929,
-            "Liquide" => 28.9,
-            _ => unreachable!(),
-        };
-        assert!((valeur - attendu).abs() < 1e-3, "{nom} : {valeur}");
+    // Réponses relevées sur un calculateur de banc (TD5EcuEmulatorMM), 2 cycles.
+    let attendus = [
+        ("regime", 749.0),
+        ("batterie", 13.929),
+        ("liquide", 28.9),
+        ("air_admission", 26.9),
+        ("air_exterieur", 26.9),
+        ("carburant", 28.5),
+        ("vitesse", 39.0),
+        ("pression_collecteur", 100.56),
+        ("debit_air", 60.9),
+        ("pression_atmospherique", 100.96),
+        ("demande_conducteur", -5.0),
+        ("debit_injecte", 205.6),
+    ];
+    assert_eq!(bilan.valeurs.len(), 2 * attendus.len());
+    for (ident, valeur) in bilan.valeurs {
+        let (_, attendu) = attendus.iter().find(|(i, _)| *i == ident).expect(ident);
+        assert!((valeur - attendu).abs() < 1e-3, "{ident} : {valeur}");
     }
 }
 
@@ -281,6 +291,10 @@ fn trace_emulateur_valeurs_decodees() {
 fn trace_emulateur_rejouee_par_la_session() {
     // Même trace, mais par l'API de haut niveau : ouverture puis lectures.
     let echanges = charger(&dossier_exemples().join("simulateur-emulateur.jsonl"));
+    let lectures: Vec<Vec<u8>> = echanges[4..]
+        .iter()
+        .map(|e| e.tx[..e.tx.len() - 1].to_vec())
+        .collect();
     let mut session = Session::new(LigneK::new(PortRejeu::new(echanges)));
     session
         .ouvrir(|seed| {
@@ -288,10 +302,9 @@ fn trace_emulateur_rejouee_par_la_session() {
             0xF88B
         })
         .unwrap();
-    for _ in 0..2 {
-        for lecture in &LECTURES {
-            session.lire(lecture).unwrap();
-        }
+    for requete in &lectures {
+        let reponse = session.lire(requete).unwrap();
+        assert!(donnees::mesures_de(requete).all(|m| m.decoder(reponse.octets()).is_some()));
     }
     assert!(session.ligne.port.ecarts.is_empty() && session.ligne.port.attendus.is_empty());
 }

@@ -142,6 +142,24 @@ h1 { font-size: 1.25rem; margin: 0; }
   pointer-events: none;
 }
 
+/* Toutes les mesures */
+.toutes {
+  margin-top: 1rem;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem;
+}
+.toutes h2 { margin: 0 0 0.5rem; font-size: 0.875rem; font-weight: 600; color: var(--text-secondary); }
+.toutes table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.toutes th, .toutes td { padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--grid); text-align: left; }
+.toutes th { color: var(--text-secondary); font-weight: 600; font-size: 0.8125rem; }
+.toutes td:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.toutes th:nth-child(2) { text-align: right; }
+.toutes td:nth-child(3) { color: var(--text-secondary); }
+.toutes sup { color: var(--text-secondary); font-weight: 600; }
+.toutes__reserves { margin: 0.75rem 0 0; padding-left: 1.25rem; font-size: 0.75rem; color: var(--text-secondary); }
+
 /* Défauts */
 .defauts {
   margin-top: 1rem;

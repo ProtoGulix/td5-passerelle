@@ -51,7 +51,23 @@ Dernier cycle de mesures, ou `null` si aucun cycle n'a encore abouti.
 }
 ```
 
-`cycle` et `erreurs` sont les compteurs de `GET /api/etat` à l'instant du cycle. `valeur` est arrondie à 3 décimales et vaut `null` quand la lecture a échoué pendant ce cycle. Les identifiants (`regime`, `batterie`, `liquide`) sont stables ; de nouvelles mesures s'ajouteront avec de nouveaux identifiants, sans changer les existants.
+`cycle` et `erreurs` sont les compteurs de `GET /api/etat` à l'instant du cycle. `valeur` est arrondie à 3 décimales et vaut `null` quand la lecture a échoué pendant ce cycle. `valeurs` contient toutes les mesures de `GET /api/definitions` ; une mesure dont la requête est refusée par le calculateur vaut `null`. Les identifiants sont stables ; de nouvelles mesures s'ajouteront avec de nouveaux identifiants, sans changer les existants.
+
+## `GET /api/definitions`
+
+Description des mesures, pour construire l'affichage. Elle ne change pas pendant le fonctionnement du boîtier.
+
+```json
+{
+  "version": "1",
+  "mesures": [
+    { "ident": "regime", "nom": "Régime", "unite": "tr/min", "decimales": 0, "a_verifier": null },
+    { "ident": "vitesse", "nom": "Vitesse", "unite": "km/h", "decimales": 0, "a_verifier": "unité : km/h selon TD5Tester, mph selon un commentaire de TD5EcuEmulatorMM" }
+  ]
+}
+```
+
+Les mesures suivent l'ordre de [docs/donnees/mesures-td5.csv](donnees/mesures-td5.csv). `unite` est vide pour une valeur brute sans unité connue.
 
 ## `GET /api/defauts`
 

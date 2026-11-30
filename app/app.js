@@ -4,11 +4,16 @@
 
 "use strict";
 
+// Mesures affichées en tuile avec une courbe.
 const MESURES = {
   regime: { decimales: 0 },
   batterie: { decimales: 2 },
   liquide: { decimales: 1 },
+  pression_collecteur: { decimales: 1 },
+  vitesse: { decimales: 0 },
 };
+// Colonnes du tableau des dernières mesures.
+const COLONNES_TABLEAU = ["regime", "batterie", "liquide"];
 const FENETRE_MS = 60_000;   // durée affichée par les courbes
 const DELAI_FIGE_MS = 3_000; // sans mesure depuis ce délai, les valeurs sont figées
 const LIGNES_TABLEAU = 20;
@@ -18,15 +23,14 @@ const lignesTableau = [];
 let etatSession = null;
 let derniereMesure = 0;
 let boitierJoignable = false;
+let definitions = {}; // ident -> définition publiée par /api/definitions
 
 const formatHeure = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 function formater(id, valeur) {
   if (valeur === null || valeur === undefined) return "—";
-  return valeur.toLocaleString("fr-FR", {
-    minimumFractionDigits: MESURES[id].decimales,
-    maximumFractionDigits: MESURES[id].decimales,
-  });
+  const decimales = MESURES[id]?.decimales ?? definitions[id]?.decimales ?? 1;
+  return valeur.toLocaleString("fr-FR", { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
 }
 
 // --- état -------------------------------------------------------------------
@@ -81,6 +85,10 @@ function recevoirMesures(mesures) {
     dessinerCourbe(id);
   }
   ajouterLigne(t, mesures.valeurs);
+  for (const [id, mesure] of Object.entries(mesures.valeurs)) {
+    const cellule = document.querySelector(`[data-toutes="${id}"]`);
+    if (cellule) cellule.textContent = formater(id, mesure.valeur);
+  }
   if (etatSession) {
     etatSession.cycles = mesures.cycle;
     etatSession.erreurs = mesures.erreurs;
@@ -90,7 +98,7 @@ function recevoirMesures(mesures) {
 }
 
 function ajouterLigne(t, valeurs) {
-  lignesTableau.unshift([formatHeure.format(t), ...Object.keys(MESURES).map((id) => formater(id, valeurs[id]?.valeur))]);
+  lignesTableau.unshift([formatHeure.format(t), ...COLONNES_TABLEAU.map((id) => formater(id, valeurs[id]?.valeur))]);
   lignesTableau.length = Math.min(lignesTableau.length, LIGNES_TABLEAU);
   const corps = document.getElementById("lignes");
   corps.replaceChildren(...lignesTableau.map((cellules) => {
@@ -102,6 +110,44 @@ function ajouterLigne(t, valeurs) {
     }
     return tr;
   }));
+}
+
+// --- toutes les mesures -----------------------------------------------------
+
+async function chargerDefinitions() {
+  try {
+    const reponse = await fetch("api/definitions");
+    const { mesures } = await reponse.json();
+    definitions = Object.fromEntries(mesures.map((m) => [m.ident, m]));
+    const reserves = [];
+    document.getElementById("toutes-lignes").replaceChildren(...mesures.map((m) => {
+      const tr = document.createElement("tr");
+      const nom = document.createElement("td");
+      nom.textContent = m.nom;
+      if (m.a_verifier) {
+        // Une réserve partagée par plusieurs mesures garde un seul numéro.
+        if (!reserves.includes(m.a_verifier)) reserves.push(m.a_verifier);
+        const renvoi = document.createElement("sup");
+        renvoi.textContent = ` ${reserves.indexOf(m.a_verifier) + 1}`;
+        renvoi.title = `À vérifier : ${m.a_verifier}`;
+        nom.append(renvoi);
+      }
+      const valeur = document.createElement("td");
+      valeur.dataset.toutes = m.ident;
+      valeur.textContent = "—";
+      const unite = document.createElement("td");
+      unite.textContent = m.unite || "valeur brute";
+      tr.append(nom, valeur, unite);
+      return tr;
+    }));
+    document.getElementById("toutes-reserves").replaceChildren(...reserves.map((texte) => {
+      const li = document.createElement("li");
+      li.textContent = `À vérifier : ${texte}`;
+      return li;
+    }));
+  } catch {
+    setTimeout(chargerDefinitions, 2000); // boîtier pas encore joignable : nouvel essai
+  }
 }
 
 // --- défauts ----------------------------------------------------------------
@@ -281,4 +327,5 @@ function connecter() {
 document.querySelectorAll("[data-courbe]").forEach(preparerCourbe);
 window.addEventListener("resize", () => Object.keys(MESURES).forEach(dessinerCourbe));
 setInterval(afficherEtat, 1000);
+chargerDefinitions();
 connecter();

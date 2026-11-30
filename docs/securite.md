@@ -15,9 +15,16 @@ En phase 1, les outils n'envoient **que** les trames suivantes au calculateur. T
 | `02 21 09` | Lecture du régime | [protocole-td5.md](protocole-td5.md#données) |
 | `02 21 10` | Lecture de la tension batterie | [protocole-td5.md](protocole-td5.md#données) |
 | `02 21 1A` | Lecture des températures | [protocole-td5.md](protocole-td5.md#données) |
+| `02 21 0D` | Lecture de la vitesse (ajoutée le 30/11/2026) | [protocole-td5.md](protocole-td5.md#données) |
+| `02 21 1B` | Lecture de la pédale d'accélérateur (ajoutée le 30/11/2026) | [protocole-td5.md](protocole-td5.md#données) |
+| `02 21 1C` | Lecture de la pression collecteur et du débit d'air (ajoutée le 30/11/2026) | [protocole-td5.md](protocole-td5.md#données) |
+| `02 21 1D` | Lecture de l'injection (ajoutée le 30/11/2026) | [protocole-td5.md](protocole-td5.md#données) |
+| `02 21 21` | Lecture de l'écart de régime (ajoutée le 30/11/2026) | [protocole-td5.md](protocole-td5.md#données) |
+| `02 21 23` | Lecture de la pression atmosphérique (ajoutée le 30/11/2026) | [protocole-td5.md](protocole-td5.md#données) |
+| `02 21 40` | Lecture de l'équilibrage des injecteurs (ajoutée le 30/11/2026) | [protocole-td5.md](protocole-td5.md#données) |
 | `02 21 3B` | Lecture des défauts (ajoutée le 30/11/2026) | [protocole-td5.md](protocole-td5.md#défauts) |
 
-Les trames sont données sans leur somme de contrôle. L'ajout d'une trame à cette liste passe par une pull request qui documente sa source et son effet.
+Toutes sont des lectures. Les trames sont données sans leur somme de contrôle. L'ajout d'une trame à cette liste passe par une pull request qui documente sa source et son effet.
 
 ## Règles permanentes
 

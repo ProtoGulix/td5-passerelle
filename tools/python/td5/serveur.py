@@ -11,6 +11,8 @@ import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
+from .donnees import MESURES
+
 VERSION_API = "1"
 DELAI_PING = 15.0
 
@@ -73,6 +75,8 @@ class Gestionnaire(SimpleHTTPRequestHandler):
             self._json(self.diffuseur.derniers["etat"])
         elif chemin == "/api/mesures":
             self._json(self.diffuseur.derniers["mesures"])
+        elif chemin == "/api/definitions":
+            self._json({"version": VERSION_API, "mesures": [m.definition() for m in MESURES]})
         elif chemin == "/api/defauts":
             self._json(self.diffuseur.derniers["defauts"])
         elif chemin == "/api/flux":
