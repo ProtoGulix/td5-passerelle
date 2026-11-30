@@ -1,0 +1,13 @@
+[package]
+name = "td5-protocole"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Protocole K-line du calculateur Land Rover Td5 : trames, liste blanche, session en lecture seule (no_std)"
+repository = "https://github.com/ProtoGulix/td5-passerelle"
+publish = false
+
+[dependencies]
+
+[dev-dependencies]
+serde_json = "1"

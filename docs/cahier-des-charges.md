@@ -64,8 +64,8 @@ Elles reprennent [securite.md](securite.md) et priment sur toutes les autres.
 
 | Id | Exigence | Phase |
 | --- | --- | --- |
-| L-01 | Les outils Python servent à explorer ; la logique du protocole vit dans une seule bibliothèque C++ utilisée par le firmware. | 1 et 2 |
-| L-02 | Les traces de la phase 1 servent de tests de non-régression de la bibliothèque C++, sans véhicule. | 2 |
+| L-01 | Les outils Python servent à explorer ; la logique du protocole vit dans une seule bibliothèque Rust `no_std` (`firmware/td5-protocole`) utilisée par le firmware. | 1 et 2 |
+| L-02 | Les traces de la phase 1 servent de tests de non-régression de la bibliothèque Rust, rejouées par `cargo test`, sans véhicule. | 2 |
 | L-03 | Rafraîchissement des données affichées au moins 2 fois par seconde **(proposition)**. | 2 |
 | L-04 | Plusieurs clients peuvent afficher l'application en même temps ; un seul peut lancer une action. | 4 |
 | L-05 | Point d'accès Wi-Fi protégé par mot de passe, modifiable par l'utilisateur. | 2 |

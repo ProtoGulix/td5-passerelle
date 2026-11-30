@@ -1,6 +1,6 @@
 # Outils Python (phase 1)
 
-Outils de prototypage sur PC : dialogue **en lecture seule** avec le calculateur Td5 par un câble USB K-line FTDI, et enregistrement de traces au format décrit dans [traces/FORMAT.md](../../traces/FORMAT.md). Ils servent à explorer et à spécifier le protocole ; la logique définitive vivra ensuite dans la bibliothèque C++ du firmware.
+Outils de prototypage sur PC : dialogue **en lecture seule** avec le calculateur Td5 par un câble USB K-line FTDI, et enregistrement de traces au format décrit dans [traces/FORMAT.md](../../traces/FORMAT.md). Ils servent à explorer et à spécifier le protocole ; la logique définitive vit dans la bibliothèque Rust [firmware/td5-protocole](../../firmware/td5-protocole/).
 
 > **Sécurité.** L'outil n'envoie que les trames de la liste blanche de [docs/securite.md](../../docs/securite.md). Toute autre trame est refusée par le code avant envoi (`td5/liste_blanche.py`). Aucun autre outil de diagnostic ne doit être branché en même temps.
 

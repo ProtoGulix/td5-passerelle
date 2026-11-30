@@ -12,3 +12,4 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 - Documentation de départ : cahier des charges, plan, squelette de la spécification du protocole, sécurité, format des traces.
 - Outil Python de la phase 1 (`tools/python`) : liste blanche appliquée avant envoi, initialisation rapide, session en lecture seule, enregistrement et contrôle des traces, calculateur simulé et tests.
 - Profil `emulateur` du simulateur (réponses relevées sur un calculateur de banc, couple seed / clé de référence, expiration de session) et commande `td5 cle` de vérification d'un générateur de clé.
+- Bibliothèque Rust `no_std` `firmware/td5-protocole` : trames, liste blanche, échange sur la K-line, session et décodage, avec rejeu des traces de `traces/exemples` dans les tests. Le langage du firmware passe du C++ au Rust.
