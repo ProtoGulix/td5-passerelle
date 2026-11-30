@@ -5,8 +5,8 @@ Séquence (docs/protocole-td5.md) : initialisation rapide, StartCommunication,
 StartDiagnosticSession, demande de seed, envoi de la clé.
 """
 
-from . import liste_blanche
-from .kline import LigneK, attendre
+from . import defauts, liste_blanche
+from .kline import ErreurKLine, LigneK, attendre
 
 #: Pause entre les étapes de l'ouverture, valeur d'Ekaitza_Itzali (main.py).
 DELAI_ETAPES = 0.100
@@ -36,3 +36,11 @@ class Session:
     def lire(self, lecture):
         """Effectue une lecture de td5.donnees.LECTURES et renvoie la valeur décodée."""
         return lecture.decoder(self.ligne.echanger(lecture.requete))
+
+    def lire_defauts(self):
+        """Lit la carte des défauts (``02 21 3B``) et renvoie la liste décodée."""
+        reponse = self.ligne.echanger(liste_blanche.LECTURE_DEFAUTS)
+        try:
+            return defauts.decoder(reponse)
+        except ValueError as e:
+            raise ErreurKLine(f"réponse aux défauts invalide : {e}") from None

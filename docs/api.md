@@ -53,9 +53,34 @@ Dernier cycle de mesures, ou `null` si aucun cycle n'a encore abouti.
 
 `cycle` et `erreurs` sont les compteurs de `GET /api/etat` à l'instant du cycle. `valeur` est arrondie à 3 décimales et vaut `null` quand la lecture a échoué pendant ce cycle. Les identifiants (`regime`, `batterie`, `liquide`) sont stables ; de nouvelles mesures s'ajouteront avec de nouveaux identifiants, sans changer les existants.
 
+## `GET /api/defauts`
+
+Dernière lecture des défauts, ou `null` si aucune lecture n'a encore eu lieu. Le boîtier lit les défauts à l'ouverture de la session puis toutes les 10 s.
+
+```json
+{
+  "t": "2026-12-05T14:30:10.250+01:00",
+  "disponible": true,
+  "erreur": null,
+  "defauts": [
+    { "code": "02-4", "etat": "memorise", "libelle": "Tension batterie", "a_verifier": null }
+  ]
+}
+```
+
+| Champ | Description |
+| --- | --- |
+| `disponible` | `false` si le calculateur refuse la lecture (réponse négative) ; `erreur` en donne alors le motif et `defauts` est vide. |
+| `defauts[].code` | Code `ii-b` (octet, bit), voir [protocole-td5.md](protocole-td5.md#défauts). |
+| `defauts[].etat` | `memorise`, `present` ou `inconnu`. |
+| `defauts[].libelle` | Libellé de [docs/donnees/defauts-td5.csv](donnees/defauts-td5.csv), ou `null` pour un bit non décrit. |
+| `defauts[].a_verifier` | Réserve sur le libellé, ou `null`. |
+
+L'interface ne permet pas d'effacer les défauts.
+
 ## `GET /api/flux`
 
-Flux *Server-Sent Events* (`text/event-stream`). À la connexion, le boîtier envoie l'état courant puis le dernier cycle de mesures connu, puis chaque nouvel événement :
+Flux *Server-Sent Events* (`text/event-stream`). À la connexion, le boîtier envoie l'état courant, le dernier cycle de mesures et la dernière lecture des défauts connus, puis chaque nouvel événement :
 
 ```
 event: etat
@@ -69,5 +94,6 @@ data: {"t": "...", "cycle": 26, "valeurs": {...}}
 | --- | --- | --- |
 | `etat` | Même objet que `GET /api/etat` | À chaque changement de `session` ; entre deux, les compteurs suivent les événements `mesures` |
 | `mesures` | Même objet que `GET /api/mesures` | À chaque cycle de lecture (toutes les 0,5 s par défaut) |
+| `defauts` | Même objet que `GET /api/defauts` | À chaque lecture des défauts |
 
 Un commentaire `: ping` est envoyé après 15 s sans événement, pour garder la connexion ouverte. L'application considère les données comme figées si aucun événement `mesures` n'arrive pendant 3 s alors que la session est ouverte.

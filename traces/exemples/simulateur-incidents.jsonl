@@ -1,0 +1,67 @@
+{"meta": true, "format": "1", "outil": "td5-outils", "version_outil": "0.1.0", "port": "simulateur (libre, incidents)", "puce_usb": "aucune (simulateur)", "ecu": null}
+{"t": "2026-11-30T13:27:31.892+01:00", "sens": "info", "hex": "", "etiquette": "initialisation rapide"}
+{"t": "2026-11-30T13:27:32.252+01:00", "sens": "tx", "hex": "81 13 F7 81 0C", "etiquette": "StartCommunication"}
+{"t": "2026-11-30T13:27:32.253+01:00", "sens": "rx", "hex": "03 C1 57 8F AA", "etiquette": "Réponse : StartCommunication"}
+{"t": "2026-11-30T13:27:32.363+01:00", "sens": "tx", "hex": "02 10 A0 B2", "etiquette": "StartDiagnosticSession"}
+{"t": "2026-11-30T13:27:32.363+01:00", "sens": "rx", "hex": "01 50 51", "etiquette": "Réponse : StartDiagnosticSession"}
+{"t": "2026-11-30T13:27:32.473+01:00", "sens": "tx", "hex": "02 27 01 2A", "etiquette": "Demande de seed"}
+{"t": "2026-11-30T13:27:32.473+01:00", "sens": "rx", "hex": "04 67 01 12 34 B2", "etiquette": "Réponse : Demande de seed"}
+{"t": "2026-11-30T13:27:32.583+01:00", "sens": "tx", "hex": "04 27 02 00 00 2D", "etiquette": "Envoi de la clé"}
+{"t": "2026-11-30T13:27:32.584+01:00", "sens": "rx", "hex": "02 67 02 6B", "etiquette": "Réponse : Envoi de la clé"}
+{"t": "2026-11-30T13:27:32.584+01:00", "sens": "info", "hex": "", "etiquette": "session ouverte"}
+{"t": "2026-11-30T13:27:32.594+01:00", "sens": "tx", "hex": "02 21 3B 5E", "etiquette": "Lecture des défauts"}
+{"t": "2026-11-30T13:27:32.594+01:00", "sens": "rx", "hex": "25 61 3B 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 CA", "etiquette": "Réponse : Lecture des défauts"}
+{"t": "2026-11-30T13:27:32.605+01:00", "sens": "tx", "hex": "02 21 09 2C", "etiquette": "Lecture régime"}
+{"t": "2026-11-30T13:27:32.605+01:00", "sens": "erreur", "hex": "04 61 09 03 20 6E", "etiquette": "somme de contrôle fausse dans la réponse à Lecture régime", "code": "somme_fausse"}
+{"t": "2026-11-30T13:27:32.615+01:00", "sens": "tx", "hex": "02 21 10 33", "etiquette": "Lecture tension batterie"}
+{"t": "2026-11-30T13:27:32.615+01:00", "sens": "rx", "hex": "06 61 10 36 4C 36 4C 7B", "etiquette": "Réponse : Lecture tension batterie"}
+{"t": "2026-11-30T13:27:32.625+01:00", "sens": "tx", "hex": "02 21 1A 3D", "etiquette": "Lecture températures"}
+{"t": "2026-11-30T13:27:32.625+01:00", "sens": "rx", "hex": "12 61 1A 0B 74 00 00 0B 74 00 00 0B 74 00 00 0B 74 00 00 89", "etiquette": "Réponse : Lecture températures"}
+{"t": "2026-11-30T13:27:32.635+01:00", "sens": "tx", "hex": "02 21 09 2C", "etiquette": "Lecture régime"}
+{"t": "2026-11-30T13:27:32.636+01:00", "sens": "rx", "hex": "04 61 09 03 20 91", "etiquette": "Réponse : Lecture régime"}
+{"t": "2026-11-30T13:27:32.646+01:00", "sens": "tx", "hex": "02 21 10 33", "etiquette": "Lecture tension batterie"}
+{"t": "2026-11-30T13:27:32.646+01:00", "sens": "erreur", "hex": "06 61 10 36 4C 36", "etiquette": "réponse incomplète à Lecture tension batterie", "code": "reponse_incomplete"}
+{"t": "2026-11-30T13:27:32.656+01:00", "sens": "tx", "hex": "02 21 1A 3D", "etiquette": "Lecture températures"}
+{"t": "2026-11-30T13:27:32.656+01:00", "sens": "rx", "hex": "12 61 1A 0B 74 00 00 0B 74 00 00 0B 74 00 00 0B 74 00 00 89", "etiquette": "Réponse : Lecture températures"}
+{"t": "2026-11-30T13:27:32.666+01:00", "sens": "tx", "hex": "02 21 09 2C", "etiquette": "Lecture régime"}
+{"t": "2026-11-30T13:27:32.666+01:00", "sens": "erreur", "hex": "FD 21 09 2C", "etiquette": "écho incorrect pour Lecture régime", "code": "echo_incorrect"}
+{"t": "2026-11-30T13:27:32.676+01:00", "sens": "tx", "hex": "02 21 10 33", "etiquette": "Lecture tension batterie"}
+{"t": "2026-11-30T13:27:32.676+01:00", "sens": "rx", "hex": "06 61 10 36 4C 36 4C 7B", "etiquette": "Réponse : Lecture tension batterie"}
+{"t": "2026-11-30T13:27:32.686+01:00", "sens": "tx", "hex": "02 21 1A 3D", "etiquette": "Lecture températures"}
+{"t": "2026-11-30T13:27:32.687+01:00", "sens": "erreur", "hex": "", "etiquette": "pas de réponse à Lecture températures", "code": "pas_de_reponse"}
+{"t": "2026-11-30T13:27:32.697+01:00", "sens": "tx", "hex": "02 21 09 2C", "etiquette": "Lecture régime"}
+{"t": "2026-11-30T13:27:32.697+01:00", "sens": "erreur", "hex": "", "etiquette": "pas de réponse à Lecture régime", "code": "pas_de_reponse"}
+{"t": "2026-11-30T13:27:32.707+01:00", "sens": "tx", "hex": "02 21 10 33", "etiquette": "Lecture tension batterie"}
+{"t": "2026-11-30T13:27:32.707+01:00", "sens": "erreur", "hex": "", "etiquette": "pas de réponse à Lecture tension batterie", "code": "pas_de_reponse"}
+{"t": "2026-11-30T13:27:32.707+01:00", "sens": "erreur", "hex": "", "etiquette": "session interrompue : 3 erreurs consécutives, dernière : pas de réponse à Lecture tension batterie", "code": "session_interrompue"}
+{"t": "2026-11-30T13:27:32.707+01:00", "sens": "info", "hex": "", "etiquette": "initialisation rapide"}
+{"t": "2026-11-30T13:27:33.067+01:00", "sens": "tx", "hex": "81 13 F7 81 0C", "etiquette": "StartCommunication"}
+{"t": "2026-11-30T13:27:33.068+01:00", "sens": "rx", "hex": "03 C1 57 8F AA", "etiquette": "Réponse : StartCommunication"}
+{"t": "2026-11-30T13:27:33.178+01:00", "sens": "tx", "hex": "02 10 A0 B2", "etiquette": "StartDiagnosticSession"}
+{"t": "2026-11-30T13:27:33.178+01:00", "sens": "rx", "hex": "01 50 51", "etiquette": "Réponse : StartDiagnosticSession"}
+{"t": "2026-11-30T13:27:33.288+01:00", "sens": "tx", "hex": "02 27 01 2A", "etiquette": "Demande de seed"}
+{"t": "2026-11-30T13:27:33.289+01:00", "sens": "rx", "hex": "04 67 01 12 34 B2", "etiquette": "Réponse : Demande de seed"}
+{"t": "2026-11-30T13:27:33.399+01:00", "sens": "tx", "hex": "04 27 02 00 00 2D", "etiquette": "Envoi de la clé"}
+{"t": "2026-11-30T13:27:33.399+01:00", "sens": "rx", "hex": "02 67 02 6B", "etiquette": "Réponse : Envoi de la clé"}
+{"t": "2026-11-30T13:27:33.399+01:00", "sens": "info", "hex": "", "etiquette": "session ouverte"}
+{"t": "2026-11-30T13:27:33.409+01:00", "sens": "tx", "hex": "02 21 3B 5E", "etiquette": "Lecture des défauts"}
+{"t": "2026-11-30T13:27:33.409+01:00", "sens": "rx", "hex": "25 61 3B 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 CA", "etiquette": "Réponse : Lecture des défauts"}
+{"t": "2026-11-30T13:27:33.419+01:00", "sens": "tx", "hex": "02 21 09 2C", "etiquette": "Lecture régime"}
+{"t": "2026-11-30T13:27:33.419+01:00", "sens": "rx", "hex": "04 61 09 03 20 91", "etiquette": "Réponse : Lecture régime"}
+{"t": "2026-11-30T13:27:33.429+01:00", "sens": "tx", "hex": "02 21 10 33", "etiquette": "Lecture tension batterie"}
+{"t": "2026-11-30T13:27:33.430+01:00", "sens": "rx", "hex": "06 61 10 36 4C 36 4C 7B", "etiquette": "Réponse : Lecture tension batterie"}
+{"t": "2026-11-30T13:27:33.440+01:00", "sens": "tx", "hex": "02 21 1A 3D", "etiquette": "Lecture températures"}
+{"t": "2026-11-30T13:27:33.440+01:00", "sens": "rx", "hex": "12 61 1A 0B 74 00 00 0B 74 00 00 0B 74 00 00 0B 74 00 00 89", "etiquette": "Réponse : Lecture températures"}
+{"t": "2026-11-30T13:27:33.450+01:00", "sens": "tx", "hex": "02 21 09 2C", "etiquette": "Lecture régime"}
+{"t": "2026-11-30T13:27:33.450+01:00", "sens": "rx", "hex": "04 61 09 03 20 91", "etiquette": "Réponse : Lecture régime"}
+{"t": "2026-11-30T13:27:33.460+01:00", "sens": "tx", "hex": "02 21 10 33", "etiquette": "Lecture tension batterie"}
+{"t": "2026-11-30T13:27:33.460+01:00", "sens": "rx", "hex": "06 61 10 36 4C 36 4C 7B", "etiquette": "Réponse : Lecture tension batterie"}
+{"t": "2026-11-30T13:27:33.470+01:00", "sens": "tx", "hex": "02 21 1A 3D", "etiquette": "Lecture températures"}
+{"t": "2026-11-30T13:27:33.471+01:00", "sens": "rx", "hex": "12 61 1A 0B 74 00 00 0B 74 00 00 0B 74 00 00 0B 74 00 00 89", "etiquette": "Réponse : Lecture températures"}
+{"t": "2026-11-30T13:27:33.481+01:00", "sens": "tx", "hex": "02 21 09 2C", "etiquette": "Lecture régime"}
+{"t": "2026-11-30T13:27:33.481+01:00", "sens": "rx", "hex": "04 61 09 03 20 91", "etiquette": "Réponse : Lecture régime"}
+{"t": "2026-11-30T13:27:33.491+01:00", "sens": "tx", "hex": "02 21 10 33", "etiquette": "Lecture tension batterie"}
+{"t": "2026-11-30T13:27:33.491+01:00", "sens": "rx", "hex": "06 61 10 36 4C 36 4C 7B", "etiquette": "Réponse : Lecture tension batterie"}
+{"t": "2026-11-30T13:27:33.501+01:00", "sens": "tx", "hex": "02 21 1A 3D", "etiquette": "Lecture températures"}
+{"t": "2026-11-30T13:27:33.501+01:00", "sens": "rx", "hex": "12 61 1A 0B 74 00 00 0B 74 00 00 0B 74 00 00 0B 74 00 00 89", "etiquette": "Réponse : Lecture températures"}
+{"t": "2026-11-30T13:27:33.501+01:00", "sens": "info", "hex": "", "etiquette": "fin"}

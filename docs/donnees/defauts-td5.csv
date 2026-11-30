@@ -1,0 +1,213 @@
+code;octet;bit;etat;libelle;a_verifier
+01-1;1;1;memorise;Volet d'admission EGR : diagnostic;
+01-2;1;2;memorise;Wastegate du turbo : diagnostic;
+01-3;1;3;memorise;Dépression EGR : diagnostic;
+01-4;1;4;memorise;Jauge de température : diagnostic;
+01-5;1;5;memorise;Capteur de pédale d'accélérateur 1 : défaut;
+01-6;1;6;memorise;Capteur de pédale d'accélérateur 2 : défaut;
+01-7;1;7;memorise;Débitmètre d'air : circuit;
+01-8;1;8;memorise;Pression de collecteur : circuit;
+02-1;2;1;memorise;Température d'air d'admission : circuit;
+02-2;2;2;memorise;Température de carburant : circuit;
+02-3;2;3;memorise;Température de liquide de refroidissement : circuit;
+02-4;2;4;memorise;Tension batterie;
+02-5;2;5;memorise;Tension de référence des capteurs;
+02-6;2;6;memorise;Température d'air extérieur : circuit;
+02-7;2;7;memorise;Alimentation du capteur de pédale d'accélérateur : défaut;
+02-8;2;8;memorise;Pression atmosphérique : circuit;
+03-1;3;1;memorise;Volet d'admission EGR : diagnostic;
+03-2;3;2;memorise;Wastegate du turbo : diagnostic;
+03-3;3;3;memorise;Dépression EGR : diagnostic;
+03-4;3;4;memorise;Jauge de température : diagnostic;
+03-5;3;5;memorise;Capteur de pédale d'accélérateur 1 : défaut;
+03-6;3;6;memorise;Capteur de pédale d'accélérateur 2 : défaut;
+03-7;3;7;memorise;Débitmètre d'air : circuit;
+03-8;3;8;memorise;Pression de collecteur : circuit;
+04-1;4;1;memorise;Température d'air d'admission : circuit;
+04-2;4;2;memorise;Température de carburant : circuit;
+04-3;4;3;memorise;Température de liquide de refroidissement : circuit;
+04-4;4;4;memorise;Tension batterie;
+04-5;4;5;memorise;Tension de référence des capteurs;
+04-6;4;6;memorise;Température d'air extérieur : circuit;
+04-7;4;7;memorise;Alimentation du capteur de pédale d'accélérateur : défaut;
+04-8;4;8;memorise;Pression atmosphérique : circuit;
+05-1;5;1;present;Volet d'admission EGR : diagnostic;
+05-2;5;2;present;Wastegate du turbo : diagnostic;
+05-3;5;3;present;Dépression EGR : diagnostic;
+05-4;5;4;present;Jauge de température : diagnostic;
+05-5;5;5;present;Capteur de pédale d'accélérateur 1 : défaut;
+05-6;5;6;present;Capteur de pédale d'accélérateur 2 : défaut;
+05-7;5;7;present;Débitmètre d'air : circuit;
+05-8;5;8;present;Pression de collecteur : circuit;
+06-1;6;1;present;Température d'air d'admission : circuit;
+06-2;6;2;present;Température de carburant : circuit;
+06-3;6;3;present;Température de liquide de refroidissement : circuit;
+06-4;6;4;present;Tension batterie;
+06-5;6;5;present;Tension de référence des capteurs;
+06-7;6;7;present;Alimentation du capteur de pédale d'accélérateur : défaut;
+06-8;6;8;present;Pression atmosphérique : circuit;
+07-1;7;1;memorise;Commande du voyant de régulateur de vitesse : surchauffe;
+07-2;7;2;memorise;Sortie consommation de carburant : surchauffe;
+07-3;7;3;memorise;Commande du ventilateur de radiateur : surchauffe;
+07-4;7;4;memorise;Support moteur actif : surchauffe;
+07-5;7;5;memorise;Wastegate du turbo : court-circuit;
+07-6;7;6;memorise;Volet d'admission EGR : court-circuit;
+07-7;7;7;memorise;Modulateur de dépression EGR : court-circuit;
+07-8;7;8;memorise;Jauge de température : court-circuit;
+08-1;8;1;memorise;Commande du ventilateur de climatisation : surchauffe;
+08-2;8;2;memorise;Commande de la pompe à carburant : surchauffe;
+08-3;8;3;memorise;Sortie compte-tours : surchauffe;
+08-4;8;4;memorise;Sortie boîte de vitesses / ABS : surchauffe;
+08-5;8;5;memorise;Embrayage de compresseur de climatisation : surchauffe;
+08-6;8;6;memorise;Commande du voyant moteur (MIL) : surchauffe;
+08-7;8;7;memorise;Commande du relais de préchauffage : surchauffe;
+08-8;8;8;memorise;Commande du voyant de préchauffage : surchauffe;
+09-1;9;1;memorise;Sortie consommation de carburant : circuit ouvert;
+09-2;9;2;memorise;Commande du voyant de régulateur de vitesse : circuit ouvert;
+09-3;9;3;memorise;Commande du ventilateur de radiateur : circuit ouvert;
+09-4;9;4;memorise;Support moteur actif : circuit ouvert;
+09-5;9;5;memorise;Wastegate du turbo : circuit ouvert;
+09-6;9;6;memorise;Volet d'admission EGR : circuit ouvert;
+09-7;9;7;memorise;Modulateur de dépression EGR : circuit ouvert;
+09-8;9;8;memorise;Jauge de température : circuit ouvert;
+10-1;10;1;memorise;Commande du ventilateur de climatisation : circuit ouvert;
+10-2;10;2;memorise;Commande de la pompe à carburant : circuit ouvert;
+10-3;10;3;memorise;Sortie compte-tours : circuit ouvert;
+10-4;10;4;memorise;Sortie boîte de vitesses / ABS : circuit ouvert;
+10-5;10;5;memorise;Embrayage de compresseur de climatisation : circuit ouvert;
+10-6;10;6;memorise;Commande du voyant moteur (MIL) : circuit ouvert;
+10-7;10;7;memorise;Commande du voyant de préchauffage : circuit ouvert;
+10-8;10;8;memorise;Commande du relais de préchauffage : circuit ouvert;
+11-1;11;1;present;Commande du voyant de régulateur de vitesse : surchauffe;libellés de l'octet 11 identiques à ceux de l'octet 13 dans les sources
+11-2;11;2;present;Sortie consommation de carburant : surchauffe;libellés de l'octet 11 identiques à ceux de l'octet 13 dans les sources
+11-3;11;3;present;Commande du ventilateur de radiateur : surchauffe;libellés de l'octet 11 identiques à ceux de l'octet 13 dans les sources
+11-4;11;4;present;Support moteur actif : surchauffe;libellés de l'octet 11 identiques à ceux de l'octet 13 dans les sources
+11-5;11;5;present;Wastegate du turbo : court-circuit;libellés de l'octet 11 identiques à ceux de l'octet 13 dans les sources
+11-6;11;6;present;Volet d'admission EGR : court-circuit;libellés de l'octet 11 identiques à ceux de l'octet 13 dans les sources
+11-7;11;7;present;Modulateur de dépression EGR : court-circuit;libellés de l'octet 11 identiques à ceux de l'octet 13 dans les sources
+11-8;11;8;present;Jauge de température : court-circuit;libellés de l'octet 11 identiques à ceux de l'octet 13 dans les sources
+12-1;12;1;present;Commande du ventilateur de climatisation : circuit ouvert;libellés de l'octet 12 identiques à ceux de l'octet 14 dans les sources
+12-2;12;2;present;Commande de la pompe à carburant : circuit ouvert;libellés de l'octet 12 identiques à ceux de l'octet 14 dans les sources
+12-3;12;3;present;Sortie compte-tours : circuit ouvert;libellés de l'octet 12 identiques à ceux de l'octet 14 dans les sources
+12-4;12;4;present;Sortie boîte de vitesses / ABS : circuit ouvert;libellés de l'octet 12 identiques à ceux de l'octet 14 dans les sources
+12-5;12;5;present;Embrayage de compresseur de climatisation : circuit ouvert;libellés de l'octet 12 identiques à ceux de l'octet 14 dans les sources
+12-6;12;6;present;Commande du voyant moteur (MIL) : circuit ouvert;libellés de l'octet 12 identiques à ceux de l'octet 14 dans les sources
+12-7;12;7;present;Commande du relais de préchauffage : circuit ouvert;libellés de l'octet 12 identiques à ceux de l'octet 14 dans les sources
+12-8;12;8;present;Commande du relais de préchauffage : circuit ouvert;même libellé que 12-7 dans les sources
+13-1;13;1;present;Commande du voyant de régulateur de vitesse : surchauffe;libellés de l'octet 13 identiques à ceux de l'octet 11 dans les sources
+13-2;13;2;present;Sortie consommation de carburant : surchauffe;libellés de l'octet 13 identiques à ceux de l'octet 11 dans les sources
+13-3;13;3;present;Commande du ventilateur de radiateur : surchauffe;libellés de l'octet 13 identiques à ceux de l'octet 11 dans les sources
+13-4;13;4;present;Support moteur actif : surchauffe;libellés de l'octet 13 identiques à ceux de l'octet 11 dans les sources
+13-5;13;5;present;Wastegate du turbo : court-circuit;libellés de l'octet 13 identiques à ceux de l'octet 11 dans les sources
+13-6;13;6;present;Volet d'admission EGR : court-circuit;libellés de l'octet 13 identiques à ceux de l'octet 11 dans les sources
+13-7;13;7;present;Modulateur de dépression EGR : court-circuit;libellés de l'octet 13 identiques à ceux de l'octet 11 dans les sources
+13-8;13;8;present;Jauge de température : court-circuit;libellés de l'octet 13 identiques à ceux de l'octet 11 dans les sources
+14-1;14;1;present;Commande du ventilateur de climatisation : circuit ouvert;libellés de l'octet 14 identiques à ceux de l'octet 12 dans les sources
+14-2;14;2;present;Commande de la pompe à carburant : circuit ouvert;libellés de l'octet 14 identiques à ceux de l'octet 12 dans les sources
+14-3;14;3;present;Sortie compte-tours : circuit ouvert;libellés de l'octet 14 identiques à ceux de l'octet 12 dans les sources
+14-4;14;4;present;Sortie boîte de vitesses / ABS : circuit ouvert;libellés de l'octet 14 identiques à ceux de l'octet 12 dans les sources
+14-5;14;5;present;Embrayage de compresseur de climatisation : circuit ouvert;libellés de l'octet 14 identiques à ceux de l'octet 12 dans les sources
+14-6;14;6;present;Commande du voyant moteur (MIL) : circuit ouvert;libellés de l'octet 14 identiques à ceux de l'octet 12 dans les sources
+14-7;14;7;present;Commande du relais de préchauffage : circuit ouvert;libellés de l'octet 14 identiques à ceux de l'octet 12 dans les sources
+14-8;14;8;present;Commande du relais de préchauffage : circuit ouvert;même libellé que 14-7 dans les sources
+15-2;15;2;memorise;Signal vilebrequin : survitesse;traduction de « high speed crank » à confirmer
+16-1;16;1;;Relais de pompe : circuit ouvert;une seule source (Td5OpenDiag-android), état non précisé
+16-2;16;2;memorise;Signal vilebrequin : survitesse;traduction de « high speed crank » à confirmer
+17-2;17;2;present;Signal vilebrequin : survitesse;traduction de « high speed crank » à confirmer
+19-2;19;2;memorise;Bus CAN : erreur d'émission ou de réception;
+19-3;19;3;memorise;Bus CAN : erreur d'émission ou de réception;
+19-6;19;6;memorise;Signal du capteur vilebrequin parasité;
+19-8;19;8;memorise;Bus CAN : échec de réinitialisation;
+20-1;20;1;memorise;Turbo : pression de suralimentation insuffisante;
+20-2;20;2;memorise;Turbo : surpression de suralimentation;
+20-4;20;4;memorise;Vanne EGR bloquée ouverte;
+20-5;20;5;memorise;Vanne EGR bloquée fermée;
+21-4;21;4;memorise;Capteur de pédale d'accélérateur 1 : hors plage;
+21-5;21;5;memorise;Capteur de pédale d'accélérateur 2 : hors plage;
+21-6;21;6;memorise;Pédale d'accélérateur : défaut détecté;
+21-7;21;7;memorise;Pédale d'accélérateur : incohérence entre capteurs;
+21-8;21;8;memorise;Données de codage des injecteurs corrompues;
+22-1;22;1;memorise;Signal de vitesse du véhicule absent;
+22-3;22;3;memorise;Accélération hors des limites du régulateur de vitesse;
+22-7;22;7;memorise;Bouton « reprise » du régulateur bloqué enfoncé;
+22-8;22;8;memorise;Bouton « réglage » du régulateur bloqué enfoncé;
+23-1;23;1;present;Bus CAN : coupures trop fréquentes;
+23-2;23;2;present;Bus CAN : erreur d'émission ou de réception;
+23-3;23;3;present;Bus CAN : erreur d'émission ou de réception;
+23-4;23;4;present;Bus CAN : mode distant non détecté;
+23-5;23;5;present;Sous-suralimentation survenue pendant ce trajet;
+23-6;23;6;present;Signal du capteur vilebrequin parasité;
+24-1;24;1;present;Turbo : pression de suralimentation insuffisante;
+24-2;24;2;present;Turbo : surpression de suralimentation;
+24-3;24;3;present;Surpression survenue pendant ce trajet;
+24-4;24;4;present;Vanne EGR bloquée ouverte;
+24-5;24;5;present;Vanne EGR bloquée fermée;
+24-7;24;7;present;Boîte automatique : défaut détecté;
+25-4;25;4;memorise;Capteur de pédale d'accélérateur 1 : hors plage;marqué mémorisé dans un groupe de défauts présents
+25-5;25;5;memorise;Capteur de pédale d'accélérateur 2 : hors plage;marqué mémorisé dans un groupe de défauts présents
+25-6;25;6;present;Pédale d'accélérateur : défaut détecté;
+25-7;25;7;present;Pédale d'accélérateur : incohérence entre capteurs;
+25-8;25;8;present;Données de codage des injecteurs corrompues;
+26-1;26;1;present;Signal de vitesse du véhicule absent;
+26-2;26;2;present;Régulateur de vitesse : défaut du système;
+26-3;26;3;present;Accélération hors des limites du régulateur de vitesse;
+26-7;26;7;present;Bouton « reprise » du régulateur bloqué enfoncé;
+26-8;26;8;present;Bouton « réglage » du régulateur bloqué enfoncé;
+27-1;27;1;memorise;Injecteur 1 : temps de charge trop long;
+27-2;27;2;memorise;Injecteur 2 : temps de charge trop long;
+27-3;27;3;memorise;Injecteur 3 : temps de charge trop long;
+27-4;27;4;memorise;Injecteur 4 : temps de charge trop long;
+27-5;27;5;memorise;Injecteur 5 : temps de charge trop long;
+27-6;27;6;memorise;Injecteur 6 : temps de charge trop long;
+27-7;27;7;memorise;Commutateur haut côté : défaut après injection;
+28-1;28;1;memorise;Injecteur 1 : temps de charge trop court;
+28-2;28;2;memorise;Injecteur 2 : temps de charge trop court;
+28-3;28;3;memorise;Injecteur 3 : temps de charge trop court;
+28-4;28;4;memorise;Injecteur 4 : temps de charge trop court;
+28-5;28;5;memorise;Injecteur 5 : temps de charge trop court;
+28-6;28;6;memorise;Injecteur 6 : temps de charge trop court;
+28-7;28;7;memorise;Commutateur haut côté : défaut avant injection;
+29-1;29;1;present;Injecteur 1 : temps de charge trop long;
+29-2;29;2;present;Injecteur 2 : temps de charge trop long;
+29-3;29;3;present;Injecteur 3 : temps de charge trop long;
+29-4;29;4;present;Injecteur 4 : temps de charge trop long;
+29-5;29;5;present;Injecteur 5 : temps de charge trop long;
+29-6;29;6;present;Injecteur 6 : temps de charge trop long;
+29-7;29;7;present;Commutateur haut côté : défaut après injection;
+30-1;30;1;present;Injecteur 1 : temps de charge trop court;
+30-2;30;2;present;Injecteur 2 : temps de charge trop court;
+30-3;30;3;present;Injecteur 3 : temps de charge trop court;
+30-4;30;4;present;Injecteur 4 : temps de charge trop court;
+30-5;30;5;present;Injecteur 5 : temps de charge trop court;
+30-6;30;6;present;Injecteur 6 : temps de charge trop court;
+30-7;30;7;present;Commutateur haut côté : défaut avant injection;
+31-1;31;1;memorise;Injecteur 1 : circuit ouvert;
+31-2;31;2;memorise;Injecteur 2 : circuit ouvert;
+31-3;31;3;memorise;Injecteur 3 : circuit ouvert;
+31-4;31;4;memorise;Injecteur 4 : circuit ouvert;
+31-5;31;5;memorise;Injecteur 5 : circuit ouvert;
+31-6;31;6;memorise;Injecteur 6 : circuit ouvert;
+32-1;32;1;memorise;Injecteur 1 : court-circuit;
+32-2;32;2;memorise;Injecteur 2 : court-circuit;
+32-3;32;3;memorise;Injecteur 3 : court-circuit;une seule source (Td5OpenDiag-android)
+32-4;32;4;memorise;Injecteur 4 : court-circuit;
+32-5;32;5;memorise;Injecteur 5 : court-circuit;
+32-6;32;6;memorise;Injecteur 6 : court-circuit;
+33-1;33;1;present;Injecteur 1 : circuit ouvert;
+33-2;33;2;present;Injecteur 2 : circuit ouvert;
+33-3;33;3;present;Injecteur 3 : circuit ouvert;
+33-4;33;4;present;Injecteur 4 : circuit ouvert;
+33-5;33;5;present;Injecteur 5 : circuit ouvert;
+33-6;33;6;present;Injecteur 6 : circuit ouvert;
+34-1;34;1;present;Injecteur 1 : court-circuit;
+34-2;34;2;present;Injecteur 2 : court-circuit;
+34-3;34;3;present;Injecteur 3 : court-circuit;
+34-4;34;4;present;Injecteur 4 : court-circuit;
+34-5;34;5;present;Injecteur 5 : court-circuit;
+34-6;34;6;present;Injecteur 6 : court-circuit;
+35-1;35;1;memorise;Injecteur 1 : court-circuit partiel;
+35-2;35;2;memorise;Injecteur 2 : court-circuit partiel;
+35-3;35;3;memorise;Injecteur 3 : court-circuit partiel;
+35-4;35;4;memorise;Injecteur 4 : court-circuit partiel;
+35-5;35;5;memorise;Injecteur 5 : court-circuit partiel;
+35-6;35;6;memorise;Injecteur 6 : court-circuit partiel;

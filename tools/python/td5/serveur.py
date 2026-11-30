@@ -21,7 +21,7 @@ class Diffuseur:
     def __init__(self):
         self._verrou = threading.Lock()
         self._abonnes = set()
-        self.derniers = {"etat": None, "mesures": None}
+        self.derniers = {"etat": None, "mesures": None, "defauts": None}
 
     def publier(self, type_, donnees):
         if type_ == "etat":
@@ -41,7 +41,7 @@ class Diffuseur:
     def abonner(self):
         file = queue.Queue(maxsize=100)
         with self._verrou:
-            for type_ in ("etat", "mesures"):
+            for type_ in ("etat", "mesures", "defauts"):
                 if self.derniers[type_] is not None:
                     file.put_nowait((type_, self.derniers[type_]))
             self._abonnes.add(file)
@@ -73,6 +73,8 @@ class Gestionnaire(SimpleHTTPRequestHandler):
             self._json(self.diffuseur.derniers["etat"])
         elif chemin == "/api/mesures":
             self._json(self.diffuseur.derniers["mesures"])
+        elif chemin == "/api/defauts":
+            self._json(self.diffuseur.derniers["defauts"])
         elif chemin == "/api/flux":
             self._flux()
         elif chemin.startswith("/api/"):

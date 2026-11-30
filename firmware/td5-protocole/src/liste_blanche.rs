@@ -11,6 +11,8 @@ pub const DEMANDE_SEED: &[u8] = &[0x02, 0x27, 0x01];
 pub const LECTURE_REGIME: &[u8] = &[0x02, 0x21, 0x09];
 pub const LECTURE_BATTERIE: &[u8] = &[0x02, 0x21, 0x10];
 pub const LECTURE_TEMPERATURES: &[u8] = &[0x02, 0x21, 0x1A];
+/// Lecture des défauts : ajoutée le 30/11/2026, lecture seule (docs/securite.md).
+pub const LECTURE_DEFAUTS: &[u8] = &[0x02, 0x21, 0x3B];
 
 /// Trames fixes autorisées et leur étiquette.
 pub const TRAMES_FIXES: &[(&[u8], &str)] = &[
@@ -20,6 +22,7 @@ pub const TRAMES_FIXES: &[(&[u8], &str)] = &[
     (LECTURE_REGIME, "Lecture régime"),
     (LECTURE_BATTERIE, "Lecture tension batterie"),
     (LECTURE_TEMPERATURES, "Lecture températures"),
+    (LECTURE_DEFAUTS, "Lecture des défauts"),
 ];
 
 /// Préfixe de l'envoi de clé : `04 27 02` suivi de 2 octets de clé.
@@ -64,7 +67,6 @@ mod tests {
     fn trames_interdites() {
         let interdites: &[&[u8]] = &[
             &[0x02, 0x21, 0x02],
-            &[0x02, 0x21, 0x3B],
             &[0x02, 0x3E, 0x01],
             &[0x04, 0x27, 0x02, 0xAB],
             &[0x14, 0x31, 0xDD, 0x00],

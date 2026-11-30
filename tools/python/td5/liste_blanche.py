@@ -14,6 +14,8 @@ DEMANDE_SEED = bytes.fromhex("02 27 01")
 LECTURE_REGIME = bytes.fromhex("02 21 09")
 LECTURE_BATTERIE = bytes.fromhex("02 21 10")
 LECTURE_TEMPERATURES = bytes.fromhex("02 21 1A")
+#: Lecture des défauts : ajoutée le 30/11/2026, lecture seule (docs/securite.md).
+LECTURE_DEFAUTS = bytes.fromhex("02 21 3B")
 
 #: Trames fixes autorisées et leur étiquette.
 TRAMES_FIXES = {
@@ -23,6 +25,7 @@ TRAMES_FIXES = {
     LECTURE_REGIME: "Lecture régime",
     LECTURE_BATTERIE: "Lecture tension batterie",
     LECTURE_TEMPERATURES: "Lecture températures",
+    LECTURE_DEFAUTS: "Lecture des défauts",
 }
 
 #: Préfixe de l'envoi de clé : 04 27 02 suivi de 2 octets de clé.

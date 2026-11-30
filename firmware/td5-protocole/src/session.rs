@@ -4,6 +4,7 @@
 //! Séquence (docs/protocole-td5.md) : initialisation rapide,
 //! StartCommunication, StartDiagnosticSession, demande de seed, envoi de la clé.
 
+use crate::defauts::CarteDefauts;
 use crate::donnees::Lecture;
 use crate::ligne_k::{Erreur, Journal, LigneK, PortK};
 use crate::liste_blanche;
@@ -55,5 +56,11 @@ impl<P: PortK, J: Journal> Session<P, J> {
     pub fn lire(&mut self, lecture: &Lecture) -> Result<f32, Erreur> {
         let reponse = self.ligne.echanger(lecture.requete)?;
         (lecture.decoder)(reponse.octets()).ok_or(Erreur::ReponseInvalide)
+    }
+
+    /// Lit la carte des défauts (`02 21 3B`).
+    pub fn lire_defauts(&mut self) -> Result<CarteDefauts, Erreur> {
+        let reponse = self.ligne.echanger(liste_blanche::LECTURE_DEFAUTS)?;
+        CarteDefauts::depuis_reponse(reponse.octets()).ok_or(Erreur::ReponseInvalide)
     }
 }

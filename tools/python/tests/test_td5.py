@@ -37,12 +37,12 @@ def test_longueur_totale(premier, total):
 
 # --- liste blanche -----------------------------------------------------------
 
-@pytest.mark.parametrize("trame", ["81 13 F7 81", "02 10 A0", "02 27 01", "02 21 09", "02 21 10", "02 21 1A", "04 27 02 AB CD"])
+@pytest.mark.parametrize("trame", ["81 13 F7 81", "02 10 A0", "02 27 01", "02 21 09", "02 21 10", "02 21 1A", "02 21 3B", "04 27 02 AB CD"])
 def test_trames_autorisees(trame):
     assert liste_blanche.verifier(bytes.fromhex(trame))
 
 
-@pytest.mark.parametrize("trame", ["02 21 02", "02 21 3B", "02 3E 01", "04 27 02 AB", "14 31 DD 00", "02 21 09 00"])
+@pytest.mark.parametrize("trame", ["02 21 02", "02 3E 01", "04 27 02 AB", "14 31 DD 00", "02 21 09 00"])
 def test_trames_interdites(trame):
     with pytest.raises(liste_blanche.TrameInterdite):
         liste_blanche.verifier(bytes.fromhex(trame))
@@ -280,6 +280,8 @@ def test_serveur_interface(tmp_path):
         assert etat["version"] == "1" and etat["session"] == "ouverte" and etat["cycles"] >= 1
         mesures = json.load(urllib.request.urlopen(f"{base}/api/mesures"))
         assert mesures["valeurs"]["regime"]["valeur"] == 749
+        lus = json.load(urllib.request.urlopen(f"{base}/api/defauts"))
+        assert lus["disponible"] is False  # l'émulateur ne répond pas à la lecture des défauts
 
         with urllib.request.urlopen(f"{base}/api/flux", timeout=5) as flux:
             assert flux.headers["Content-Type"].startswith("text/event-stream")
@@ -288,7 +290,7 @@ def test_serveur_interface(tmp_path):
                 ligne = flux.readline().decode("utf-8").strip()
                 if ligne.startswith("event: "):
                     types.append(ligne[7:])
-        assert types[:2] == ["etat", "mesures"] and types[2] in ("etat", "mesures")
+        assert types == ["etat", "mesures", "defauts"]
 
         assert b"Td5 Passerelle" in urllib.request.urlopen(f"{base}/").read()
         with pytest.raises(urllib.error.HTTPError) as e:
@@ -299,3 +301,57 @@ def test_serveur_interface(tmp_path):
         serveur.shutdown()
         serveur.server_close()
         fil.join(timeout=5)
+
+
+# --- défauts -----------------------------------------------------------------
+
+from td5 import defauts
+
+
+def test_table_des_defauts_partagee():
+    t = defauts.table()
+    assert len(t) == 212
+    assert t[(2, 4)]["libelle"] == "Tension batterie"
+
+
+def test_decoder_carte_des_defauts():
+    reponse = bytearray(defauts.TAILLE_REPONSE)
+    reponse[:3] = b"\x25\x61\x3B"
+    reponse[3 + 1] = 0b0000_1000   # 02-4
+    reponse[3 + 5] = 0b0010_0000   # 06-6 : non décrit par les sources
+    liste = defauts.decoder(bytes(reponse))
+    assert [d["code"] for d in liste] == ["02-4", "06-6"]
+    assert liste[0]["etat"] == "memorise" and liste[1]["libelle"] is None
+    with pytest.raises(ValueError):
+        defauts.decoder(bytes(reponse[:20]))
+
+
+def test_session_lit_les_defauts_du_simulateur(tmp_path):
+    session, t = _session(tmp_path)
+    session.ouvrir()
+    assert [d["code"] for d in session.lire_defauts()] == ["02-4", "20-1"]
+    t.fermer()
+
+
+def test_emulateur_refuse_la_lecture_des_defauts(tmp_path):
+    session, t = _session(tmp_path, port=PortSimule("emulateur"), generer=lambda seed: CLE_EMULATEUR)
+    session.ouvrir()
+    with pytest.raises(ReponseNegative):
+        session.lire_defauts()
+    t.fermer()
+
+
+def test_acquisition_publie_les_defauts():
+    for profil, disponible in (("libre", True), ("emulateur", False)):
+        evenements = []
+        acquisition = Acquisition(PortSimule(profil), lambda seed: CLE_EMULATEUR, source="test", intervalle=0)
+        assert acquisition.executer(lambda t, d: evenements.append((t, d)), duree=0.05) == 0
+        lus = [d for t, d in evenements if t == "defauts"]
+        assert lus and lus[0]["disponible"] is disponible
+        assert acquisition.etat["erreurs"] == 0
+
+
+def test_commande_defauts(tmp_path, capsys):
+    assert main(["defauts", "--simulateur", "--sortie", str(tmp_path / "d.jsonl")]) == 0
+    sortie = capsys.readouterr().out
+    assert "02-4" in sortie and "Tension batterie" in sortie

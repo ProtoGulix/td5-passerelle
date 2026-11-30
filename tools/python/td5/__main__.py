@@ -127,6 +127,36 @@ def commande_lire(args):
     return code
 
 
+def commande_defauts(args):
+    from .kline import ErreurKLine, LigneK
+    from .session import Session
+
+    generer = _generateur(args)
+    if generer is None:
+        return 2
+    port, nom_port, puce = _ouvrir_port(args)
+    chemin = Path(args.sortie) if args.sortie else Path(_nom_trace(args.ecu).replace("_lecture", "_defauts"))
+    with trace.Trace(chemin, outil=OUTIL, version_outil=__version__, port=nom_port, puce_usb=puce, ecu=args.ecu) as t:
+        session = Session(LigneK(port, t), generer)
+        try:
+            session.ouvrir()
+            liste = session.lire_defauts()
+        except ErreurKLine as e:
+            print(f"Lecture impossible : {e}", file=sys.stderr)
+            return 1
+        finally:
+            port.close()
+    if not liste:
+        print("Aucun défaut signalé.")
+    for d in liste:
+        etat = {"memorise": "mémorisé", "present": "présent"}.get(d["etat"], "état inconnu")
+        libelle = d["libelle"] or "défaut non décrit par les sources"
+        reserve = f"  (à vérifier : {d['a_verifier']})" if d["a_verifier"] else ""
+        print(f"{d['code']}  {etat:12} {libelle}{reserve}")
+    print(f"Trace : {chemin}")
+    return 0
+
+
 def commande_serveur(args):
     import threading
 
@@ -213,6 +243,16 @@ def main(argv=None):
     lire.add_argument("--intervalle", type=float, default=0.5, help="secondes entre deux cycles de lecture (défaut 0,5)")
     lire.add_argument("--max-erreurs", type=int, default=5, help="erreurs consécutives avant arrêt (défaut 5)")
     lire.set_defaults(fonction=commande_lire)
+
+    lire_defauts = sous.add_parser("defauts", help="ouvrir une session et lire les défauts une fois")
+    source = lire_defauts.add_mutually_exclusive_group(required=True)
+    source.add_argument("--port", help="port série du câble K-line, par exemple COM5")
+    source.add_argument("--simulateur", nargs="?", const="libre", choices=("libre", "emulateur"),
+                        help="calculateur simulé : libre (par défaut) ou emulateur")
+    lire_defauts.add_argument("--cle", help="fichier Python définissant generer_cle(seed), hors du dépôt")
+    lire_defauts.add_argument("--ecu", help="référence du calculateur, reportée dans la trace")
+    lire_defauts.add_argument("--sortie", help="chemin du fichier de trace")
+    lire_defauts.set_defaults(fonction=commande_defauts)
 
     serveur = sous.add_parser("serveur", help="boîtier simulé : servir l'application web et l'interface de docs/api.md")
     source = serveur.add_mutually_exclusive_group(required=True)

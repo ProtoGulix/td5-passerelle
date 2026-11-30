@@ -55,9 +55,9 @@ class LigneK:
         self.port = port
         self.trace = trace
 
-    def _erreur(self, message, octets=b""):
+    def _erreur(self, code, message, octets=b""):
         if self.trace:
-            self.trace.erreur(message, octets)
+            self.trace.erreur(message, octets, code)
         return ErreurKLine(message)
 
     def init_rapide(self):
@@ -89,25 +89,25 @@ class LigneK:
 
         echo = self.port.read(len(trame))
         if echo != trame:
-            raise self._erreur(f"écho incorrect pour {etiquette}", echo)
+            raise self._erreur("echo_incorrect", f"écho incorrect pour {etiquette}", echo)
 
         entete = self.port.read(1)
         if not entete:
-            raise self._erreur(f"pas de réponse à {etiquette}")
+            raise self._erreur("pas_de_reponse", f"pas de réponse à {etiquette}")
         try:
             total = longueur_totale(entete[0])
         except TrameInvalide as e:
-            raise self._erreur(f"réponse à {etiquette} : {e}", entete) from None
+            raise self._erreur("reponse_invalide", f"réponse à {etiquette} : {e}", entete) from None
         reponse = entete + self.port.read(total - 1)
         if len(reponse) != total:
-            raise self._erreur(f"réponse incomplète à {etiquette}", reponse)
+            raise self._erreur("reponse_incomplete", f"réponse incomplète à {etiquette}", reponse)
         if not somme_valide(reponse):
-            raise self._erreur(f"somme de contrôle fausse dans la réponse à {etiquette}", reponse)
+            raise self._erreur("somme_fausse", f"somme de contrôle fausse dans la réponse à {etiquette}", reponse)
         if self.trace:
             self.trace.rx(reponse, f"Réponse : {etiquette}")
 
         if service(reponse) == SERVICE_REPONSE_NEGATIVE:
             raise ReponseNegative(reponse[-3], reponse[-2], reponse)
         if service(reponse) != service(trame) + 0x40:
-            raise self._erreur(f"service inattendu dans la réponse à {etiquette}", reponse)
+            raise self._erreur("service_inattendu", f"service inattendu dans la réponse à {etiquette}", reponse)
         return reponse

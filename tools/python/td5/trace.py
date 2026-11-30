@@ -11,6 +11,9 @@ VERSION_FORMAT = "1"
 SENS = ("tx", "rx", "info", "erreur")
 CHAMPS_META = ("format", "outil", "version_outil", "port", "puce_usb", "ecu")
 CHAMPS_ECHANGE = ("t", "sens", "hex", "etiquette")
+#: Valeurs du champ optionnel ``code`` des lignes ``erreur`` (traces/FORMAT.md).
+CODES_ERREUR = ("echo_incorrect", "pas_de_reponse", "reponse_invalide", "reponse_incomplete",
+                "somme_fausse", "service_inattendu", "session_interrompue")
 
 
 def horodatage() -> str:
@@ -39,8 +42,11 @@ class Trace:
         self._f.write(json.dumps(objet, ensure_ascii=False) + "\n")
         self._f.flush()
 
-    def _echange(self, sens, octets, etiquette):
-        self._ecrire({"t": horodatage(), "sens": sens, "hex": en_hex(octets), "etiquette": etiquette})
+    def _echange(self, sens, octets, etiquette, code=None):
+        objet = {"t": horodatage(), "sens": sens, "hex": en_hex(octets), "etiquette": etiquette}
+        if code:
+            objet["code"] = code
+        self._ecrire(objet)
 
     def tx(self, octets: bytes, etiquette: str):
         self._echange("tx", octets, etiquette)
@@ -51,8 +57,9 @@ class Trace:
     def info(self, message: str):
         self._echange("info", b"", message)
 
-    def erreur(self, message: str, octets: bytes = b""):
-        self._echange("erreur", octets, message)
+    def erreur(self, message: str, octets: bytes = b"", code: str = None):
+        """``code`` : nature de l'erreur (CODES_ERREUR), pour le rejeu."""
+        self._echange("erreur", octets, message, code)
 
     def fermer(self):
         if not self._f.closed:
@@ -92,6 +99,8 @@ def lire(chemin):
                 raise ValueError(f"ligne {numero} : champs manquants : {', '.join(manquants)}")
             if objet["sens"] not in SENS:
                 raise ValueError(f"ligne {numero} : sens inconnu {objet['sens']!r}")
+            if "code" in objet and (objet["sens"] != "erreur" or objet["code"] not in CODES_ERREUR):
+                raise ValueError(f"ligne {numero} : code d'erreur inconnu {objet['code']!r}")
             try:
                 datetime.fromisoformat(objet["t"])
                 if objet["hex"]:

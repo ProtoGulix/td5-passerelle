@@ -54,12 +54,16 @@ Elles alimentent le profil `emulateur` du simulateur de `tools/python`.
 
 ## Défauts
 
-* Les défauts sont lus sous la forme d'une **carte de bits de 35 octets** : chaque bit à 1 signale un défaut. Source : `LRDuinoTD5/td5comm.cpp` (commit `fcf94d6`), fonction `getFaultCodes()`.
+* **Lecture des défauts** : `02 21 3B`. Sources concordantes : `LRDuinoTD5/td5comm.cpp`, `td5opencomstm32/td5comm.cpp`, `TD5Tester` et `Td5OpenDiag-android` (`Requests.java`), `Ekaitza_Itzali/main_menu.py`. TD5EcuEmulatorMM déclare la trame mais n'y répond pas.
+* **Réponse** : 39 octets, `25 61 3B`, puis une **carte de bits de 35 octets**, puis la somme de contrôle. Chaque bit à 1 signale un défaut. Sources : longueur 39 dans `TD5Tester` / `Td5OpenDiag-android` et `td5opencomstm32` ; carte de 35 octets dans `LRDuinoTD5/td5comm.cpp`, fonction `getFaultCodes()`.
+* **Numérotation** : le défaut `ii-b` est le bit `b − 1` (poids faible = bit 1) de l'octet de données n° `ii`, le premier octet de données étant le 4e de la réponse. Sources concordantes : `Td5OpenDiag-android` (`ConnectFragment.java`, `FaultCodes.java`) et `Ekaitza_Itzali/main_menu.py`.
+* **Libellés** : table du projet [docs/donnees/defauts-td5.csv](donnees/defauts-td5.csv), 212 défauts décrits. Les libellés français sont rédigés pour le projet à partir des deux sources ci-dessus, qui concordent sur 211 positions. Le suffixe des sources « (L) » / « (C) » est rendu par l'état `memorise` / `present`. Les incohérences des sources sont signalées dans la colonne `a_verifier` (39 lignes), pas corrigées : octets 11 et 13 identiques, octets 12 et 14 identiques, 25-4 et 25-5 marqués mémorisés dans un groupe de défauts présents, 16-1 et 32-3 décrits par une seule source, traduction de « high speed crank » à confirmer. Le bit 06-6 n'est décrit par aucune source.
+* **Effacement** : `14 31 DD` suivi de 18 octets à zéro, d'après `LRDuinoTD5/td5comm.cpp`. C'est une écriture : hors liste blanche (voir [securite.md](securite.md)).
 
 ## Questions ouvertes
 
 * Ekaitza_Itzali envoie une requête `02 21 02` juste après l'envoi de la clé, sans que son rôle soit documenté. Elle est hors de la liste blanche de la phase 1 (voir [securite.md](securite.md)) tant qu'on ne sait pas ce qu'elle fait.
-* La trame de lecture des défauts n'est pas encore dans la liste blanche. Elle sera documentée et ajoutée après relecture.
+* Lecture des défauts : à confirmer sur la voiture (longueur de réponse, état mémorisé ou présent, libellés marqués à vérifier). Comparer avec une lecture Nanocom serait le meilleur contrôle.
 * Délais entre trames et temps de réponse maximal du calculateur : à mesurer sur nos traces. Valeurs de départ de l'outil Python : 10 ms avant chaque requête et 100 ms entre les étapes de l'ouverture de session, reprises d'`Ekaitza_Itzali/main.py`.
 * Maintien de session : `LRDuinoTD5/td5comm.cpp` envoie périodiquement `02 3E 01` (keep alive). Cette trame est hors liste blanche ; on vérifiera d'abord si la lecture continue suffit à garder la session ouverte pendant 30 minutes.
 * Différences de protocole entre calculateurs MSB et NNN : à établir.

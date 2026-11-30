@@ -104,6 +104,54 @@ function ajouterLigne(t, valeurs) {
   }));
 }
 
+// --- défauts ----------------------------------------------------------------
+
+const ETATS_DEFAUT = {
+  present: { classe: "critique", icone: "⚠", texte: "Présent" },
+  memorise: { classe: "attention", icone: "●", texte: "Mémorisé" },
+  inconnu: { classe: "neutre", icone: "?", texte: "État inconnu" },
+};
+
+function recevoirDefauts(lecture) {
+  const resume = document.getElementById("defauts-resume");
+  const liste = document.getElementById("defauts-liste");
+  const heure = formatHeure.format(Date.parse(lecture.t));
+  if (!lecture.disponible) {
+    resume.textContent = `Lecture des défauts non disponible sur ce calculateur (${heure}).`;
+    liste.replaceChildren();
+    return;
+  }
+  const n = lecture.defauts.length;
+  resume.textContent = n === 0
+    ? `Aucun défaut signalé (lu à ${heure}).`
+    : `${n} défaut${n > 1 ? "s" : ""} signalé${n > 1 ? "s" : ""} (lu à ${heure}).`;
+  liste.replaceChildren(...lecture.defauts.map((d) => {
+    const etat = ETATS_DEFAUT[d.etat] ?? ETATS_DEFAUT.inconnu;
+    const li = document.createElement("li");
+    li.className = "defaut";
+    const code = document.createElement("span");
+    code.className = "defaut__code";
+    code.textContent = d.code;
+    const libelle = document.createElement("span");
+    libelle.className = "defaut__libelle";
+    libelle.textContent = d.libelle ?? "Défaut non décrit par les sources";
+    const details = document.createElement("span");
+    details.className = "defaut__details";
+    const etiquette = document.createElement("span");
+    etiquette.className = `etiquette etiquette--${etat.classe}`;
+    etiquette.textContent = `${etat.icone} ${etat.texte}`;
+    details.append(etiquette);
+    if (d.a_verifier) {
+      const reserve = document.createElement("span");
+      reserve.className = "defaut__reserve";
+      reserve.textContent = `Libellé à vérifier : ${d.a_verifier}`;
+      details.append(reserve);
+    }
+    li.append(code, libelle, details);
+    return li;
+  }));
+}
+
 // --- courbes ----------------------------------------------------------------
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -222,6 +270,7 @@ function connecter() {
   });
   flux.addEventListener("etat", (e) => recevoirEtat(JSON.parse(e.data)));
   flux.addEventListener("mesures", (e) => recevoirMesures(JSON.parse(e.data)));
+  flux.addEventListener("defauts", (e) => recevoirDefauts(JSON.parse(e.data)));
   flux.addEventListener("error", () => {
     // EventSource se reconnecte seul ; on signale la coupure en attendant.
     boitierJoignable = false;

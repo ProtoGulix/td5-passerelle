@@ -67,6 +67,14 @@ python -m td5 cle --cle C:\chemin\hors\depot\generateur_cle.py
 
 Compare la clé produite pour le seed `45DA` à la clé attendue `F88B`.
 
+### Lire les défauts
+
+```
+python -m td5 defauts --port COM5 --cle C:\chemin\hors\depot\generateur_cle.py
+```
+
+Ouvre la session, lit les défauts une fois (`02 21 3B`) et les affiche avec leur état et leur libellé (table [docs/donnees/defauts-td5.csv](../../docs/donnees/defauts-td5.csv)). L'effacement n'est pas disponible. Avec `--simulateur`, le profil `libre` signale deux défauts inventés ; le profil `emulateur` refuse la lecture, comme l'émulateur de référence.
+
 ### Boîtier simulé : l'application web sur PC
 
 ```
@@ -122,3 +130,5 @@ Les tests utilisent le calculateur simulé et ne demandent ni câble ni véhicul
 | `td5/simulateur.py` | Calculateur simulé pour les essais et les tests |
 | `td5/acquisition.py` | Boucle d'acquisition commune à `lire` et `serveur` |
 | `td5/serveur.py` | Boîtier simulé : application web et interface de docs/api.md |
+| `td5/defauts.py` | Décodage de la carte des défauts et libellés |
+| `scripts/generer_traces_exemples.py` | Régénère les traces de `traces/exemples` |

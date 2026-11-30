@@ -82,3 +82,10 @@ Tout le dépôt est sous BSD-2-Clause, Copyright (c) 2017 paul@discotd5.com. `ke
 | TD5Tester, Td5OpenDiag-android | Compatible (Apache-2.0 vers GPL-3.0) | Aucune démarche nécessaire : conserver la notice. |
 
 **Aucune licence rencontrée n'est strictement incompatible avec la GPL-3.0-or-later.** Les obstacles viennent de l'absence de licence ou de titulaires mal identifiés. Le projet ne sollicite pas les auteurs : en cas de besoin, la voie retenue est la réécriture à partir des faits de protocole, ou l'isolement.
+
+## Données dérivées des sources
+
+| Fichier du projet | Origine | Ce qui est repris |
+| --- | --- | --- |
+| [docs/donnees/defauts-td5.csv](docs/donnees/defauts-td5.csv) | Position et nature des défauts d'après `Td5OpenDiag-android` (`FaultCodes.java`, Apache-2.0) et `Ekaitza_Itzali` (`main_menu.py`), concordants | Des faits : quel bit de la carte correspond à quel défaut, et s'il est mémorisé ou présent. Les libellés français sont rédigés pour le projet ; aucun libellé source n'est recopié. |
+| [traces/exemples/](traces/exemples/) | Simulateur du projet ; profil `emulateur` d'après les réponses de `TD5EcuEmulatorMM` | Des octets de réponse relevés sur un calculateur de banc, cités comme faits de protocole dans [docs/protocole-td5.md](docs/protocole-td5.md). |

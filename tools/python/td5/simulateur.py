@@ -22,6 +22,10 @@ PROFILS = ("libre", "emulateur")
 
 SEED_LIBRE = 0x1234
 
+#: Défauts signalés par le profil libre (inventés) : 02-4 tension batterie et
+#: 20-1 suralimentation insuffisante, tous deux mémorisés.
+DEFAUTS_LIBRE = ((2, 4), (20, 1))
+
 #: Couple seed / clé valide (TD5EcuEmulatorMM.ino, réponse à la demande de seed
 #: et seule clé acceptée). Sert de vecteur de test au générateur de clé.
 SEED_EMULATEUR = 0x45DA
@@ -155,6 +159,11 @@ class PortSimule:
         if utile == b"\x21\x10":
             mv = int(13900 + 100 * math.sin(t / 7)).to_bytes(2, "big")
             return b"\x61\x10" + mv + mv
+        if utile == b"\x21\x3B":
+            carte = bytearray(35)
+            for octet, bit in DEFAUTS_LIBRE:
+                carte[octet - 1] |= 1 << (bit - 1)
+            return b"\x61\x3B" + bytes(carte)
         if utile == b"\x21\x1A":
             liquide = int((273.2 + min(85.0, 20 + t)) * 10).to_bytes(2, "big")
             return b"\x61\x1A" + (liquide + b"\x00\x00") * 4

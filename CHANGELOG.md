@@ -15,4 +15,6 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 - Bibliothèque Rust `no_std` `firmware/td5-protocole` : trames, liste blanche, échange sur la K-line, session et décodage, avec rejeu des traces de `traces/exemples` dans les tests. Le langage du firmware passe du C++ au Rust.
 - Interface entre le boîtier et l'application (`docs/api.md`, version 1, lecture seule) : état, dernières mesures et flux Server-Sent Events.
 - Boîtier simulé sur PC (`python -m td5 serveur`), avec réouverture automatique de la session, sur simulateur ou sur câble.
+- Lecture des défauts (`02 21 3B`), ajoutée à la liste blanche : table de 212 libellés français (`docs/donnees/defauts-td5.csv`), partagée par la bibliothèque Rust et l'outil Python, commande `td5 defauts`, interface `/api/defauts` et section Défauts de l'application. Pas d'effacement.
+- Rejeu des traces contenant des erreurs : champ `code` des lignes `erreur` (`traces/FORMAT.md`), trace d'exemple avec incidents, rejeu échange par échange dans les tests Rust.
 - Première application web (`app/`) : état de la session, régime, batterie, liquide de refroidissement avec courbes de la dernière minute, tableau des mesures, thèmes clair et sombre.
