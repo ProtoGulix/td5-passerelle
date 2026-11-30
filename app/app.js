@@ -4,36 +4,93 @@
 
 "use strict";
 
-// Mesures affichées en tuile avec une courbe.
-const MESURES = {
-  regime: { decimales: 0 },
-  batterie: { decimales: 2 },
-  liquide: { decimales: 1 },
-  pression_collecteur: { decimales: 1 },
-  vitesse: { decimales: 0 },
-};
-// Colonnes du tableau des dernières mesures.
-const COLONNES_TABLEAU = ["regime", "batterie", "liquide"];
 const FENETRE_MS = 60_000;   // durée affichée par les courbes
 const DELAI_FIGE_MS = 3_000; // sans mesure depuis ce délai, les valeurs sont figées
-const LIGNES_TABLEAU = 20;
+const LIGNES_HISTORIQUE = 20;
+const COLONNES_HISTORIQUE = ["regime", "batterie", "liquide"];
 
-const historique = Object.fromEntries(Object.keys(MESURES).map((id) => [id, []]));
-const lignesTableau = [];
+// Tuiles du tableau de bord, dans l'ordre d'affichage.
+const TUILES = ["batterie", "liquide", "vitesse", "air_admission", "carburant", "debit_injecte"];
+
+// Échelles des cadrans : choix d'affichage, pas des limites du moteur.
+const CADRANS = {
+  regime: { min: 0, max: 5000, pas: 1000, chiffre: (v) => v / 1000, unite: "tr/min", echelle: "graduations × 1000" },
+  suralimentation: { min: 0, max: 1.6, pas: 0.4, chiffre: (v) => v.toLocaleString("fr-FR"), unite: "bar" },
+};
+
+// Mesures calculées dans l'application à partir des mesures du boîtier.
+const DERIVEES = {
+  suralimentation: {
+    ident: "suralimentation",
+    nom: "Suralimentation",
+    unite: "bar",
+    decimales: 2,
+    a_verifier: null,
+    calculer: (v) => (v.pression_collecteur == null || v.pression_atmospherique == null
+      ? null : (v.pression_collecteur - v.pression_atmospherique) / 100),
+  },
+};
+
+const CONDUITE_DEFAUT = ["regime", "suralimentation", "liquide", "vitesse"];
+
+// --- état de l'application ----------------------------------------------------
+
+let definitions = {};          // ident -> définition (/api/definitions + dérivées)
+let ordreMesures = [];         // idents dans l'ordre de la table
+const historique = {};         // ident -> [{t, v}] sur la dernière minute
+const valeurs = {};            // ident -> dernière valeur
+const lignesHistorique = [];
 let etatSession = null;
 let derniereMesure = 0;
 let boitierJoignable = false;
-let definitions = {}; // ident -> définition publiée par /api/definitions
+let nombreDefauts = null;
+let verrouEcran = null;
+
+const reglages = Object.assign(
+  { theme: "dark", conduite: CONDUITE_DEFAUT },
+  JSON.parse(localStorage.getItem("td5-reglages") || "{}"),
+);
+function enregistrerReglages() {
+  localStorage.setItem("td5-reglages", JSON.stringify(reglages));
+}
 
 const formatHeure = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const $ = (id) => document.getElementById(id);
+
+function definition(id) {
+  return definitions[id] ?? DERIVEES[id];
+}
 
 function formater(id, valeur) {
   if (valeur === null || valeur === undefined) return "—";
-  const decimales = MESURES[id]?.decimales ?? definitions[id]?.decimales ?? 1;
+  const decimales = definition(id)?.decimales ?? 1;
   return valeur.toLocaleString("fr-FR", { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
 }
 
-// --- état -------------------------------------------------------------------
+// --- navigation ---------------------------------------------------------------
+
+const VUES = ["tableau", "mesures", "defauts", "session"];
+
+function afficherVue() {
+  const demandee = location.hash.slice(1);
+  const vue = VUES.includes(demandee) ? demandee : "tableau";
+  for (const v of VUES) $(`vue-${v}`).hidden = v !== vue;
+  document.querySelectorAll(".onglets a").forEach((a) => {
+    if (a.dataset.vue === vue) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+  // Les courbes d'une vue masquée n'ont pas de taille : on les redessine en l'affichant.
+  if (vue === "tableau") ordreMesures.concat(Object.keys(DERIVEES)).forEach(dessinerCourbe);
+}
+
+// --- thème ---------------------------------------------------------------------
+
+function appliquerTheme() {
+  document.documentElement.dataset.theme = reglages.theme;
+  $("reglage-theme").value = reglages.theme;
+}
+
+// --- état de la session ---------------------------------------------------------
 
 const ETATS = {
   ouverte: { classe: "bon", icone: "✓", texte: "Session ouverte" },
@@ -42,71 +99,86 @@ const ETATS = {
   fermee: { classe: "neutre", icone: "■", texte: "Session fermée" },
 };
 
-function afficherEtat() {
-  let etat;
-  if (!boitierJoignable) {
-    etat = { classe: "critique", icone: "⚠", texte: "Boîtier injoignable" };
-  } else if (etatSession?.session === "ouverte" && Date.now() - derniereMesure > DELAI_FIGE_MS) {
-    etat = { classe: "attention", icone: "⏸", texte: "Données figées" };
-  } else {
-    etat = ETATS[etatSession?.session] ?? { classe: "neutre", icone: "…", texte: "En attente du boîtier" };
+function etatCourant() {
+  if (!boitierJoignable) return { classe: "critique", icone: "⚠", texte: "Boîtier injoignable" };
+  if (etatSession?.session === "ouverte" && Date.now() - derniereMesure > DELAI_FIGE_MS) {
+    return { classe: "attention", icone: "⏸", texte: "Données figées" };
   }
-  const element = document.getElementById("etat");
+  return ETATS[etatSession?.session] ?? { classe: "neutre", icone: "…", texte: "En attente du boîtier" };
+}
+
+function peindreEtat(element, etat) {
   element.className = `etat etat--${etat.classe}`;
   element.querySelector(".etat__icone").textContent = etat.icone;
   element.querySelector(".etat__texte").textContent = etat.texte;
-  document.querySelector(".viz-root").classList.toggle("fige", etat.classe !== "bon");
+}
 
-  const erreur = document.getElementById("erreur");
+function afficherEtat() {
+  const etat = etatCourant();
+  peindreEtat($("etat"), etat);
+  peindreEtat($("conduite-etat"), etat);
+  const fige = etat.classe !== "bon";
+  document.querySelector(".viz-root").classList.toggle("fige", fige);
+  $("conduite").classList.toggle("fige", fige);
+  $("session-etat").textContent = etat.texte;
+
+  const erreur = $("erreur");
   erreur.hidden = !(boitierJoignable && etatSession?.erreur);
   erreur.textContent = etatSession?.erreur ? `Dernière erreur : ${etatSession.erreur}` : "";
 }
 
+function afficherCompteurs() {
+  if (!etatSession) return;
+  $("session-cycles").textContent = etatSession.cycles.toLocaleString("fr-FR");
+  $("session-erreurs").textContent = etatSession.erreurs.toLocaleString("fr-FR");
+}
+
 function recevoirEtat(etat) {
   etatSession = etat;
-  document.getElementById("source").textContent =
-    `Source : ${etat.source} · ECU : ${etat.ecu ?? "inconnu"}`;
   const simulee = etat.source.startsWith("simulateur");
   const rejouee = etat.source.startsWith("rejeu");
-  document.getElementById("simulation").hidden = !(simulee || rejouee);
-  document.getElementById("simulation-texte").textContent = rejouee
+  $("simulation").hidden = !(simulee || rejouee);
+  $("simulation-texte").textContent = rejouee
     ? "Rejeu d'une trace enregistrée : ces valeurs ne sont pas lues en direct."
     : "Données simulées : ces valeurs ne viennent pas d'un véhicule.";
-  document.getElementById("compteurs").textContent = `${etat.cycles} cycles · ${etat.erreurs} erreurs`;
+  $("session-source").textContent = etat.source;
+  $("session-ecu").textContent = etat.ecu ?? "référence inconnue";
+  $("session-depuis").textContent = formatHeure.format(Date.parse(etat.depuis));
+  afficherCompteurs();
   afficherEtat();
 }
 
-// --- mesures ----------------------------------------------------------------
+// --- mesures --------------------------------------------------------------------
 
 function recevoirMesures(mesures) {
   const t = Date.parse(mesures.t);
   derniereMesure = Date.now();
-  for (const [id, mesure] of Object.entries(mesures.valeurs)) {
-    if (!(id in MESURES)) continue;
-    document.querySelector(`[data-valeur="${id}"]`).textContent = formater(id, mesure.valeur);
-    const points = historique[id];
-    points.push({ t, v: mesure.valeur });
+  const brutes = {};
+  for (const [id, mesure] of Object.entries(mesures.valeurs)) brutes[id] = mesure.valeur;
+  for (const [id, derivee] of Object.entries(DERIVEES)) brutes[id] = derivee.calculer(brutes);
+
+  for (const [id, valeur] of Object.entries(brutes)) {
+    valeurs[id] = valeur;
+    const points = (historique[id] ??= []);
+    points.push({ t, v: valeur });
     while (points.length && points[0].t < t - FENETRE_MS) points.shift();
+    document.querySelectorAll(`[data-valeur="${id}"]`).forEach((e) => { e.textContent = formater(id, valeur); });
     dessinerCourbe(id);
   }
-  ajouterLigne(t, mesures.valeurs);
-  for (const [id, mesure] of Object.entries(mesures.valeurs)) {
-    const cellule = document.querySelector(`[data-toutes="${id}"]`);
-    if (cellule) cellule.textContent = formater(id, mesure.valeur);
-  }
+  for (const id of Object.keys(CADRANS)) dessinerCadran(id);
+  ajouterLigneHistorique(t);
   if (etatSession) {
     etatSession.cycles = mesures.cycle;
     etatSession.erreurs = mesures.erreurs;
-    document.getElementById("compteurs").textContent = `${etatSession.cycles} cycles · ${etatSession.erreurs} erreurs`;
+    afficherCompteurs();
   }
   afficherEtat();
 }
 
-function ajouterLigne(t, valeurs) {
-  lignesTableau.unshift([formatHeure.format(t), ...COLONNES_TABLEAU.map((id) => formater(id, valeurs[id]?.valeur))]);
-  lignesTableau.length = Math.min(lignesTableau.length, LIGNES_TABLEAU);
-  const corps = document.getElementById("lignes");
-  corps.replaceChildren(...lignesTableau.map((cellules) => {
+function ajouterLigneHistorique(t) {
+  lignesHistorique.unshift([formatHeure.format(t), ...COLONNES_HISTORIQUE.map((id) => formater(id, valeurs[id]))]);
+  lignesHistorique.length = Math.min(lignesHistorique.length, LIGNES_HISTORIQUE);
+  $("historique").replaceChildren(...lignesHistorique.map((cellules) => {
     const tr = document.createElement("tr");
     for (const texte of cellules) {
       const td = document.createElement("td");
@@ -117,127 +189,180 @@ function ajouterLigne(t, valeurs) {
   }));
 }
 
-// --- toutes les mesures -----------------------------------------------------
+// --- définitions : tuiles, table, réglages ------------------------------------
+
+function element(balise, classe, texte) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+
+function construireTuiles() {
+  $("tuiles").replaceChildren(...TUILES.filter((id) => definition(id)).map((id) => {
+    const d = definition(id);
+    const tuile = element("article", "tuile");
+    tuile.setAttribute("aria-label", d.nom);
+    const valeur = element("p", "tuile__valeur");
+    const nombre = element("span", null, formater(id, valeurs[id]));
+    nombre.dataset.valeur = id;
+    valeur.append(nombre, " ", element("span", "unite", d.unite));
+    const courbe = element("div", "courbe");
+    courbe.dataset.courbe = id;
+    courbe.setAttribute("aria-hidden", "true");
+    tuile.append(element("h2", "tuile__titre", d.nom), valeur, courbe);
+    preparerCourbe(courbe);
+    return tuile;
+  }));
+}
+
+function construireTable() {
+  const reserves = [];
+  $("toutes-lignes").replaceChildren(...ordreMesures.concat(Object.keys(DERIVEES)).map((id) => {
+    const d = definition(id);
+    const tr = document.createElement("tr");
+    const nom = element("td", null, d.nom);
+    if (d.a_verifier) {
+      // Une réserve partagée par plusieurs mesures garde un seul numéro.
+      if (!reserves.includes(d.a_verifier)) reserves.push(d.a_verifier);
+      const renvoi = element("sup", null, ` ${reserves.indexOf(d.a_verifier) + 1}`);
+      renvoi.title = `À vérifier : ${d.a_verifier}`;
+      nom.append(renvoi);
+    }
+    if (DERIVEES[id]) nom.append(element("span", "note", " (calculée)"));
+    const valeur = element("td", null, formater(id, valeurs[id]));
+    valeur.dataset.valeur = id;
+    tr.append(nom, valeur, element("td", null, d.unite || "valeur brute"));
+    return tr;
+  }));
+  $("toutes-reserves").replaceChildren(...reserves.map((texte) => element("li", null, `À vérifier : ${texte}`)));
+}
+
+function construireReglagesConduite() {
+  const choix = ordreMesures.concat(Object.keys(DERIVEES));
+  $("reglage-conduite").replaceChildren(...reglages.conduite.map((actuel, rang) => {
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", `Case ${rang + 1}`);
+    for (const id of choix) {
+      const option = element("option", null, definition(id).nom);
+      option.value = id;
+      option.selected = id === actuel;
+      select.append(option);
+    }
+    select.addEventListener("change", () => {
+      reglages.conduite[rang] = select.value;
+      enregistrerReglages();
+      construireConduite();
+    });
+    return select;
+  }));
+}
 
 async function chargerDefinitions() {
   try {
-    const reponse = await fetch("api/definitions");
-    const { mesures } = await reponse.json();
+    const { mesures } = await (await fetch("api/definitions")).json();
     definitions = Object.fromEntries(mesures.map((m) => [m.ident, m]));
-    const reserves = [];
-    document.getElementById("toutes-lignes").replaceChildren(...mesures.map((m) => {
-      const tr = document.createElement("tr");
-      const nom = document.createElement("td");
-      nom.textContent = m.nom;
-      if (m.a_verifier) {
-        // Une réserve partagée par plusieurs mesures garde un seul numéro.
-        if (!reserves.includes(m.a_verifier)) reserves.push(m.a_verifier);
-        const renvoi = document.createElement("sup");
-        renvoi.textContent = ` ${reserves.indexOf(m.a_verifier) + 1}`;
-        renvoi.title = `À vérifier : ${m.a_verifier}`;
-        nom.append(renvoi);
-      }
-      const valeur = document.createElement("td");
-      valeur.dataset.toutes = m.ident;
-      valeur.textContent = "—";
-      const unite = document.createElement("td");
-      unite.textContent = m.unite || "valeur brute";
-      tr.append(nom, valeur, unite);
-      return tr;
-    }));
-    document.getElementById("toutes-reserves").replaceChildren(...reserves.map((texte) => {
-      const li = document.createElement("li");
-      li.textContent = `À vérifier : ${texte}`;
-      return li;
-    }));
+    ordreMesures = mesures.map((m) => m.ident);
+    reglages.conduite = reglages.conduite.map((id, i) => (definition(id) ? id : CONDUITE_DEFAUT[i]));
+    construireTuiles();
+    construireTable();
+    construireReglagesConduite();
+    construireConduite();
+    afficherVue();
   } catch {
     setTimeout(chargerDefinitions, 2000); // boîtier pas encore joignable : nouvel essai
   }
 }
 
-// --- défauts ----------------------------------------------------------------
-
-const ETATS_DEFAUT = {
-  present: { classe: "critique", icone: "⚠", texte: "Présent" },
-  memorise: { classe: "attention", icone: "●", texte: "Mémorisé" },
-  inconnu: { classe: "neutre", icone: "?", texte: "État inconnu" },
-};
-
-function recevoirDefauts(lecture) {
-  const resume = document.getElementById("defauts-resume");
-  const liste = document.getElementById("defauts-liste");
-  const heure = formatHeure.format(Date.parse(lecture.t));
-  if (!lecture.disponible) {
-    resume.textContent = `Lecture des défauts non disponible sur ce calculateur (${heure}).`;
-    liste.replaceChildren();
-    return;
-  }
-  const n = lecture.defauts.length;
-  resume.textContent = n === 0
-    ? `Aucun défaut signalé (lu à ${heure}).`
-    : `${n} défaut${n > 1 ? "s" : ""} signalé${n > 1 ? "s" : ""} (lu à ${heure}).`;
-  liste.replaceChildren(...lecture.defauts.map((d) => {
-    const etat = ETATS_DEFAUT[d.etat] ?? ETATS_DEFAUT.inconnu;
-    const li = document.createElement("li");
-    li.className = "defaut";
-    const code = document.createElement("span");
-    code.className = "defaut__code";
-    code.textContent = d.code;
-    const libelle = document.createElement("span");
-    libelle.className = "defaut__libelle";
-    libelle.textContent = d.libelle ?? "Défaut non décrit par les sources";
-    const details = document.createElement("span");
-    details.className = "defaut__details";
-    const etiquette = document.createElement("span");
-    etiquette.className = `etiquette etiquette--${etat.classe}`;
-    etiquette.textContent = `${etat.icone} ${etat.texte}`;
-    details.append(etiquette);
-    if (d.a_verifier) {
-      const reserve = document.createElement("span");
-      reserve.className = "defaut__reserve";
-      reserve.textContent = `Libellé à vérifier : ${d.a_verifier}`;
-      details.append(reserve);
-    }
-    li.append(code, libelle, details);
-    return li;
-  }));
-}
-
-// --- courbes ----------------------------------------------------------------
+// --- cadrans ----------------------------------------------------------------------
 
 const SVG = "http://www.w3.org/2000/svg";
+const ANGLE_DEBUT = 150; // degrés, sens horaire depuis l'axe des x (y vers le bas)
+const BALAYAGE = 240;
+const CENTRE = { x: 100, y: 100 };
+const RAYON = 80;
+
+function point(angle, rayon) {
+  const a = (angle * Math.PI) / 180;
+  return { x: CENTRE.x + rayon * Math.cos(a), y: CENTRE.y + rayon * Math.sin(a) };
+}
+
+function arc(fraction) {
+  const debut = point(ANGLE_DEBUT, RAYON);
+  const fin = point(ANGLE_DEBUT + BALAYAGE * fraction, RAYON);
+  const grand = BALAYAGE * fraction > 180 ? 1 : 0;
+  return `M${debut.x.toFixed(2)},${debut.y.toFixed(2)} A${RAYON},${RAYON} 0 ${grand} 1 ${fin.x.toFixed(2)},${fin.y.toFixed(2)}`;
+}
+
+function svg(balise, attributs, texte) {
+  const e = document.createElementNS(SVG, balise);
+  for (const [k, v] of Object.entries(attributs)) e.setAttribute(k, v);
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+
+function preparerCadran(figure) {
+  const id = figure.dataset.cadran;
+  const c = CADRANS[id];
+  const dessin = figure.querySelector("svg");
+  dessin.append(svg("path", { class: "piste", d: arc(1) }));
+  const valeurArc = svg("path", { class: "arc", d: "" });
+  dessin.append(valeurArc);
+  for (let v = c.min; v <= c.max + 1e-9; v += c.pas) {
+    const angle = ANGLE_DEBUT + (BALAYAGE * (v - c.min)) / (c.max - c.min);
+    const a = point(angle, RAYON - 9);
+    const b = point(angle, RAYON - 15);
+    dessin.append(svg("line", { class: "graduation", x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
+    const p = point(angle, RAYON - 26);
+    dessin.append(svg("text", { class: "chiffre", x: p.x, y: p.y + 4 }, c.chiffre(Math.round(v * 100) / 100)));
+  }
+  const texteValeur = svg("text", { class: "valeur", x: 100, y: 112 }, "—");
+  dessin.append(texteValeur, svg("text", { class: "unite", x: 100, y: 132 }, c.unite));
+  if (c.echelle) dessin.append(svg("text", { class: "echelle", x: 100, y: 162 }, c.echelle));
+  figure._elements = { dessin, valeurArc, texteValeur };
+}
+
+function dessinerCadran(id) {
+  const figure = document.querySelector(`[data-cadran="${id}"]`);
+  const { dessin, valeurArc, texteValeur } = figure._elements;
+  const c = CADRANS[id];
+  const v = valeurs[id];
+  texteValeur.textContent = formater(id, v);
+  if (v === null || v === undefined) {
+    valeurArc.setAttribute("d", "");
+  } else {
+    const fraction = Math.min(1, Math.max(0, (v - c.min) / (c.max - c.min)));
+    valeurArc.setAttribute("d", fraction > 0.002 ? arc(fraction) : "");
+  }
+  dessin.setAttribute("aria-label", `${definition(id)?.nom ?? id} : ${formater(id, v)} ${c.unite}`);
+}
+
+// --- courbes de la dernière minute ---------------------------------------------------
 
 function preparerCourbe(conteneur) {
-  const svg = document.createElementNS(SVG, "svg");
-  svg.setAttribute("preserveAspectRatio", "none");
-  const ligne = document.createElementNS(SVG, "path");
-  ligne.setAttribute("class", "ligne");
-  ligne.setAttribute("vector-effect", "non-scaling-stroke");
-  const repere = document.createElementNS(SVG, "line");
-  repere.setAttribute("class", "repere");
-  repere.setAttribute("vector-effect", "non-scaling-stroke");
+  const dessin = svg("svg", { preserveAspectRatio: "none" });
+  const ligne = svg("path", { class: "ligne", "vector-effect": "non-scaling-stroke" });
+  const repere = svg("line", { class: "repere", "vector-effect": "non-scaling-stroke" });
   repere.style.display = "none";
-  const point = document.createElementNS(SVG, "circle");
-  point.setAttribute("class", "point");
-  point.setAttribute("r", 4);
-  point.style.display = "none"; // affiché à la première mesure
-  svg.append(ligne, repere, point);
-  const bulle = document.createElement("span");
-  bulle.className = "bulle";
+  const pointFinal = svg("circle", { class: "point", r: 3.5 });
+  pointFinal.style.display = "none"; // affiché à la première mesure
+  dessin.append(ligne, repere, pointFinal);
+  const bulle = element("span", "bulle");
   bulle.hidden = true;
-  conteneur.append(svg, bulle);
-  conteneur._elements = { svg, ligne, repere, point, bulle };
+  conteneur.append(dessin, bulle);
+  conteneur._elements = { dessin, ligne, repere, pointFinal, bulle };
   conteneur.addEventListener("pointermove", (e) => survoler(conteneur, e));
   conteneur.addEventListener("pointerdown", (e) => survoler(conteneur, e));
   conteneur.addEventListener("pointerleave", () => quitter(conteneur));
+  dessinerCourbe(conteneur.dataset.courbe);
 }
 
 function echelles(id, largeur, hauteur) {
-  const points = historique[id];
-  const valeurs = points.map((p) => p.v).filter((v) => v !== null);
-  if (!valeurs.length) return null;
-  let min = Math.min(...valeurs);
-  let max = Math.max(...valeurs);
+  const points = historique[id] ?? [];
+  const nombres = points.map((p) => p.v).filter((v) => v !== null);
+  if (!nombres.length) return null;
+  let min = Math.min(...nombres);
+  let max = Math.max(...nombres);
   const marge = Math.max((max - min) * 0.1, Math.abs(max) * 0.01, 1e-3);
   min -= marge;
   max += marge;
@@ -252,14 +377,16 @@ function echelles(id, largeur, hauteur) {
 
 function dessinerCourbe(id) {
   const conteneur = document.querySelector(`[data-courbe="${id}"]`);
-  const { svg, ligne, point } = conteneur._elements;
-  const largeur = conteneur.clientWidth || 300;
-  const hauteur = conteneur.clientHeight || 56;
-  svg.setAttribute("viewBox", `0 0 ${largeur} ${hauteur}`);
+  if (!conteneur?._elements) return;
+  const { dessin, ligne, pointFinal } = conteneur._elements;
+  const largeur = conteneur.clientWidth;
+  const hauteur = conteneur.clientHeight;
+  if (!largeur) return; // vue masquée : redessinée quand elle s'affiche
+  dessin.setAttribute("viewBox", `0 0 ${largeur} ${hauteur}`);
   const e = echelles(id, largeur, hauteur);
   if (!e) {
     ligne.setAttribute("d", "");
-    point.style.display = "none";
+    pointFinal.style.display = "none";
     return;
   }
   // Une lecture en échec (valeur null) coupe la courbe au lieu de l'interpoler.
@@ -274,12 +401,11 @@ function dessinerCourbe(id) {
     enCours = true;
   }
   ligne.setAttribute("d", d);
-  // Point sur la dernière mesure, absent si elle a échoué.
   const dernier = historique[id][historique[id].length - 1];
-  point.style.display = dernier.v === null ? "none" : "";
+  pointFinal.style.display = dernier.v === null ? "none" : "";
   if (dernier.v !== null) {
-    point.setAttribute("cx", e.x(dernier.t));
-    point.setAttribute("cy", e.y(dernier.v));
+    pointFinal.setAttribute("cx", e.x(dernier.t));
+    pointFinal.setAttribute("cy", e.y(dernier.v));
   }
   if (conteneur._survol !== undefined) survoler(conteneur, null);
 }
@@ -300,9 +426,8 @@ function survoler(conteneur, evenement) {
   repere.setAttribute("y2", rect.height);
   repere.style.display = "";
   const age = Math.round((Date.now() - proche.t) / 1000);
-  const unite = conteneur.closest("section, article").querySelector(".unite").textContent;
-  bulle.textContent = `${formater(id, proche.v)} ${unite} · ${age <= 0 ? "maintenant" : `il y a ${age} s`}`;
-  bulle.style.left = `${x}px`;
+  bulle.textContent = `${formater(id, proche.v)} ${definition(id)?.unite ?? ""} · ${age <= 0 ? "maintenant" : `il y a ${age} s`}`;
+  bulle.style.left = `${Math.min(Math.max(x, 50), rect.width - 50)}px`;
   bulle.hidden = false;
 }
 
@@ -312,7 +437,104 @@ function quitter(conteneur) {
   conteneur._elements.bulle.hidden = true;
 }
 
-// --- connexion au boîtier ---------------------------------------------------
+// --- défauts --------------------------------------------------------------------------
+
+const ETATS_DEFAUT = {
+  present: { classe: "critique", icone: "⚠", texte: "Présent" },
+  memorise: { classe: "attention", icone: "●", texte: "Mémorisé" },
+  inconnu: { classe: "neutre", icone: "?", texte: "État inconnu" },
+};
+
+function recevoirDefauts(lecture) {
+  const heure = formatHeure.format(Date.parse(lecture.t));
+  const liste = $("defauts-liste");
+  if (!lecture.disponible) {
+    nombreDefauts = null;
+    $("defauts-resume").textContent = `Lecture des défauts non disponible sur ce calculateur (${heure}).`;
+    liste.replaceChildren();
+  } else {
+    const n = lecture.defauts.length;
+    nombreDefauts = n;
+    $("defauts-resume").textContent = n === 0
+      ? `Aucun défaut signalé (lu à ${heure}).`
+      : `${n} défaut${n > 1 ? "s" : ""} signalé${n > 1 ? "s" : ""} (lu à ${heure}).`;
+    liste.replaceChildren(...lecture.defauts.map((d) => {
+      const etat = ETATS_DEFAUT[d.etat] ?? ETATS_DEFAUT.inconnu;
+      const li = element("li", "defaut");
+      const details = element("span", "defaut__details");
+      details.append(element("span", `etiquette etiquette--${etat.classe}`, `${etat.icone} ${etat.texte}`));
+      if (d.a_verifier) details.append(element("span", "defaut__reserve", `Libellé à vérifier : ${d.a_verifier}`));
+      li.append(element("span", "defaut__code", d.code),
+        element("span", null, d.libelle ?? "Défaut non décrit par les sources"), details);
+      return li;
+    }));
+  }
+  afficherRappelDefauts(lecture);
+}
+
+function afficherRappelDefauts(lecture) {
+  const n = nombreDefauts;
+  const presents = lecture.defauts.filter((d) => d.etat === "present").length;
+  const pastille = $("onglet-defauts-nombre");
+  pastille.hidden = !n;
+  pastille.textContent = n ?? "";
+  const rappel = $("rappel-defauts");
+  rappel.hidden = n === null;
+  rappel.textContent = n === 0 ? "✓ Aucun défaut signalé"
+    : `⚠ ${n} défaut${n > 1 ? "s" : ""}${presents ? `, dont ${presents} présent${presents > 1 ? "s" : ""}` : ""}`;
+  const indicateur = $("conduite-defauts");
+  indicateur.hidden = !n;
+  indicateur.textContent = `⚠ ${n} défaut${n > 1 ? "s" : ""}`;
+}
+
+// --- mode conduite ----------------------------------------------------------------------
+
+function construireConduite() {
+  $("conduite-cases").replaceChildren(...reglages.conduite.map((id) => {
+    const d = definition(id);
+    const caseConduite = element("div", "case");
+    const valeur = element("span", "case__valeur", formater(id, valeurs[id]));
+    valeur.dataset.valeur = id;
+    caseConduite.append(element("span", "case__nom", d?.nom ?? id), valeur, element("span", "case__unite", d?.unite ?? ""));
+    return caseConduite;
+  }));
+}
+
+async function garderEcranAllume() {
+  try {
+    verrouEcran = await navigator.wakeLock?.request("screen");
+  } catch {
+    verrouEcran = null; // refusé (batterie faible, navigateur) : le mode reste utilisable
+  }
+}
+
+async function ouvrirConduite() {
+  $("conduite").hidden = false;
+  try {
+    await document.documentElement.requestFullscreen?.({ navigationUI: "hide" });
+    await screen.orientation?.lock?.("landscape");
+  } catch {
+    // plein écran ou orientation refusés : affichage dans la page
+  }
+  garderEcranAllume();
+}
+
+async function fermerConduite() {
+  $("conduite").hidden = true;
+  verrouEcran?.release();
+  verrouEcran = null;
+  if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+}
+
+document.addEventListener("visibilitychange", () => {
+  // Le verrou tombe quand la page passe en arrière-plan : on le reprend au retour.
+  if (document.visibilityState === "visible" && !$("conduite").hidden) garderEcranAllume();
+});
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement && !$("conduite").hidden) fermerConduite();
+});
+
+// --- connexion au boîtier --------------------------------------------------------------
 
 function connecter() {
   const flux = new EventSource("api/flux");
@@ -330,8 +552,20 @@ function connecter() {
   });
 }
 
-document.querySelectorAll("[data-courbe]").forEach(preparerCourbe);
-window.addEventListener("resize", () => Object.keys(MESURES).forEach(dessinerCourbe));
+// --- démarrage ---------------------------------------------------------------------------
+
+appliquerTheme();
+$("reglage-theme").addEventListener("change", (e) => {
+  reglages.theme = e.target.value;
+  enregistrerReglages();
+  appliquerTheme();
+});
+$("ouvrir-conduite").addEventListener("click", ouvrirConduite);
+$("fermer-conduite").addEventListener("click", fermerConduite);
+document.querySelectorAll("[data-cadran]").forEach(preparerCadran);
+window.addEventListener("hashchange", afficherVue);
+window.addEventListener("resize", () => Object.keys(historique).forEach(dessinerCourbe));
+afficherVue();
 setInterval(afficherEtat, 1000);
 chargerDefinitions();
 connecter();

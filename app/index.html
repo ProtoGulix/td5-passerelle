@@ -1,92 +1,126 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="dark">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
   <title>Td5 Passerelle</title>
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <main class="viz-root">
-    <header class="entete">
-      <h1>Td5 Passerelle</h1>
+  <div class="viz-root">
+    <header class="barre">
+      <h1 class="barre__titre">Td5 Passerelle</h1>
       <p id="etat" class="etat etat--neutre" role="status" aria-live="polite">
         <span class="etat__icone" aria-hidden="true">…</span>
         <span class="etat__texte">Connexion au boîtier</span>
       </p>
+      <button id="ouvrir-conduite" class="bouton bouton--principal" type="button">Mode conduite</button>
     </header>
 
-    <p id="source" class="source"></p>
-    <p id="simulation" class="bandeau" hidden>
-      <span aria-hidden="true">ⓘ</span>
-      <span id="simulation-texte">Données simulées : ces valeurs ne viennent pas d'un véhicule.</span>
-    </p>
-    <p id="erreur" class="erreur" hidden></p>
+    <nav class="onglets" aria-label="Vues">
+      <a href="#tableau" data-vue="tableau"><span aria-hidden="true">◔</span> Tableau de bord</a>
+      <a href="#mesures" data-vue="mesures"><span aria-hidden="true">≡</span> Mesures</a>
+      <a href="#defauts" data-vue="defauts"><span aria-hidden="true">⚠</span> Défauts <span id="onglet-defauts-nombre" class="pastille" hidden></span></a>
+      <a href="#session" data-vue="session"><span aria-hidden="true">⚙</span> Session</a>
+    </nav>
 
-    <section class="hero" aria-labelledby="titre-regime">
-      <h2 id="titre-regime" class="tuile__titre">Régime</h2>
-      <p class="hero__valeur"><span data-valeur="regime">—</span> <span class="unite">tr/min</span></p>
-      <div class="courbe" data-courbe="regime" aria-hidden="true"></div>
-    </section>
-
-    <section class="kpi" aria-label="Autres mesures">
-      <article class="tuile" aria-labelledby="titre-batterie">
-        <h2 id="titre-batterie" class="tuile__titre">Batterie</h2>
-        <p class="tuile__valeur"><span data-valeur="batterie">—</span> <span class="unite">V</span></p>
-        <div class="courbe" data-courbe="batterie" aria-hidden="true"></div>
-      </article>
-      <article class="tuile" aria-labelledby="titre-liquide">
-        <h2 id="titre-liquide" class="tuile__titre">Liquide de refroidissement</h2>
-        <p class="tuile__valeur"><span data-valeur="liquide">—</span> <span class="unite">°C</span></p>
-        <div class="courbe" data-courbe="liquide" aria-hidden="true"></div>
-      </article>
-      <article class="tuile" aria-labelledby="titre-pression">
-        <h2 id="titre-pression" class="tuile__titre">Pression collecteur (absolue)</h2>
-        <p class="tuile__valeur"><span data-valeur="pression_collecteur">—</span> <span class="unite">kPa</span></p>
-        <div class="courbe" data-courbe="pression_collecteur" aria-hidden="true"></div>
-      </article>
-      <article class="tuile" aria-labelledby="titre-vitesse">
-        <h2 id="titre-vitesse" class="tuile__titre">Vitesse</h2>
-        <p class="tuile__valeur"><span data-valeur="vitesse">—</span> <span class="unite">km/h</span></p>
-        <div class="courbe" data-courbe="vitesse" aria-hidden="true"></div>
-      </article>
-    </section>
-    <p class="legende-courbes">Courbes : dernière minute. Survolez ou touchez une courbe pour lire une valeur.</p>
-
-    <section class="toutes" aria-labelledby="titre-toutes">
-      <h2 id="titre-toutes">Toutes les mesures</h2>
-      <table>
-        <thead><tr><th scope="col">Mesure</th><th scope="col">Valeur</th><th scope="col">Unité</th></tr></thead>
-        <tbody id="toutes-lignes"></tbody>
-      </table>
-      <ol id="toutes-reserves" class="toutes__reserves"></ol>
-      <p class="toutes__export">
-        <a href="api/enregistrement.csv" download>Télécharger les mesures de la session (CSV)</a>
+    <main>
+      <p id="simulation" class="bandeau" hidden>
+        <span aria-hidden="true">ⓘ</span> <span id="simulation-texte"></span>
       </p>
-    </section>
+      <p id="erreur" class="erreur" hidden></p>
 
-    <section class="defauts" aria-labelledby="titre-defauts">
-      <h2 id="titre-defauts">Défauts</h2>
-      <p id="defauts-resume" class="defauts__resume">En attente de la première lecture.</p>
-      <ul id="defauts-liste" class="defauts__liste"></ul>
-      <p class="defauts__note">Lecture seule : l'effacement des défauts n'est pas encore autorisé (voir docs/securite.md).</p>
-    </section>
+      <!-- Tableau de bord -->
+      <section id="vue-tableau" class="vue" aria-label="Tableau de bord">
+        <div class="cadrans">
+          <figure class="cadran" data-cadran="regime">
+            <svg viewBox="0 0 200 170" role="img" aria-label="Régime"></svg>
+            <figcaption>Régime</figcaption>
+          </figure>
+          <figure class="cadran" data-cadran="suralimentation">
+            <svg viewBox="0 0 200 170" role="img" aria-label="Suralimentation"></svg>
+            <figcaption>Suralimentation <span class="note">(collecteur − atmosphère)</span></figcaption>
+          </figure>
+        </div>
+        <a id="rappel-defauts" class="rappel-defauts" href="#defauts" hidden></a>
+        <div id="tuiles" class="tuiles"></div>
+        <p class="legende">Courbes : dernière minute. Survolez ou touchez une courbe pour lire une valeur.</p>
+      </section>
 
-    <details class="tableau">
-      <summary>Tableau des dernières mesures</summary>
-      <table>
-        <thead>
-          <tr><th scope="col">Heure</th><th scope="col">Régime (tr/min)</th><th scope="col">Batterie (V)</th><th scope="col">Liquide (°C)</th></tr>
-        </thead>
-        <tbody id="lignes"></tbody>
-      </table>
-    </details>
+      <!-- Toutes les mesures -->
+      <section id="vue-mesures" class="vue" aria-labelledby="titre-mesures" hidden>
+        <div class="carte">
+          <h2 id="titre-mesures" class="carte__titre">Toutes les mesures</h2>
+          <table class="table">
+            <thead><tr><th scope="col">Mesure</th><th scope="col">Valeur</th><th scope="col">Unité</th></tr></thead>
+            <tbody id="toutes-lignes"></tbody>
+          </table>
+          <ol id="toutes-reserves" class="reserves"></ol>
+        </div>
+        <div class="carte">
+          <h2 class="carte__titre">Dernières mesures</h2>
+          <table class="table table--historique">
+            <thead><tr><th scope="col">Heure</th><th scope="col">Régime (tr/min)</th><th scope="col">Batterie (V)</th><th scope="col">Liquide (°C)</th></tr></thead>
+            <tbody id="historique"></tbody>
+          </table>
+          <p class="carte__pied"><a class="lien" href="api/enregistrement.csv" download>Télécharger les mesures de la session (CSV)</a></p>
+        </div>
+      </section>
 
-    <footer class="pied">
-      <span>Lecture seule</span>
-      <span id="compteurs"></span>
-    </footer>
-  </main>
+      <!-- Défauts -->
+      <section id="vue-defauts" class="vue" aria-labelledby="titre-defauts" hidden>
+        <div class="carte">
+          <h2 id="titre-defauts" class="carte__titre">Défauts</h2>
+          <p id="defauts-resume" class="defauts__resume">En attente de la première lecture.</p>
+          <ul id="defauts-liste" class="defauts__liste"></ul>
+          <p class="carte__pied">Lecture seule : l'effacement des défauts n'est pas encore autorisé (voir docs/securite.md).</p>
+        </div>
+      </section>
+
+      <!-- Session et réglages -->
+      <section id="vue-session" class="vue" aria-labelledby="titre-session" hidden>
+        <div class="carte">
+          <h2 id="titre-session" class="carte__titre">Session</h2>
+          <dl class="details">
+            <dt>État</dt><dd id="session-etat">—</dd>
+            <dt>Source</dt><dd id="session-source">—</dd>
+            <dt>Calculateur</dt><dd id="session-ecu">—</dd>
+            <dt>Depuis</dt><dd id="session-depuis">—</dd>
+            <dt>Cycles</dt><dd id="session-cycles">—</dd>
+            <dt>Lectures en échec</dt><dd id="session-erreurs">—</dd>
+          </dl>
+          <p class="carte__pied"><a class="lien" href="api/enregistrement.csv" download>Télécharger les mesures de la session (CSV)</a></p>
+        </div>
+        <div class="carte">
+          <h2 class="carte__titre">Affichage</h2>
+          <label class="champ">Thème
+            <select id="reglage-theme">
+              <option value="dark">Sombre</option>
+              <option value="light">Clair</option>
+              <option value="auto">Comme l'appareil</option>
+            </select>
+          </label>
+          <fieldset class="champ">
+            <legend>Valeurs du mode conduite</legend>
+            <div id="reglage-conduite" class="champ__grille"></div>
+          </fieldset>
+        </div>
+        <p class="pied">Td5 Passerelle · lecture seule</p>
+      </section>
+    </main>
+  </div>
+
+  <!-- Mode conduite -->
+  <div id="conduite" class="conduite viz-root" hidden role="dialog" aria-modal="true" aria-label="Mode conduite">
+    <div class="conduite__haut">
+      <span id="conduite-etat" class="etat etat--neutre"><span class="etat__icone" aria-hidden="true">…</span> <span class="etat__texte"></span></span>
+      <span id="conduite-defauts" class="etat etat--critique" hidden></span>
+      <button id="fermer-conduite" class="bouton" type="button">Quitter</button>
+    </div>
+    <div id="conduite-cases" class="conduite__cases"></div>
+  </div>
+
   <script src="app.js"></script>
 </body>
 </html>
