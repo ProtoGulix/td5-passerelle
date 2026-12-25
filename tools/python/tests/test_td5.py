@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+import csv
 import json
 
 import pytest
@@ -448,3 +449,31 @@ def test_serveur_export_csv():
     finally:
         serveur.shutdown()
         serveur.server_close()
+
+
+# --- Base de connaissances (docs/connaissances-nanocom.md) ---
+
+DONNEES = Path(__file__).resolve().parents[3] / "docs" / "donnees"
+
+
+def _table(nom):
+    with open(DONNEES / nom, encoding="utf-8", newline="") as f:
+        lignes = list(csv.DictReader(f, delimiter=";"))
+    assert lignes and all(None not in l and None not in l.values() for l in lignes), "nombre de colonnes"
+    return lignes
+
+
+def test_reperes_coherents():
+    for l in _table("reperes-td5.csv"):
+        if l["ident"]:
+            assert l["ident"] in PAR_IDENT
+        if l["min"] and l["max"]:
+            assert float(l["min"]) <= float(l["max"])
+        assert l["source"]
+
+
+def test_fonctions_nanocom_classees():
+    for l in _table("fonctions-nanocom.csv"):
+        assert l["niveau"] in {"lecture", "1", "2", "3", "non classé"}
+        assert bool(l["trame_connue"]) == bool(l["origine_trame"])
+        assert l["source"]

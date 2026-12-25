@@ -25,6 +25,7 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 - Lecture des défauts (`02 21 3B`), ajoutée à la liste blanche : table de 212 libellés français (`docs/donnees/defauts-td5.csv`), partagée par la bibliothèque Rust et l'outil Python, commande `td5 defauts`, interface `/api/defauts` et section Défauts de l'application. Pas d'effacement.
 - Rejeu des traces contenant des erreurs : champ `code` des lignes `erreur` (`traces/FORMAT.md`), trace d'exemple avec incidents, rejeu échange par échange dans les tests Rust.
 - Première application web (`app/`) : état de la session, régime, batterie, liquide de refroidissement avec courbes de la dernière minute, tableau des mesures, thèmes clair et sombre.
+- Base de connaissances tirée des notices publiques de Blackbox (`docs/connaissances-nanocom.md`, `docs/donnees/fonctions-nanocom.csv`, `docs/donnees/reperes-td5.csv`) et préparation d'une session de capture unique (`docs/session-capture.md`).
 
 ### Modifié
 
