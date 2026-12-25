@@ -71,6 +71,21 @@ Capteurs, sur une base `sthle022` (Disco, positions relevées par observation, r
 | Plafond du capteur de pression collecteur | `0x686` | 836 d'origine, environ 242 kPa |
 | Coupure de surpression (activation, retour) | `0x63E`, `0x640` | environ 1,42 bar d'origine |
 
+Les numéros donnés par DiscoTd5 pour ses définitions TunerPro sont parfois décalés d'une unité par rapport à ceux de `TME` (limiteur de couple 8/9, durées 64 à 66) : identifier une table par son contenu.
+
+## Réglages liés aux capteurs et à la boîte
+
+(Disco)
+
+* **Pression collecteur.** Entrée du calculateur : pont diviseur à 90,7 % puis conversion 10 bits sur 5 V. Capteur d'origine Bosch `0 281 002 205` : 400 mV à 20 kPa, 4650 mV à 250 kPa. Multiplicateur 29163, diviseur 1000, décalage −165, bornes brutes 93 à 836.
+* **Au-delà de la borne haute**, le calculateur enregistre un défaut et remplace la mesure par une valeur par défaut : la chute brutale de débit (à-coups) vient de là, pas de la coupure de surpression.
+* **Coupure de surpression** : elle porte sur la pression collecteur moins la pression ambiante. Elle ne joue que si ce seuil, ajouté à la pression ambiante, reste sous la borne haute du capteur. Relever le seuil sans vérifier ce point la rend inopérante.
+* **Capteur ambiant et carto** : une carto EU2 avec un capteur 4 fils, ou l'inverse, fausse la lecture d'environ 10 kPa, donc la suralimentation autorisée.
+* **Rapports de boîte** (réglages « Valid Gear Ratio ») : le calculateur déduit le rapport engagé du régime et de la vitesse. Sur les cartos à boîte manuelle, un écart de plus de 12 % désactive le régulateur de vitesse, ce qui arrive après un changement de rapport de transfert ou de taille de pneus.
+* **EU3 seulement** : deux limiteurs supplémentaires (température d'échappement, survitesse du turbo) et une temporisation au démarrage quand le débitmètre est débranché.
+
+([Sources](https://www.discotd5.com/td5-tuning/tech-note-no1-map-sensor-recalibration-and-replacement))
+
 ## Sommes de contrôle du calculateur
 
 Deux blocs sont contrôlés, en additionnant tous les mots de 16 bits du bloc (Revill) :
