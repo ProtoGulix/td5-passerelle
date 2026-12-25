@@ -44,6 +44,8 @@ C'est la source principale pour le calculateur et la cartographie. Ses outils so
 ## DiscoTd5.com (TD5 Technics)
 
 * https://discotd5.com/ : définitions TunerPro des cartos NNN. Paul, de DiscoTd5 (paul@discotd5.com), est l'auteur du keygen Td5 ([td5keygen](https://github.com/pajacobson/td5keygen)). Référencé par lien uniquement.
+* [Copie archivée du 24/03/2025](https://web.archive.org/web/20250324062557/https://discotd5.com/) : le site n'est plus disponible selon son utilisateur. Voir [docs/diagnostic-discotd5.md](docs/diagnostic-discotd5.md).
+* https://andrewrevill.co.uk/MEMS3ChecksumCalculations.htm : sommes de contrôle et mots de vérification.
 
 ## Documentation technique
 
