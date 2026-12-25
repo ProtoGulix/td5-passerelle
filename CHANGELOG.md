@@ -25,3 +25,7 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 - Lecture des défauts (`02 21 3B`), ajoutée à la liste blanche : table de 212 libellés français (`docs/donnees/defauts-td5.csv`), partagée par la bibliothèque Rust et l'outil Python, commande `td5 defauts`, interface `/api/defauts` et section Défauts de l'application. Pas d'effacement.
 - Rejeu des traces contenant des erreurs : champ `code` des lignes `erreur` (`traces/FORMAT.md`), trace d'exemple avec incidents, rejeu échange par échange dans les tests Rust.
 - Première application web (`app/`) : état de la session, régime, batterie, liquide de refroidissement avec courbes de la dernière minute, tableau des mesures, thèmes clair et sombre.
+
+### Modifié
+
+- Règle d'écriture en trois niveaux de risque (`docs/securite.md`, S-01 à S-03) : l'effacement des défauts et les tests d'actionneurs ne demandent plus de calculateur de banc ; réglages, codage des injecteurs, antidémarrage et cartographie le demandent toujours. Aucune trame ajoutée à la liste blanche.

@@ -84,7 +84,7 @@ Le matériel du boîtier reprend la carte de [Td5-Diagnostic-App](https://github
 
 Un calculateur moteur pilote l'injection : une erreur d'écriture peut immobiliser le véhicule. Le projet applique des règles strictes, détaillées dans [docs/securite.md](docs/securite.md) :
 
-* **lecture seule** tant qu'une fonction d'écriture n'a pas été validée à plusieurs reprises sur un calculateur de banc ;
+* **lecture d'abord**, puis écriture selon [trois niveaux de risque](docs/securite.md#niveaux-décriture) : effacement des défauts et actionneurs sur le véhicule avec confirmation, le reste validé d'abord sur un calculateur de banc ;
 * **sauvegarde complète** du calculateur avant toute écriture ;
 * **aucune modification des fonctions de dépollution**, que le projet n'acceptera pas ;
 * aucun autre outil de diagnostic branché en même temps.

@@ -31,7 +31,7 @@ Td5 Passerelle remplace une console de diagnostic propriétaire (type Nanocom) p
 | F-08 | Tableau de bord des données moteur en temps réel. | 4 |
 | F-09 | Enregistrer les données moteur et les exporter en CSV. | 4 |
 | F-10 | Carnet d'entretien : interventions, défauts relevés, réglages du véhicule, stockés dans le boîtier et exportables. | 4 |
-| F-11 | Tests d'actionneurs et codage des injecteurs, après validation sur calculateur de banc. | 4 |
+| F-11 | Tests d'actionneurs (niveau 1 de [securite.md](securite.md#niveaux-décriture)) et codage des injecteurs (niveau 2, après validation sur calculateur de banc). | 4 |
 | F-12 | Lire, éditer et écrire les cartographies des calculateurs NNN, avec sauvegarde et récupération testées. | 5 |
 | F-13 | Se retirer de la K-line si un autre testeur est détecté sur la prise. | 2 |
 
@@ -41,9 +41,9 @@ Elles reprennent [securite.md](securite.md) et priment sur toutes les autres.
 
 | Id | Exigence |
 | --- | --- |
-| S-01 | Seules les trames de la liste blanche sont envoyées ; toute autre trame est refusée par le code avant envoi. |
-| S-02 | Aucune écriture sur un calculateur de véhicule avant validation répétée sur un calculateur de banc. |
-| S-03 | Sauvegarde complète et vérifiée du calculateur avant toute écriture. |
+| S-01 | Seules les trames de la liste blanche sont envoyées ; toute autre trame est refusée par le code avant envoi. Chaque niveau d'écriture a sa propre liste, désactivée par défaut. |
+| S-02 | Les écritures suivent trois niveaux de risque ([securite.md](securite.md#niveaux-décriture)). Niveau 1 (effacement des défauts, actionneurs) : autorisé sur le véhicule, avec confirmation. Niveaux 2 (réglages, codage des injecteurs) et 3 (antidémarrage, cartographie) : jamais sur le véhicule avant validation répétée sur un calculateur de banc. |
+| S-03 | Sauvegarde complète et vérifiée du calculateur avant toute écriture de niveau 2 ou 3. Avant un effacement, les défauts lus sont enregistrés. |
 | S-04 | Aucune fonction ne modifie la dépollution. |
 | S-05 | Une perte de communication ou une coupure d'alimentation pendant une lecture ne laisse jamais le calculateur dans un état anormal. |
 | S-06 | L'application ne demande aucune manipulation pendant la conduite au conducteur ; les essais en roulant se font avec un passager. |

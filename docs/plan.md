@@ -4,7 +4,7 @@
 
 * **L'ESP32 est toujours la passerelle.** Il est le seul à dialoguer avec le calculateur. Les clients (PC, téléphone) passent par lui et ne parlent jamais directement à la K-line.
 * **Le Python sert à explorer, la logique vit dans une bibliothèque Rust unique.** Les outils Python de la phase 1 établissent la spécification du protocole. Le code définitif, qui connaît le protocole, est une seule bibliothèque Rust `no_std` ([firmware/td5-protocole](../firmware/td5-protocole/)), utilisée par le firmware et testée sur PC en rejouant les traces.
-* **Lecture seule d'abord.** Aucune écriture vers le calculateur tant qu'elle n'a pas été validée sur un calculateur de banc (voir [securite.md](securite.md)).
+* **Lecture seule d'abord.** Les écritures viennent ensuite, selon trois niveaux de risque : l'effacement des défauts et les tests d'actionneurs sont permis sur le véhicule avec confirmation, le reste passe d'abord par un calculateur de banc (voir [securite.md](securite.md#niveaux-décriture)).
 * **Les traces sont le socle des tests.** Chaque échange enregistré sur la voiture, au format décrit dans [traces/FORMAT.md](../traces/FORMAT.md), sert ensuite à tester les outils et le firmware sans véhicule.
 
 ## Base matérielle

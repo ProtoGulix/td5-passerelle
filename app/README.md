@@ -29,4 +29,4 @@ python -m td5 serveur --simulateur
 
 puis ouvrir http://localhost:8000/. Voir [tools/python](../tools/python/README.md).
 
-La phase 4 ajoutera l'effacement des défauts (après validation sur banc), l'enregistrement sur le boîtier, le carnet d'entretien et les réglages.
+La phase 4 ajoutera l'effacement des défauts (avec confirmation), l'enregistrement sur le boîtier, le carnet d'entretien et les réglages.
