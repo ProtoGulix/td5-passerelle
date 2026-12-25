@@ -71,6 +71,21 @@ Capteurs, sur une base `sthle022` (Disco, positions relevées par observation, r
 | Plafond du capteur de pression collecteur | `0x686` | 836 d'origine, environ 242 kPa |
 | Coupure de surpression (activation, retour) | `0x63E`, `0x640` | environ 1,42 bar d'origine |
 
+Les numéros donnés par DiscoTd5 pour ses définitions TunerPro sont parfois décalés d'une unité par rapport à ceux de `TME` (limiteur de couple 8/9, durées 64 à 66) : identifier une table par son contenu.
+
+## Réglages liés aux capteurs et à la boîte
+
+(Disco)
+
+* **Pression collecteur.** Entrée du calculateur : pont diviseur à 90,7 % puis conversion 10 bits sur 5 V. Capteur d'origine Bosch `0 281 002 205` : 400 mV à 20 kPa, 4650 mV à 250 kPa. Multiplicateur 29163, diviseur 1000, décalage −165, bornes brutes 93 à 836.
+* **Au-delà de la borne haute**, le calculateur enregistre un défaut et remplace la mesure par une valeur par défaut : la chute brutale de débit (à-coups) vient de là, pas de la coupure de surpression.
+* **Coupure de surpression** : elle porte sur la pression collecteur moins la pression ambiante. Elle ne joue que si ce seuil, ajouté à la pression ambiante, reste sous la borne haute du capteur. Relever le seuil sans vérifier ce point la rend inopérante.
+* **Capteur ambiant et carto** : une carto EU2 avec un capteur 4 fils, ou l'inverse, fausse la lecture d'environ 10 kPa, donc la suralimentation autorisée.
+* **Rapports de boîte** (réglages « Valid Gear Ratio ») : le calculateur déduit le rapport engagé du régime et de la vitesse. Sur les cartos à boîte manuelle, un écart de plus de 12 % désactive le régulateur de vitesse, ce qui arrive après un changement de rapport de transfert ou de taille de pneus.
+* **EU3 seulement** : deux limiteurs supplémentaires (température d'échappement, survitesse du turbo) et une temporisation au démarrage quand le débitmètre est débranché.
+
+([Sources](https://www.discotd5.com/td5-tuning/tech-note-no1-map-sensor-recalibration-and-replacement))
+
 ## Sommes de contrôle du calculateur
 
 Deux blocs sont contrôlés, en additionnant tous les mots de 16 bits du bloc (Revill) :
@@ -99,6 +114,27 @@ Le mot de vérification compte pour `0xFFFF` dans la somme. Tout ce qui dépasse
 * Le plugin « Td5 MEMS Checksum » pour TunerPro recalcule les corrections et remet les mots à `0xFFFF` à l'enregistrement. Modifier ensuite le fichier avec un autre logiciel les rend fausses.
 
 Règle pour ce projet, le jour où l'écriture sera abordée (niveau 3, banc d'abord) : recalculer les deux corrections, mettre les deux mots à `0xFFFF`, refuser tout fichier qui ne passe pas le contrôle.
+
+## Comment le moteur utilise les tables
+
+(Disco)
+
+* **Dosage.** La demande conducteur (pédale et régime) fixe le débit demandé ; le limiteur de fumée (masse d'air et régime) puis le limiteur de couple (régime) ne peuvent que le réduire. Viennent ensuite les corrections d'altitude et de température, puis les tables de durée d'injection.
+* **Interpolation** linéaire entre les points ; hors des axes, la valeur du bord est reprise.
+* **Unités brutes** : masse d'air en 0,1 mg/coup, débit en 0,01 mg/coup.
+* **Durées d'injection** : une table par avance (0, 5, 10° en EU2 ; 25° en plus en EU3), avec interpolation entre elles. Elles servent d'étalonnage des injecteurs.
+* **Masse d'air** : calculée par la pression et la température en EU2, par le débitmètre en EU3. Modifier le multiplicateur du débitmètre n'agit donc pas sur le dosage d'un 10P.
+* **Empilement d'origine** : le plafond du limiteur de couple est sous celui du limiteur de fumée, lui-même sous celui de la demande conducteur.
+
+## Autres moyens de lecture et de récupération
+
+(Disco)
+
+* **MEMS3 Flasher** d'Andrew Revill lit et écrit un Td5 par la K-line avec un câble simple. Il n'est pas conçu pour ce calculateur : ne pas effacer les adaptations, et ne pas reflasher son fichier « EEPROM complète » par BDM, car le chargeur d'amorçage qu'il y met est celui d'un moteur essence.
+* **Le code de base ne se lit pas par la prise OBD.** Seul le port BDM du calculateur, ou le dessoudage de la mémoire, donne une image complète.
+* **Récupération par BDM** d'un calculateur bloqué : réécrire le programme et la partie carburant suffit et conserve le VIN. Secteurs de l'AM29F200BT : trois de 64 Ko, un de 32 Ko, deux de 8 Ko, un de 16 Ko.
+* Les images `.bin` ont les octets inversés par rapport au `.map`.
+* Le Nanocom efface et reprogramme les deux parties à chaque envoi. Les `.map` peuvent être liés à un appareil ou à un VIN, et porter un attribut interdisant la relecture par le Nanocom ; son effet sur une lecture par un autre outil est à vérifier.
 
 ## Lire et sauvegarder la carto en place
 

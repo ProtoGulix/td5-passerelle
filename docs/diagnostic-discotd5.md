@@ -38,6 +38,29 @@ Le format de journal du Nanocom One (`.fu1`) confirme les identifiants `09`, `0D
 
 Générateur de clé ([td5keygen](https://github.com/pajacobson/td5keygen)), scripts de découpage `.map` / `.bin` pour programmation BDM (les images `.bin` / `.ori` ont souvent les octets inversés), convertisseur de journaux `.fu1`, définitions TunerPro.
 
-## Pages non obtenues
+## Recouper pression et débit d'air
 
-L'archive a répondu par une erreur 503 pour une partie des articles isolés (dépannage de l'archive, ou pages non enregistrées : non tranché). Leur contenu se retrouve pour l'essentiel dans les pages de rubrique, sauf la rubrique « data logging ».
+La masse d'air par injection se calcule de deux façons, avec les valeurs brutes du calculateur (pression en kPa × 100, température en kelvins × 10, débit en kg/h × 10) :
+
+* par la pression : `MAP × 498 × 28980 / (IAT × 8314)` ;
+* par le débitmètre : `MAF × 33333 / (régime × 5)`.
+
+Le résultat est en dixièmes de mg/coup. Tracées l'une contre l'autre, les deux valeurs doivent rester proportionnelles : une courbure ou une dispersion nette désigne un capteur en défaut. Sur les moteurs EU2 (10P), seule la première sert au dosage ; sur EU3 (15P), c'est le débitmètre, avec la pression en secours. ([Source](https://www.discotd5.com/td5-tuning/airmass))
+
+## Électrovanne de wastegate
+
+Le sens de fonctionnement est l'inverse de ce qui est souvent écrit : **sans courant ou sans signal, la pression du turbo arrive à l'actionneur** (la wastegate s'ouvre) ; la commande à largeur d'impulsion l'en isole pour *augmenter* la suralimentation. Un rapport cyclique qui retombe à 0 % indique donc que le calculateur cherche à réduire la pression.
+
+Contrôles : résistance de la bobine 28,4 Ω ± 1,5 Ω ; étanchéité à la pompe à vide ou sous pression (une électrovanne saine tient plusieurs minutes). Le test du Nanocom la pilote à 10 Hz, environ 50 %. Le calculateur ajuste la commande toutes les 10 ms : un journal à une ligne par seconde n'en montre qu'une petite partie. ([Source](https://www.discotd5.com/td5-tuning/wastegate-modulator-operation))
+
+## Autres repères
+
+* Les codes injecteurs, les défauts enregistrés et l'antidémarrage sont dans une **EEPROM série distincte** de la flash : une lecture de carto ne les sauvegarde pas.
+* Sans programme ni carto valides, le calculateur démarre dans un mode de diagnostic qui permet la programmation, le codage des injecteurs, la synchronisation avec l'antidémarrage et le réglage du type de pédale.
+* La clé d'accès sécurisé se calcule par un registre à décalage à rétroaction. La liste `SEED_KEY.txt` qui circule contient environ 300 entrées fausses : préférer le calcul. ([Source](https://www.discotd5.com/data-logging/td5-keygen-now-github))
+* Débitmètre : au-dessus d'environ 4950 mV, la mesure sort de la plage et retombe à 0.
+* Discovery 2, ABS : le Nanocom intervertit des libellés de tensions de capteurs de roue, alors que les codes défaut sont justes. ([Source](https://www.discotd5.com/nanocom-bugs/confusing-left-and-right))
+
+## Pages consultées
+
+123 pages ont été relevées, chacune à sa date de capture, en partant de l'index de l'archive (`web.archive.org/cdx/search/cdx?url=discotd5.com&matchType=domain`). Les définitions TunerPro (`.xdf`) étaient réservées aux donateurs et n'y figurent pas. Les pièces jointes (scripts BDM, calculateur d'adresses, schéma PDF « EU2 Demand Flow », convertisseur de journaux) y sont listées mais n'ont pas été téléchargées.
