@@ -40,3 +40,10 @@ $RECYCLE.BIN/
 # Outils Python : générateur de clé local et traces produites hors de traces/
 generateur_cle*.py
 tools/python/*.jsonl
+
+# Cartographies et lectures de calculateur : jamais dans le dépôt
+*.map
+*.tun
+*.mm3
+*.bin
+*.ori

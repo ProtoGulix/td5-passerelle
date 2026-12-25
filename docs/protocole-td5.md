@@ -80,6 +80,10 @@ Hors liste blanche, connues des sources mais non utilisées : `02 21 20` (envoy�
 * **Libellés** : table du projet [docs/donnees/defauts-td5.csv](donnees/defauts-td5.csv), 212 défauts décrits. Les libellés français sont rédigés pour le projet à partir des deux sources ci-dessus, qui concordent sur 211 positions. Le suffixe des sources « (L) » / « (C) » est rendu par l'état `memorise` / `present`. Les incohérences des sources sont signalées dans la colonne `a_verifier` (39 lignes), pas corrigées : octets 11 et 13 identiques, octets 12 et 14 identiques, 25-4 et 25-5 marqués mémorisés dans un groupe de défauts présents, 16-1 et 32-3 décrits par une seule source, traduction de « high speed crank » à confirmer. Le bit 06-6 n'est décrit par aucune source.
 * **Effacement** : `14 31 DD` suivi de 18 octets à zéro, d'après `LRDuinoTD5/td5comm.cpp`. C'est une écriture : hors liste blanche (voir [securite.md](securite.md)).
 
+## Cartographie
+
+Lecture mémoire, routine de vérification `31 02` et sommes de contrôle : voir [cartographie-nnn.md](cartographie-nnn.md). Compléments sur la liaison et les codes : [diagnostic-discotd5.md](diagnostic-discotd5.md).
+
 ## Questions ouvertes
 
 * Ekaitza_Itzali envoie une requête `02 21 02` juste après l'envoi de la clé, sans que son rôle soit documenté. Elle est hors de la liste blanche de la phase 1 (voir [securite.md](securite.md)) tant qu'on ne sait pas ce qu'elle fait.
