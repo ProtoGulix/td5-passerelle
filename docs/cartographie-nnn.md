@@ -100,6 +100,27 @@ Le mot de vérification compte pour `0xFFFF` dans la somme. Tout ce qui dépasse
 
 Règle pour ce projet, le jour où l'écriture sera abordée (niveau 3, banc d'abord) : recalculer les deux corrections, mettre les deux mots à `0xFFFF`, refuser tout fichier qui ne passe pas le contrôle.
 
+## Comment le moteur utilise les tables
+
+(Disco)
+
+* **Dosage.** La demande conducteur (pédale et régime) fixe le débit demandé ; le limiteur de fumée (masse d'air et régime) puis le limiteur de couple (régime) ne peuvent que le réduire. Viennent ensuite les corrections d'altitude et de température, puis les tables de durée d'injection.
+* **Interpolation** linéaire entre les points ; hors des axes, la valeur du bord est reprise.
+* **Unités brutes** : masse d'air en 0,1 mg/coup, débit en 0,01 mg/coup.
+* **Durées d'injection** : une table par avance (0, 5, 10° en EU2 ; 25° en plus en EU3), avec interpolation entre elles. Elles servent d'étalonnage des injecteurs.
+* **Masse d'air** : calculée par la pression et la température en EU2, par le débitmètre en EU3. Modifier le multiplicateur du débitmètre n'agit donc pas sur le dosage d'un 10P.
+* **Empilement d'origine** : le plafond du limiteur de couple est sous celui du limiteur de fumée, lui-même sous celui de la demande conducteur.
+
+## Autres moyens de lecture et de récupération
+
+(Disco)
+
+* **MEMS3 Flasher** d'Andrew Revill lit et écrit un Td5 par la K-line avec un câble simple. Il n'est pas conçu pour ce calculateur : ne pas effacer les adaptations, et ne pas reflasher son fichier « EEPROM complète » par BDM, car le chargeur d'amorçage qu'il y met est celui d'un moteur essence.
+* **Le code de base ne se lit pas par la prise OBD.** Seul le port BDM du calculateur, ou le dessoudage de la mémoire, donne une image complète.
+* **Récupération par BDM** d'un calculateur bloqué : réécrire le programme et la partie carburant suffit et conserve le VIN. Secteurs de l'AM29F200BT : trois de 64 Ko, un de 32 Ko, deux de 8 Ko, un de 16 Ko.
+* Les images `.bin` ont les octets inversés par rapport au `.map`.
+* Le Nanocom efface et reprogramme les deux parties à chaque envoi. Les `.map` peuvent être liés à un appareil ou à un VIN, et porter un attribut interdisant la relecture par le Nanocom ; son effet sur une lecture par un autre outil est à vérifier.
+
 ## Lire et sauvegarder la carto en place
 
 `EI` lit la flash par `ReadMemoryByAddress` après l'accès sécurisé : requête `05 23 a2 a1 a0 40` (adresse sur 3 octets, 64 octets demandés), 16 octets sur la fin, de `0x110000` à `0x13FFEF`. **Cette trame n'est pas dans la liste blanche** de [securite.md](securite.md) et n'a pas été essayée par ce projet.

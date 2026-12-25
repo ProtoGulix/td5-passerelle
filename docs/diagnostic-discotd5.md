@@ -38,6 +38,15 @@ Le format de journal du Nanocom One (`.fu1`) confirme les identifiants `09`, `0D
 
 Générateur de clé ([td5keygen](https://github.com/pajacobson/td5keygen)), scripts de découpage `.map` / `.bin` pour programmation BDM (les images `.bin` / `.ori` ont souvent les octets inversés), convertisseur de journaux `.fu1`, définitions TunerPro.
 
-## Pages non obtenues
+## Recouper pression et débit d'air
 
-L'archive a répondu par une erreur 503 pour une partie des articles isolés (dépannage de l'archive, ou pages non enregistrées : non tranché). Leur contenu se retrouve pour l'essentiel dans les pages de rubrique, sauf la rubrique « data logging ».
+La masse d'air par injection se calcule de deux façons, avec les valeurs brutes du calculateur (pression en kPa × 100, température en kelvins × 10, débit en kg/h × 10) :
+
+* par la pression : `MAP × 498 × 28980 / (IAT × 8314)` ;
+* par le débitmètre : `MAF × 33333 / (régime × 5)`.
+
+Le résultat est en dixièmes de mg/coup. Tracées l'une contre l'autre, les deux valeurs doivent rester proportionnelles : une courbure ou une dispersion nette désigne un capteur en défaut. Sur les moteurs EU2 (10P), seule la première sert au dosage ; sur EU3 (15P), c'est le débitmètre, avec la pression en secours. ([Source](https://www.discotd5.com/td5-tuning/airmass))
+
+## Pages consultées
+
+123 pages ont été relevées, chacune à sa date de capture, en partant de l'index de l'archive (`web.archive.org/cdx/search/cdx?url=discotd5.com&matchType=domain`). Les définitions TunerPro (`.xdf`) étaient réservées aux donateurs et n'y figurent pas. Les pièces jointes (scripts BDM, calculateur d'adresses, schéma PDF « EU2 Demand Flow », convertisseur de journaux) y sont listées mais n'ont pas été téléchargées.
