@@ -23,11 +23,12 @@ FERMEE, OUVERTURE, OUVERTE, ERREUR = "fermee", "ouverture", "ouverte", "erreur"
 
 class Acquisition:
     def __init__(self, port, generer_cle, trace=None, *, source, ecu=None, intervalle=0.5,
-                 max_erreurs=5, reouvrir=False, delai_reouverture=2.0, periode_defauts=10.0):
+                 max_erreurs=5, reouvrir=False, delai_reouverture=2.0, periode_defauts=10.0, essais_ouverture=3):
         """``reouvrir`` : après une session perdue, attendre ``delai_reouverture``
         puis rouvrir la session, au lieu de s'arrêter. ``periode_defauts`` : secondes
         entre deux lectures des défauts (``None`` pour ne pas les lire)."""
-        self.session = Session(LigneK(port, trace), generer_cle)
+        self.session = Session(LigneK(port, trace), generer_cle, ecu)
+        self.essais_ouverture = essais_ouverture
         self.trace = trace
         self.intervalle = intervalle
         self.max_erreurs = max_erreurs
@@ -61,7 +62,7 @@ class Acquisition:
         while not termine():
             try:
                 self._changer(publier, OUVERTURE)
-                self.session.ouvrir()
+                self.session.ouvrir(self.essais_ouverture)
                 self._changer(publier, OUVERTE)
                 self._lire_en_continu(publier, termine)
             except ErreurKLine as e:

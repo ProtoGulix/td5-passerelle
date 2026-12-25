@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from td5 import cle, kline, liste_blanche, trace
+from td5 import cle, defauts, installer_cle, kline, liste_blanche, trace
 from td5.__main__ import main
 from td5 import donnees
 from td5.donnees import PAR_IDENT, REQUETES
@@ -477,3 +477,57 @@ def test_fonctions_nanocom_classees():
         assert l["niveau"] in {"lecture", "1", "2", "3", "non classé"}
         assert bool(l["trame_connue"]) == bool(l["origine_trame"])
         assert l["source"]
+
+
+# --- premier essai : réserves NNN, nouveaux essais, générateur de clé -----------
+
+@pytest.mark.parametrize("ecu", [None, "NNN500250", "nnn000120"])
+def test_reserve_nnn_sur_les_codes_1_a_6(ecu):
+    assert "NNN" in defauts.decrire(1, 1, ecu)["a_verifier"]
+    assert "ambiant" in defauts.decrire(24, 7, ecu)["a_verifier"]
+    assert "NNN" not in (defauts.decrire(20, 1, ecu)["a_verifier"] or "")
+
+
+def test_pas_de_reserve_nnn_sur_msb():
+    assert "NNN" not in (defauts.decrire(1, 1, "MSB101360")["a_verifier"] or "")
+
+
+def test_ouverture_retentee_apres_silence():
+    class MuetUneFois(PortSimule):
+        inits = 0
+
+        def _recevoir(self, trame):
+            if trame[3:4] == b"\x81":
+                self.inits += 1
+                if self.inits == 1:
+                    return
+            super()._recevoir(trame)
+
+    port = MuetUneFois()
+    Session(LigneK(port), lambda seed: 0).ouvrir(essais=3)
+    assert port.inits == 2
+
+
+def test_cle_refusee_jamais_retentee():
+    envois = []
+    session = Session(LigneK(PortSimule("emulateur")), lambda seed: envois.append(seed) or 0)
+    with pytest.raises(ReponseNegative):
+        session.ouvrir(essais=3)
+    assert len(envois) == 1
+
+
+def test_installation_du_generateur(tmp_path):
+    if not installer_cle.SOURCE.is_file():
+        pytest.skip("sous-module references/td5keygen absent")
+    chemin = installer_cle.installer(tmp_path / "generateur_cle.py")
+    assert cle.charger(chemin)(0x45DA) == 0xF88B
+
+
+def test_installation_refuse_une_source_inattendue():
+    with pytest.raises(ValueError):
+        installer_cle.construire(b"print('autre chose')\n")
+
+
+def test_installation_refuse_un_chemin_dans_le_depot():
+    with pytest.raises(ValueError):
+        installer_cle.installer(installer_cle.RACINE / "generateur_cle.py")

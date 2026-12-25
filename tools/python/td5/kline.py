@@ -26,7 +26,11 @@ SERVICE_REPONSE_NEGATIVE = 0x7F
 
 
 class ErreurKLine(IOError):
-    """Échec d'un échange : pas de réponse, écho faux, trame invalide."""
+    """Échec d'un échange : pas de réponse, écho faux, trame invalide.
+
+    ``code`` : nature de l'erreur (traces/FORMAT.md), s'il est connu."""
+
+    code = None
 
 
 class ReponseNegative(ErreurKLine):
@@ -58,7 +62,9 @@ class LigneK:
     def _erreur(self, code, message, octets=b""):
         if self.trace:
             self.trace.erreur(message, octets, code)
-        return ErreurKLine(message)
+        erreur = ErreurKLine(message)
+        erreur.code = code
+        return erreur
 
     def init_rapide(self):
         """Impulsion d'initialisation rapide : 25 ms bas, 25 ms haut."""
