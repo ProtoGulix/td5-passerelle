@@ -35,7 +35,7 @@ Une trame présente dans la table n'est **pas** autorisée pour autant : seule l
 ## Moteur : points à retenir
 
 * **Pédale.** La piste 1 monte et la piste 2 descend quand on appuie. Leur somme doit égaler l'alimentation à ±10 %. La piste 3 apparaît sur Defender au VIN 1A605426 (`td5`).
-* **Codage des injecteurs.** Cinq caractères : 1 et 2 pour le début d'injection, 3 et 4 pour la fin, 5 pour le ralenti (`td5`). La notice donne deux correspondances entre lettres et chiffres selon l'âge du calculateur, non reprises ici tant qu'elles ne sont pas contrôlées.
+* **Codage des injecteurs.** Cinq caractères : 1 et 2 pour le début d'injection, 3 et 4 pour la fin, 5 pour le ralenti (`td5`). La notice donne deux correspondances entre lettres et chiffres selon l'âge du calculateur, non reprises ici. DiscoTd5 rapporte que le Nanocom Evolution code mal certaines lettres ([PR 8](https://github.com/ProtoGulix/td5-passerelle/pull/8), `diagnostic-discotd5.md`) : ses lectures et écritures de codes ne font pas référence.
 * **Antidémarrage.** Un calculateur neuf attend un premier apprentissage avant de démarrer. En mode « robuste », il exige ensuite un code valide de l'alarme (`td5`).
 * **Calculateurs.** Références MSB : non reprogrammables par l'OBD. Références NNN : reprogrammables, introduites fin 2002 (`td5`).
 * **Débit d'air.** La notice `td5` l'indique en g/h, ce qui ne colle pas avec l'ordre de grandeur mesuré ailleurs (55 à 65 kg/h au ralenti). Nous gardons kg/h.
@@ -64,6 +64,8 @@ Les codes d'accès de secours et les données de codage ne doivent jamais entrer
 ## Défauts moteur : comparaison avec notre table
 
 Comparaison avec l'annexe du guide `n1` et [donnees/defauts-td5.csv](donnees/defauts-td5.csv). La table n'est pas modifiée.
+
+**Sur un NNN, les libellés 1-x à 6-x sont à prendre avec réserve**, ceux de l'outil comme les nôtres : DiscoTd5 rapporte qu'environ un sur quatre serait mal nommé ([PR 8](https://github.com/ProtoGulix/td5-passerelle/pull/8), `diagnostic-discotd5.md`). Une concordance avec Blackbox ne les confirme donc pas.
 
 | Position | Constat |
 | --- | --- |

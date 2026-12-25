@@ -27,9 +27,11 @@ Pour chaque écran : poser un repère, attendre 30 s sans rien toucher, puis ne 
 | 7 | Moteur | Effacement et actionneurs | Confirmer les trames publiées |
 | 8 | ABS et alarme | Voyants, sirène, serrures | Trames d'actionneurs manquantes |
 
+**L'appareil prêté n'est pas une référence partout.** Pour les codes d'injecteurs, noter aussi les lettres gravées si le cache-culbuteurs est déposé. Pour les défauts 1-x à 6-x, se fier aux valeurs mesurées plutôt qu'au libellé affiché.
+
 ## Facultatif, à décider sur place
 
-Réécrire dans le calculateur des réglages identiques à ceux qui viennent d'être lus donnerait la trame d'écriture du codage des injecteurs. C'est une vraie écriture sur le véhicule : seulement après les étapes 1 et 2, sauvegardes vérifiées.
+Réécrire dans le calculateur des réglages identiques à ceux qui viennent d'être lus donnerait la trame d'écriture du codage des injecteurs. Attention : si l'appareil traduit mal les lettres, cette réécriture peut ne pas être identique. Comparer une relecture brute avant et après. C'est une vraie écriture sur le véhicule : seulement après les étapes 1 et 2, sauvegardes vérifiées.
 
 ## À ne pas faire pendant la séance
 
