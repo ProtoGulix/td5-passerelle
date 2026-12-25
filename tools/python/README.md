@@ -2,6 +2,8 @@
 
 Outils de prototypage sur PC : dialogue **en lecture seule** avec le calculateur Td5 par un câble USB K-line FTDI, et enregistrement de traces au format décrit dans [traces/FORMAT.md](../../traces/FORMAT.md). Ils servent à explorer et à spécifier le protocole ; la logique définitive vit dans la bibliothèque Rust [firmware/td5-protocole](../../firmware/td5-protocole/).
 
+**Premier essai sur véhicule : suivre [docs/premier-essai-windows.md](../../docs/premier-essai-windows.md).**
+
 > **Sécurité.** L'outil n'envoie que les trames de la liste blanche de [docs/securite.md](../../docs/securite.md). Toute autre trame est refusée par le code avant envoi (`td5/liste_blanche.py`). Aucun autre outil de diagnostic ne doit être branché en même temps.
 
 ## Installation
@@ -15,6 +17,8 @@ pip install -e ".[test]"
 ```
 
 ## Commandes
+
+L'ouverture de session de `lire` et `defauts` est tentée trois fois, à 6 s d'intervalle ; une clé refusée n'est jamais retentée. Sur un NNN (ou sans `--ecu`), les libellés de défauts 1-x à 6-x et 24-7 sont signalés comme peu fiables.
 
 ### Vérifier le câble
 
@@ -125,6 +129,15 @@ def generer_cle(seed: int) -> int:
 
 Le profil `libre` du simulateur accepte n'importe quelle clé ; le profil `emulateur` n'accepte que la bonne. `python -m td5 cle` vérifie un générateur avant de l'utiliser.
 
+Le plus simple est de le produire sur son poste à partir de [td5keygen](https://github.com/pajacobson/td5keygen) (BSD-2-Clause), présent en sous-module :
+
+```
+git submodule update --init references/td5keygen
+python -m td5 installer-cle
+```
+
+La commande lit `keytool.py`, écrit `generateur_cle.py` dans le dossier `td5` de votre profil (`--sortie` pour choisir), avec la notice de licence, et le vérifie sur le couple connu. Le dépôt ne contient toujours pas l'algorithme.
+
 ## Tests
 
 ```
@@ -143,6 +156,7 @@ Les tests utilisent le calculateur simulé et ne demandent ni câble ni véhicul
 | `td5/session.py` | Ouverture de session et lectures |
 | `td5/donnees.py` | Mesures et conversions, lues dans [docs/donnees/mesures-td5.csv](../../docs/donnees/mesures-td5.csv) |
 | `td5/cle.py` | Chargement du générateur de clé externe |
+| `td5/installer_cle.py` | Production du générateur à partir du sous-module td5keygen |
 | `td5/trace.py` | Écriture et contrôle des traces |
 | `td5/simulateur.py` | Calculateur simulé pour les essais et les tests |
 | `td5/acquisition.py` | Boucle d'acquisition commune à `lire` et `serveur` |

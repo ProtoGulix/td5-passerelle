@@ -25,13 +25,30 @@ def table():
         return {(int(l["octet"]), int(l["bit"])): l for l in csv.DictReader(f, delimiter=";")}
 
 
-def decrire(octet: int, bit: int) -> dict:
+#: DiscoTd5 (docs/diagnostic-discotd5.md) : sur NNN, une partie des libellés de 1-x à 6-x
+#: est fausse, et 4-3, 6-3 et 24-7 viennent du capteur de température d'air ambiant.
+RESERVE_NNN = "sur NNN, libellé 1-x à 6-x peu fiable (DiscoTd5) : contrôler les valeurs avant de changer une pièce"
+RESERVE_NNN_AMBIANT = "sur NNN, viendrait du capteur de température d'air ambiant et non de cet organe (DiscoTd5)"
+CODES_AMBIANT = {(4, 3), (6, 3), (24, 7)}
+
+
+def reserve_nnn(octet: int, bit: int, ecu=None):
+    """Réserve propre aux NNN. Sans référence ``MSB…``, le calculateur est traité comme un NNN."""
+    if ecu and ecu.upper().startswith("MSB"):
+        return None
+    if (octet, bit) in CODES_AMBIANT:
+        return RESERVE_NNN_AMBIANT
+    return RESERVE_NNN if octet <= 6 else None
+
+
+def decrire(octet: int, bit: int, ecu=None) -> dict:
     ligne = table().get((octet, bit))
+    reserves = [r for r in ((ligne["a_verifier"] if ligne else ""), reserve_nnn(octet, bit, ecu)) if r]
     return {
         "code": f"{octet:02d}-{bit}",
         "etat": (ligne["etat"] if ligne else "") or "inconnu",
         "libelle": ligne["libelle"] if ligne else None,
-        "a_verifier": (ligne["a_verifier"] if ligne else "") or None,
+        "a_verifier": " ; ".join(reserves) or None,
     }
 
 
@@ -42,6 +59,6 @@ def carte(reponse: bytes) -> bytes:
     return bytes(reponse[3:3 + TAILLE_CARTE])
 
 
-def decoder(reponse: bytes) -> list:
+def decoder(reponse: bytes, ecu=None) -> list:
     """Liste des défauts signalés, dans l'ordre des codes."""
-    return [decrire(i + 1, b + 1) for i, o in enumerate(carte(reponse)) for b in range(8) if o & (1 << b)]
+    return [decrire(i + 1, b + 1, ecu) for i, o in enumerate(carte(reponse)) for b in range(8) if o & (1 << b)]

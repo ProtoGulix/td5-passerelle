@@ -8,6 +8,7 @@
 * ``defauts``  : lit les défauts une fois.
 * ``serveur``  : boîtier simulé, application web.
 * ``csv``      : convertit une trace en tableau CSV.
+* ``installer-cle`` : produit le générateur de clé, hors du dépôt.
 """
 
 import argparse
@@ -20,6 +21,7 @@ from . import __version__, cle, trace
 from .donnees import PAR_IDENT
 from .acquisition import Acquisition
 from .kline import DEBIT, ReponseNegative
+from .installer_cle import DESTINATION, installer
 
 OUTIL = "td5-outils"
 #: Mesures affichées par la commande lire (toutes sont enregistrées dans la trace).
@@ -68,8 +70,27 @@ def _ouvrir_port(args):
     for p in _ports_serie():
         if p.device.upper() == args.port.upper():
             puce = f"{p.description} {_identifiant(p)}"
-    port = serial.Serial(args.port, DEBIT, timeout=0.5)
+    try:
+        port = serial.Serial(args.port, DEBIT, timeout=0.5)
+    except serial.SerialException as e:
+        sys.exit(f"Erreur : ouverture de {args.port} impossible ({e}).\n"
+                 "Vérifiez le numéro avec « python -m td5 ports » et fermez tout logiciel qui utilise ce port.")
     return port, args.port, puce
+
+
+def _conseil(e):
+    """Piste de dépannage pour une erreur de liaison, ou None."""
+    if isinstance(e, ReponseNegative):
+        if e.service_refuse == 0x27 and e.code == 0x35:
+            return "Clé refusée : vérifiez le générateur avec « python -m td5 cle --cle ... ». Ne relancez pas en boucle."
+        return None
+    if getattr(e, "code", None) == "echo_incorrect":
+        return ("Pas d'écho : câble non branché à la prise OBD (le côté K-line est alimenté par la voiture), "
+                "mauvais port, ou autre outil branché.")
+    if getattr(e, "code", None) == "pas_de_reponse":
+        return ("Le calculateur ne répond pas : contact mis, câble bien enfoncé, broche 7 de la prise. "
+                "Coupez le contact 10 s avant de réessayer.")
+    return None
 
 
 def _generateur(args):
@@ -125,8 +146,9 @@ def commande_lire(args):
     e = acquisition.derniere_erreur
     if code:
         print(f"\nSession interrompue : {e}", file=sys.stderr)
-        if isinstance(e, ReponseNegative) and e.service_refuse == 0x27 and e.code == 0x35:
-            print("Clé refusée : vérifiez le générateur avec « python -m td5 cle --cle ... ».", file=sys.stderr)
+        conseil = _conseil(e)
+        if conseil:
+            print(conseil, file=sys.stderr)
     print(f"\nFin : {etat['cycles']} cycles, {etat['erreurs']} erreurs, {duree:.0f} s. Trace : {chemin}")
     return code
 
@@ -141,12 +163,15 @@ def commande_defauts(args):
     port, nom_port, puce = _ouvrir_port(args)
     chemin = Path(args.sortie) if args.sortie else Path(_nom_trace(args.ecu).replace("_lecture", "_defauts"))
     with trace.Trace(chemin, outil=OUTIL, version_outil=__version__, port=nom_port, puce_usb=puce, ecu=args.ecu) as t:
-        session = Session(LigneK(port, t), generer)
+        session = Session(LigneK(port, t), generer, args.ecu)
         try:
-            session.ouvrir()
+            session.ouvrir(essais=3)
             liste = session.lire_defauts()
         except ErreurKLine as e:
             print(f"Lecture impossible : {e}", file=sys.stderr)
+            if _conseil(e):
+                print(_conseil(e), file=sys.stderr)
+            print(f"Trace : {chemin}")
             return 1
         finally:
             port.close()
@@ -266,6 +291,16 @@ def commande_cle(args):
     return 1
 
 
+def commande_installer_cle(args):
+    try:
+        chemin = installer(args.sortie)
+    except (OSError, ValueError) as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    print(f"Générateur de clé écrit et vérifié : {chemin}")
+    return 0
+
+
 def main(argv=None):
     analyseur = argparse.ArgumentParser(prog="td5", description="Outils de prototypage Td5 Passerelle (lecture seule).")
     analyseur.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -329,6 +364,11 @@ def main(argv=None):
     verif_cle = sous.add_parser("cle", help="vérifier un générateur de clé sur le couple seed / clé connu")
     verif_cle.add_argument("--cle", required=True, help="fichier Python définissant generer_cle(seed)")
     verif_cle.set_defaults(fonction=commande_cle)
+
+    installer_cle = sous.add_parser("installer-cle",
+                                    help="produire le générateur de clé, hors du dépôt, à partir de td5keygen")
+    installer_cle.add_argument("--sortie", default=str(DESTINATION), help=f"fichier à écrire (défaut : {DESTINATION})")
+    installer_cle.set_defaults(fonction=commande_installer_cle)
 
     args = analyseur.parse_args(argv)
     return args.fonction(args)

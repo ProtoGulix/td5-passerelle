@@ -6,6 +6,7 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 
 ### Ajouté
 
+- Premier essai sur véhicule : procédure Windows (`docs/premier-essai-windows.md`), commande `td5 installer-cle` (générateur de clé produit hors du dépôt depuis td5keygen), ouverture de session retentée trois fois, messages de dépannage, libellés de défauts douteux sur NNN signalés.
 - Structure initiale du dépôt, licences GPL-3.0-or-later (logiciel) et CERN-OHL-S-2.0 (matériel).
 - Sous-modules de référence vers les forks des projets sources, dans `references/`.
 - Audit des licences des sources (`LICENCES-TIERS.md`) et liste des sources (`SOURCES.md`).

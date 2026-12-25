@@ -76,7 +76,7 @@ Le fichier LICENSE est la GPL-3.0. Aucun en-tête ne précise « or later ». Pa
 
 ### td5keygen
 
-Tout le dépôt est sous BSD-2-Clause, Copyright (c) 2017 paul@discotd5.com. `keytool.py` et `table_generator.c` mentionnent aussi Xabier Garmendia (EA2EGA). L'algorithme est le résultat d'un désassemblage du code de l'ECU, réalisé par OffTrack selon le README d'Ekaitza_Itzali. Par choix, **l'algorithme de clé n'est recopié ni dans notre documentation ni dans notre code** tant que la question n'est pas tranchée.
+Tout le dépôt est sous BSD-2-Clause, Copyright (c) 2017 paul@discotd5.com. `keytool.py` et `table_generator.c` mentionnent aussi Xabier Garmendia (EA2EGA). L'algorithme est le résultat d'un désassemblage du code de l'ECU, réalisé par OffTrack selon le README d'Ekaitza_Itzali. Par choix, **l'algorithme de clé n'est recopié ni dans notre documentation ni dans notre code** tant que la question n'est pas tranchée. La commande `python -m td5 installer-cle` le lit dans le sous-module et l'écrit, avec la notice BSD, dans un fichier local hors du dépôt.
 
 ## Compatibilité avec la GPL-3.0-or-later, en cas de reprise de code
 
