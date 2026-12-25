@@ -54,6 +54,12 @@ C'est la source principale pour le calculateur et la cartographie. Ses outils so
 * https://vdo-webshop.nl/download_pdf/instrumenten/toerentellers/2010_vdo_product_information_de_cockpit_international_100mm_drehzahlmesser_12volt.pdf : références des compte-tours VDO 12 V et 24 V.
 * https://www.aulro.com/afvb/electronic-diagnostic-systems/179185-nanocom-uploading-map-problem-3-print.html : cas d'ECU bloqués lors d'une écriture de carto.
 
+## Notices Blackbox Solutions
+
+Consultées le **25/12/2026**, référencées par lien uniquement ; les faits retenus sont reformulés dans [docs/connaissances-nanocom.md](docs/connaissances-nanocom.md).
+
+* https://www.blackbox-solutions.com/site/support : notices publiques du Nanocom (Td5, cartographie, ABS Wabco, alarme 10AS, manuels).
+
 ## Forums
 
 * https://www.defender2.net/ : forum Defender, nombreux fils sur le Td5.

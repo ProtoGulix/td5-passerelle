@@ -1,0 +1,15 @@
+calculateur;ident;grandeur;unite;min;max;condition;valeur_de_repli;effet_du_defaut;source
+moteur;liquide;Liquide de refroidissement;°C;88;88;moteur chaud, valeur typique;jauge affichée chaude;démarrage difficile, ralenti rapide, surconsommation, ventilateur permanent;td5
+moteur;air_admission;Air d'admission;°C;;;;25;EGR et fumées mal contrôlées;td5
+moteur;debit_air;Débit d'air;kg/h;;;;0;EGR mal contrôlée;td5
+moteur;pression_collecteur;Pression collecteur (absolue);kPa;100;100;moteur arrêté, valeur approchée;100;;td5
+moteur;pression_collecteur;Pression collecteur (absolue);kPa;100;125;ralenti;100;;td5
+moteur;pression_collecteur;Pression collecteur (absolue);kPa;;220;pleine suralimentation vers 3000 tr/min;100;;td5
+moteur;erreur_regime;Écart de régime au ralenti;tr/min;-5;5;ralenti, valeur typique;;;td5
+moteur;erreur_regime;Écart de régime au ralenti;tr/min;-15;15;ralenti, au-delà la régulation est suspecte;;;td5
+moteur;pedale_piste1;Pédale : écart relatif entre pistes 1 + 2 et l'alimentation;%;-10;10;contact mis, toute position;;défaut enregistré au-delà;td5
+moteur;vitesse;Vitesse;km/h;;;;;régulateur de vitesse désactivé;td5
+abs;;Tension des capteurs de roue;V;2.0;2.4;contact mis;;;abs
+abs;;Tension d'une vanne pilotée;V;2.8;3.6;vanne commandée;;;abs
+abs;;Tension d'une vanne au repos;V;0;0.5;vanne non commandée;;;abs
+abs;;Vitesse de roue mesurable;km/h;1.8;;en dessous, le calculateur ne voit pas la roue tourner;;;abs

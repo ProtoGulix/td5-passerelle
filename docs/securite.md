@@ -29,10 +29,24 @@ En phase 1, les outils n'envoient **que** les trames suivantes au calculateur. T
 
 Toutes sont des lectures. Les trames sont données sans leur somme de contrôle. L'ajout d'une trame à cette liste passe par une pull request qui documente sa source et son effet.
 
+## Niveaux d'écriture
+
+Règle décidée le 25/12/2026. Elle fixe les conditions, elle n'autorise encore aucune trame : la liste blanche ci-dessus reste la seule en vigueur tant qu'une pull request n'ajoute pas les trames d'un niveau, avec leur source et leur effet.
+
+| Niveau | Fonctions | Conditions |
+| --- | --- | --- |
+| 1 | Effacement des défauts, tests d'actionneurs moteur | Autorisé sur le véhicule, une action à la fois, après confirmation explicite. Actionneurs : véhicule à l'arrêt, moteur arrêté. Effacement : défauts lus et enregistrés avant. |
+| 2 | Réglages, codage des injecteurs | Validation répétée sur un **calculateur de banc**, sauvegarde complète, relecture après écriture, puis véhicule. |
+| 3 | Apprentissage antidémarrage, cartographie | Conditions du niveau 2, et récupération après échec testée sur banc. |
+
+* Le test des injecteurs est de niveau 1, mais il peut projeter du carburant à haute pression : jamais avec un injecteur déposé ou un raccord ouvert.
+* Les fonctions qui agissent sur les freins (pompe, vannes, purge ABS) et celles de l'alarme ne sont pas encore classées, donc interdites.
+* Chaque niveau s'active séparément et reste désactivé par défaut.
+
 ## Règles permanentes
 
-* **Aucune écriture sur la voiture** (réglages, codage des injecteurs, effacement des défauts, cartographie) avant que la fonction ait été validée à plusieurs reprises sur un **calculateur de banc**.
-* **Sauvegarde complète** du calculateur avant toute écriture, vérifiée par relecture.
+* **Les écritures suivent les [niveaux](#niveaux-décriture) ci-dessus.** Une fonction qui n'est classée dans aucun niveau est interdite.
+* **Sauvegarde complète** du calculateur avant toute écriture de niveau 2 ou 3, vérifiée par relecture.
 * **Aucun autre outil de diagnostic branché en même temps** sur la prise OBD. À partir de la phase 2, le boîtier se retire du bus s'il détecte un autre testeur.
 * **Pas de test en roulant sans un passager au volant** : la personne qui conduit ne manipule ni le PC ni le téléphone.
 * **Aucune modification des fonctions de dépollution.** Le projet n'acceptera aucune contribution en ce sens.

@@ -1,0 +1,38 @@
+calculateur;famille;fonction;preconditions;particularites;trame_connue;origine_trame;niveau;source
+moteur;defauts;Lire les défauts;contact mis, moteur arrêté ou tournant;deux mémoires : présents et mémorisés;02 21 3B;protocole;lecture;td5 n1
+moteur;defauts;Effacer les défauts;contact mis, moteur arrêté ou tournant;un défaut non réparé revient aussitôt;14 31 DD + 18 × 00;protocole;1;td5 n1
+moteur;mesures;Lire les mesures;contact mis, moteur arrêté ou tournant;environ une lecture complète par seconde sur le Nanocom One relié à un PC;voir mesures-td5.csv;protocole;lecture;td5 n1
+moteur;mesures;Lire les contacteurs et relais;contact mis, moteur arrêté ou tournant;frein 2 inversé par rapport à frein 1;02 21 1E et 02 21 36;protocole;lecture;td5 n1
+moteur;identite;Lire l'identité et les noms de cartographie;contact mis;référence absente sur les premiers calculateurs MSB;02 1A 87, 02 1A 9A, 02 21 32;protocole;lecture;td5
+moteur;identite;Lire l'historique de programmation;contact mis, NNN seulement;VIN, date, numéro d'assemblage;;;lecture;td5
+moteur;securite;Lire l'état antidémarrage;contact mis, moteur arrêté ou tournant;immobilisé si l'alarme ne répond pas ou envoie un code faux;02 31 C0 puis 02 33 C0;discovery2-diag;lecture;td5 n1
+moteur;actionneurs;Embrayage de climatisation;contact mis, moteur arrêté;une impulsion par commande;03 30 A3 FF;Ekaitza_Itzali;1;td5 n1
+moteur;actionneurs;Ventilateur de climatisation;contact mis, moteur arrêté;le ventilateur tourne : dégager la zone;03 30 A4 FF;Ekaitza_Itzali;1;td5 n1
+moteur;actionneurs;Voyant moteur;contact mis, moteur arrêté;;03 30 A2 FF;Ekaitza_Itzali;1;td5 n1
+moteur;actionneurs;Pompe à carburant;contact mis, moteur arrêté;clic du relais;03 30 A1 FF;Ekaitza_Itzali;1;td5 n1
+moteur;actionneurs;Bougies de préchauffage;contact mis, moteur arrêté;clic du relais;03 30 B3 FF;Ekaitza_Itzali;1;td5 n1
+moteur;actionneurs;Compte-tours;contact mis, moteur arrêté;sans effet si non monté;03 30 B7 FF;Ekaitza_Itzali;1;td5 n1
+moteur;actionneurs;Jauge de température;contact mis, moteur arrêté;répéter la commande pour voir l'aiguille bouger;03 30 BA FF;Ekaitza_Itzali;1;td5 n1
+moteur;actionneurs;Volet d'admission EGR;contact mis, moteur arrêté;erreur possible si non monté;07 30 BD FF 00 FA 13 88;Ekaitza_Itzali;1;td5 n1
+moteur;actionneurs;Wastegate;contact mis, moteur arrêté;erreur possible si non montée;07 30 BE FF 00 0A 13 88;Ekaitza_Itzali;1;td5 n1
+moteur;actionneurs;Injecteurs 1 à 5;contact mis, moteur arrêté, injecteurs fixés et raccords serrés;jet de carburant à haute pression possible;03 31 C2 01 à 03 31 C2 05;Ekaitza_Itzali;1;td5 n1
+moteur;reglages;Lire les réglages;contact mis, moteur arrêté ou tournant;à enregistrer avant toute écriture;02 21 3D, 02 21 20, 02 21 0E, 02 21 32, 02 21 24 (champs non identifiés);Ekaitza_Itzali;lecture;td5 n1
+moteur;reglages;Écrire le type de pédale;contact mis, réglages sauvegardés;2 pistes, 3 pistes ou vide;séquence captée une fois, à confirmer;Ekaitza_Itzali;2;td5 n1
+moteur;reglages;Écrire le codage des injecteurs;contact mis, réglages sauvegardés;un mauvais code peut endommager le moteur;;;2;td5 n1
+moteur;reglages;Écrire les options montées;contact mis, réglages sauvegardés;options EGR exclues du projet (S-04);;;2;td5
+moteur;securite;Apprendre le code antidémarrage;moteur arrêté, télécommande ou clé valide;contact coupé au moins 15 s après la commande, puis vérifier l'état;;;3;td5 n1
+moteur;cartographie;Lire la cartographie;contact mis, moteur arrêté;fichier de 118 796 octets sur Nanocom One;05 23 aa aa aa nn;Ekaitza_Itzali;lecture;map n1
+moteur;cartographie;Écrire la cartographie;NNN seulement, alimentation stabilisée, consommateurs coupés;environ 20 min, une coupure peut rendre le calculateur inutilisable;;;3;map n1
+abs;defauts;Lire les défauts;véhicule arrêté, contact mis;jusqu'à 47 défauts, tous n'allument pas le voyant;02 21 47 et 02 21 11, à l'adresse 29;discovery2-diag;lecture;abs
+abs;defauts;Effacer les défauts;véhicule arrêté, contact mis;relire après effacement;03 14 FF FF;discovery2-diag;non classé;abs
+abs;mesures;Lire capteurs, vitesses de roue et tensions;contact mis;dialogue perdu au-delà de 13 à 32 km/h environ;02 21 43 et 02 21 50 (partiel);discovery2-diag;lecture;abs evo
+abs;actionneurs;Vannes, pompe et relais;véhicule arrêté;marche puis arrêt à commander;;;non classé;abs
+abs;actionneurs;Voyants et compteur;véhicule arrêté;voyant de frein 20 s, compteur simulé à 100 mph;;;non classé;abs
+abs;procedure;Purge du circuit principal;véhicule arrêté;à répéter s'il y a beaucoup d'air;;;non classé;abs
+abs;procedure;Purge du modulateur;véhicule arrêté;à répéter s'il y a beaucoup d'air;;;non classé;abs
+alarme;defauts;Lire les 5 derniers déclenchements;;sert à trouver un capteur qui déclenche à tort;;;lecture;10as
+alarme;mesures;Lire les entrées;;portes, capot, serrure, contact, code moteur appris, compteurs des télécommandes;;;lecture;10as
+alarme;reglages;Lire les réglages;;à enregistrer avant toute écriture;;;lecture;10as
+alarme;actionneurs;Tester serrures, sirène, voyants, feux de détresse et plafonnier;;marche puis arrêt à commander;;;non classé;10as
+alarme;procedure;Apprendre les télécommandes;possible contact coupé;4 au maximum, appuis répétés jusqu'au signal des feux de détresse;;;non classé;10as
+alarme;reglages;Écrire les réglages ou charger un pays;réglages sauvegardés;le chargement d'un pays peut changer le verrouillage;;;non classé;10as
