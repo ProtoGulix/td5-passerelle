@@ -1,6 +1,6 @@
 # Cartographie des calculateurs NNN : format, sommes de contrôle, lecture
 
-> **État : analyse de fichiers et recherche documentaire du 25/12/2026.** Rien n'a été lu ni écrit sur un calculateur par ce projet. Chaque fait porte sa source ; « observé » désigne un calcul fait sur des fichiers, « à vérifier » un point ouvert.
+> **État : analyse de fichiers et recherche documentaire du 25/12/2026.** Rien n'a encore été lu ni écrit sur un calculateur par ce projet. Chaque fait porte sa source ; « observé » désigne un calcul fait sur des fichiers, « à vérifier » un point ouvert.
 
 **Aucune cartographie, aucun extrait et aucune lecture de calculateur ne doit entrer dans ce dépôt** : il est public, et une lecture complète contient le VIN et les données de codage.
 
@@ -138,7 +138,15 @@ Règle pour ce projet, le jour où l'écriture sera abordée (niveau 3, banc d'a
 
 ## Lire et sauvegarder la carto en place
 
-`EI` lit la flash par `ReadMemoryByAddress` après l'accès sécurisé : requête `05 23 a2 a1 a0 40` (adresse sur 3 octets, 64 octets demandés), 16 octets sur la fin, de `0x110000` à `0x13FFEF`. **Cette trame n'est pas dans la liste blanche** de [securite.md](securite.md) et n'a pas été essayée par ce projet.
+`python -m td5 sauvegarder-carto` lit la flash par `ReadMemoryByAddress` après l'accès sécurisé, puis `comparer-carto` la compare à des fichiers `.map` ([mode d'emploi](../tools/python/README.md#sauvegarder-la-carto)). **Essayé sur simulateur seulement.** Les faits viennent de `EI` et de sa capture d'un Nanocom lisant un NNN500030 (`Sniffing/MSB101181_with_NNN500030_Flash/READ_Memory.txt`) ; aucun code n'est repris.
+
+| Élément | Trame, sans somme | Source |
+| --- | --- | --- |
+| Requête | `05 23 a2 a1 a0 40` : adresse sur 3 octets, 64 octets demandés | `EI`, capture |
+| Réponse | `00 41 63` puis 64 octets : un premier octet nul, la longueur dans le deuxième | capture |
+| Dernière page (`0x13FF00` à `0x13FFEF`) | blocs de 16 octets ; format exact de la réponse non observé, les deux sont acceptés | `EI` |
+
+`EI` ne lit pas `0x13FFF0` à `0x13FFFF` : l'outil non plus. Il n'a pas été vérifié qu'un NNN000120 accepte ces lectures.
 
 Pour contrôler une lecture avec un `.map` :
 

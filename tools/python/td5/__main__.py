@@ -6,18 +6,21 @@
 * ``verifier`` : contrôle le format d'une ou plusieurs traces.
 * ``cle``      : vérifie un générateur de clé sur le couple seed / clé connu.
 * ``defauts``  : lit les défauts une fois.
+* ``sauvegarder-carto`` : lit la cartographie en place et l'enregistre hors du dépôt.
+* ``comparer-carto``    : compare une lecture avec des fichiers ``.map``.
 * ``serveur``  : boîtier simulé, application web.
 * ``csv``      : convertit une trace en tableau CSV.
 * ``installer-cle`` : produit le générateur de clé, hors du dépôt.
 """
 
 import argparse
+import hashlib
 import sys
 import time
 from datetime import datetime
 from pathlib import Path
 
-from . import __version__, cle, trace
+from . import __version__, carto, cle, trace
 from .donnees import PAR_IDENT
 from .acquisition import Acquisition
 from .kline import DEBIT, ReponseNegative
@@ -188,6 +191,105 @@ def commande_defauts(args):
     return 0
 
 
+def _verifier_destination(chemin):
+    """Refuse d'écraser un fichier et crée le dossier : à faire avant de lire."""
+    if chemin.exists():
+        raise OSError(f"{chemin} existe déjà : choisissez un autre nom (--sortie)")
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+
+
+def commande_sauvegarder_carto(args):
+    from .kline import ErreurKLine, LigneK
+    from .session import Session
+
+    generer = _generateur(args)
+    if generer is None:
+        return 2
+    horodatage = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    simule = "_simulateur" if args.simulateur else ""
+    nom = f"{horodatage}_{args.ecu or 'inconnu'}_carto{simule}.bin"
+    chemin = Path(args.sortie) if args.sortie else DESTINATION.parent / "sauvegardes" / nom
+    chemin_trace = chemin.with_suffix(".jsonl")
+    try:
+        _verifier_destination(chemin)
+        _verifier_destination(chemin_trace)
+    except OSError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 2
+
+    port, nom_port, puce = _ouvrir_port(args)
+    debut = time.monotonic()
+    affiche = [-1]
+
+    def progres(lus, total):
+        millieme = lus * 1000 // total
+        if millieme != affiche[0]:
+            affiche[0] = millieme
+            ecoule = time.monotonic() - debut
+            reste = int(ecoule * (total - lus) / lus)
+            print(f"\rLecture : {millieme / 10:5.1f} %, reste environ {reste // 60} min {reste % 60:02d} s   ",
+                  end="", flush=True)
+
+    with trace.Trace(chemin_trace, outil=OUTIL, version_outil=__version__, port=nom_port, puce_usb=puce,
+                     ecu=args.ecu) as t:
+        session = Session(LigneK(port, t), generer, args.ecu)
+        try:
+            session.ouvrir(essais=3)
+            image = carto.lire(session, lectures=1 if args.une_lecture else 2, progres=progres)
+        except (ErreurKLine, KeyboardInterrupt) as e:
+            interrompu = isinstance(e, KeyboardInterrupt)
+            t.info(f"sauvegarde abandonnée : {'arrêt demandé' if interrompu else e}")
+            print(f"\nSauvegarde abandonnée : {'arrêt demandé' if interrompu else e}", file=sys.stderr)
+            if isinstance(e, ReponseNegative) and e.service_refuse == 0x23:
+                print("Le calculateur refuse la lecture mémoire : envoyez la trace, ne relancez pas en boucle.",
+                      file=sys.stderr)
+            elif not interrompu and _conseil(e):
+                print(_conseil(e), file=sys.stderr)
+            print(f"Aucun fichier de carto écrit. Trace : {chemin_trace}")
+            return 1
+        finally:
+            port.close()
+
+        empreinte = hashlib.sha256(image).hexdigest()
+        with open(chemin, "xb") as f:
+            f.write(image)
+        t.info(f"sauvegarde terminée : {len(image)} octets, sha256 {empreinte}")
+
+    print(f"\nSauvegarde : {chemin} ({len(image)} octets, {time.monotonic() - debut:.0f} s)")
+    print(f"sha256     : {empreinte}")
+    print(f"Carburant  : {carto.nom_carburant(image) or 'nom illisible'}")
+    if carto.somme_carburant_juste(image):
+        print("Somme carburant du calculateur : juste.")
+    else:
+        print("Somme carburant du calculateur : FAUSSE. Soit la lecture est mauvaise, soit la carto en place a été\n"
+              "modifiée sans recalcul. Comparez avec « comparer-carto » et refaites une lecture.")
+    print("Ce fichier contient le VIN et le codage antidémarrage : gardez-le hors du dépôt et ne le publiez pas.")
+    print(f"Trace (sans le contenu lu) : {chemin_trace}")
+    return 0
+
+
+def commande_comparer_carto(args):
+    try:
+        image = Path(args.lecture).read_bytes()
+        references = [(nom, Path(nom).read_bytes()) for nom in args.map]
+        resultats = [(nom, carto.comparer(image, contenu)) for nom, contenu in references]
+    except (OSError, ValueError) as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 2
+    identique = False
+    for nom, resultat in resultats:
+        print(f"{nom} :")
+        for partie, adresses in resultat.items():
+            if not adresses:
+                print(f"  {partie:10} identique")
+            else:
+                debut = ", ".join(f"{a:06X}" for a in adresses[:5])
+                print(f"  {partie:10} {len(adresses)} octets différents (premiers : {debut})")
+        identique = identique or not any(resultat.values())
+    print("Mots de vérification et de correction non comparés.")
+    return 0 if identique else 1
+
+
 def commande_csv(args):
     from .lecture_trace import cycles, ecrire_csv
 
@@ -333,6 +435,22 @@ def main(argv=None):
     lire_defauts.add_argument("--ecu", help="référence du calculateur, reportée dans la trace")
     lire_defauts.add_argument("--sortie", help="chemin du fichier de trace")
     lire_defauts.set_defaults(fonction=commande_defauts)
+
+    sauver = sous.add_parser("sauvegarder-carto", help="lire la cartographie en place et l'enregistrer (lecture seule)")
+    source = sauver.add_mutually_exclusive_group(required=True)
+    source.add_argument("--port", help="port série du câble K-line, par exemple COM5")
+    source.add_argument("--simulateur", nargs="?", const="libre", choices=("libre",), help="calculateur simulé")
+    sauver.add_argument("--cle", help="fichier Python définissant generer_cle(seed), hors du dépôt")
+    sauver.add_argument("--ecu", help="référence du calculateur, reportée dans la trace et le nom du fichier")
+    sauver.add_argument("--sortie", help=f"fichier à écrire (défaut : {DESTINATION.parent / 'sauvegardes'})")
+    sauver.add_argument("--une-lecture", action="store_true",
+                        help="ne lire chaque bloc qu'une fois : deux fois plus rapide, sans recoupement")
+    sauver.set_defaults(fonction=commande_sauvegarder_carto)
+
+    comparer = sous.add_parser("comparer-carto", help="comparer une sauvegarde avec des fichiers .map")
+    comparer.add_argument("lecture", help="fichier .bin produit par sauvegarder-carto")
+    comparer.add_argument("map", nargs="+", help="fichiers .map Nanocom")
+    comparer.set_defaults(fonction=commande_comparer_carto)
 
     serveur = sous.add_parser("serveur", help="boîtier simulé : servir l'application web et l'interface de docs/api.md")
     source = serveur.add_mutually_exclusive_group(required=True)

@@ -119,6 +119,9 @@ class LigneK:
         """
         etiquette = liste_blanche.verifier(requete)  # lève TrameInterdite avant tout envoi
         trame = avec_somme(requete)
+        # Le contenu de la mémoire (VIN, antidémarrage) n'entre jamais dans la trace.
+        memoire = liste_blanche.est_lecture_memoire(bytes(requete))
+        visibles = 3 if memoire else None
 
         attendre(DELAI_ENTRE_TRAMES)
         self.port.reset_input_buffer()
@@ -128,25 +131,37 @@ class LigneK:
 
         echo = self.port.read(len(trame))
         if echo != trame:
-            raise self._erreur("echo_incorrect", f"écho incorrect pour {etiquette}", echo)
+            raise self._erreur("echo_incorrect", f"écho incorrect pour {etiquette}", echo[:visibles])
 
         entete = self.port.read(1)
         if not entete:
             raise self._erreur("pas_de_reponse", f"pas de réponse à {etiquette}")
-        try:
-            total = longueur_totale(entete[0])
-        except TrameInvalide as e:
-            raise self._erreur("reponse_invalide", f"réponse à {etiquette} : {e}", entete) from None
-        reponse = entete + self.port.read(total - 1)
+        if entete == b"\x00":
+            # 00, longueur, données, somme : réponses longues à la lecture mémoire
+            entete += self.port.read(1)
+            if len(entete) != 2 or entete[1] == 0:
+                raise self._erreur("reponse_invalide", f"réponse à {etiquette} : longueur nulle", entete)
+            total = entete[1] + 3
+        else:
+            try:
+                total = longueur_totale(entete[0])
+            except TrameInvalide as e:
+                raise self._erreur("reponse_invalide", f"réponse à {etiquette} : {e}", entete) from None
+        reponse = entete + self.port.read(total - len(entete))
         if len(reponse) != total:
-            raise self._erreur("reponse_incomplete", f"réponse incomplète à {etiquette}", reponse)
+            raise self._erreur("reponse_incomplete", f"réponse incomplète à {etiquette}", reponse[:visibles])
         if not somme_valide(reponse):
-            raise self._erreur("somme_fausse", f"somme de contrôle fausse dans la réponse à {etiquette}", reponse)
+            raise self._erreur("somme_fausse", f"somme de contrôle fausse dans la réponse à {etiquette}",
+                               reponse[:visibles])
         if self.trace:
-            self.trace.rx(reponse, f"Réponse : {etiquette}")
+            if memoire and service(reponse) != SERVICE_REPONSE_NEGATIVE:
+                entete_hex = reponse[:3].hex(" ").upper()
+                self.trace.info(f"réponse de {total} octets ({entete_hex} ...), données non enregistrées")
+            else:
+                self.trace.rx(reponse, f"Réponse : {etiquette}")
 
         if service(reponse) == SERVICE_REPONSE_NEGATIVE:
             raise ReponseNegative(reponse[-3], reponse[-2], reponse)
         if service(reponse) != service(trame) + 0x40:
-            raise self._erreur("service_inattendu", f"service inattendu dans la réponse à {etiquette}", reponse)
+            raise self._erreur("service_inattendu", f"service inattendu dans la réponse à {etiquette}", reponse[:visibles])
         return reponse
