@@ -6,6 +6,7 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 
 ### Corrigé
 
+- Premier essai sous Windows, suivi sur simulateur : `.csv` exportés dans `tools/python` ignorés par Git, répétition à la maison des commandes de la voiture, ports COM étrangers au câble et refus normal de `defauts` par le profil `emulateur` expliqués.
 - Lecture de la pédale sur les calculateurs qui répondent sur 8 octets (NNN) : l'alimentation 5 V est lue dans les deux derniers octets de données.
 
 ### Ajouté

@@ -37,9 +37,10 @@ $RECYCLE.BIN/
 *.log
 .env
 
-# Outils Python : générateur de clé local et traces produites hors de traces/
+# Outils Python : générateur de clé local, traces et exports CSV produits hors de traces/
 generateur_cle*.py
 tools/python/*.jsonl
+tools/python/*.csv
 
 # Cartographies et lectures de calculateur : jamais dans le dépôt
 *.map

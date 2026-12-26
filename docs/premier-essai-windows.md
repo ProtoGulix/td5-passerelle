@@ -1,6 +1,6 @@
 # Premier essai sur le véhicule (Windows)
 
-> **Jamais essayé sur véhicule, ni avec un vrai câble, ni sous Windows.** L'outil n'a tourné que contre son calculateur simulé. Il ne fait que des lectures ([liste blanche](securite.md)).
+> **Jamais essayé sur véhicule ni avec un vrai câble.** Sous Windows 10, seules les parties 1.3 et 1.4 ont été suivies, contre le calculateur simulé (26/12/2026). Il ne fait que des lectures ([liste blanche](securite.md)).
 
 ## 1. À la réception du câble, à la maison
 
@@ -20,22 +20,34 @@ python -m venv .venv
 .venv\Scripts\python -m td5 ports
 ```
 
-`ports` doit afficher une ligne `COMx  0403:6001 ... câble attendu`. Noter le `COMx`.
+Si le dépôt est déjà cloné, remplacer les deux premières lignes par `cd` vers le dossier `td5-passerelle`, puis `git pull`. La ligne `git submodule update` reste nécessaire.
+
+`ports` doit afficher une ligne `COMx  0403:6001 ... câble attendu`. Noter le `COMx`. D'autres lignes peuvent apparaître : ce sont d'autres périphériques du PC, par exemple `8087:…` (Intel). Câble débranché, aucune ligne `0403:6001` n'apparaît.
 
 4. **Clé et simulateur** :
 
 ```
 .venv\Scripts\python -m td5 installer-cle
-.venv\Scripts\python -m td5 lire --simulateur emulateur --cle "$HOME\td5\generateur_cle.py" --duree 10
+$cle = "$HOME\td5\generateur_cle.py"
+.venv\Scripts\python -m td5 lire --simulateur emulateur --cle $cle --duree 10
 ```
 
 Attendu : « Générateur de clé écrit et vérifié », puis une session ouverte avec un régime de 749 tr/min.
+
+Pour répéter à la maison les commandes de la voiture, sans câble :
+
+```
+.venv\Scripts\python -m td5 defauts --simulateur --ecu NNN
+.venv\Scripts\python -m td5 serveur --simulateur emulateur --cle $cle
+```
+
+Attendu : deux défauts inventés, `02-4` et `20-1`, puis l'application sur http://localhost:8000/ (Ctrl+C pour arrêter). Pour `defauts`, prendre `--simulateur` seul : avec `--simulateur emulateur`, la réponse « réponse négative au service 21, code 11 » est normale, car l'émulateur de référence ne connaît pas cette lecture.
 
 Facultatif : Gestionnaire de périphériques, port COM du câble, Propriétés, Paramètres du port, Avancé, « Latency timer » à 1 ms.
 
 ## 2. Dans la voiture
 
-Véhicule à l'arrêt, frein à main, point mort. **Contact mis, moteur arrêté.** Aucun autre outil sur la prise OBD. Brancher le câble sur la prise OBD et le PC, puis, dans `tools\python` (remplacer `COM5`) :
+Véhicule à l'arrêt, frein à main, point mort. **Contact mis, moteur arrêté.** Aucun autre outil sur la prise OBD. Brancher le câble sur la prise OBD et le PC, puis, dans `tools\python` (remplacer `COM5`). Dans une nouvelle fenêtre PowerShell, faire d'abord `cd` vers `td5-passerelle\tools\python` :
 
 ```
 $cle = "$HOME\td5\generateur_cle.py"
@@ -71,7 +83,7 @@ puis ouvrir http://localhost:8000/ sur le PC. Arrêt par Ctrl+C. On peut ensuite
 
 ## 4. Quoi m'envoyer, en cas d'échec comme de réussite
 
-* Les fichiers `*.jsonl` créés dans `tools\python` (un par commande), et le `.csv` si fait (`python -m td5 csv <trace>.jsonl`) ;
+* Les fichiers `*.jsonl` créés dans `tools\python` (un par commande), et le `.csv` si fait (`.venv\Scripts\python -m td5 csv <trace>.jsonl`). Git ignore ces fichiers dans `tools\python` : les y laisser plutôt que de les ranger ailleurs dans le dépôt ;
 * le texte affiché dans PowerShell, commande comprise, et la sortie de `ports` ;
 * la référence sur l'étiquette du calculateur si elle est accessible, et l'état du véhicule (contact seul ou moteur tournant).
 
