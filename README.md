@@ -104,7 +104,7 @@ td5-passerelle/
 └── references/    projets sources, en sous-modules Git (consultation seule)
 ```
 
-Le dossier `references/` contient les projets de la communauté sous forme de sous-modules, pour consultation. Aucun code n'en est recopié dans le projet. Leurs licences sont détaillées dans [LICENCES-TIERS.md](LICENCES-TIERS.md).
+Le dossier `references/` contient les projets de la communauté sous forme de sous-modules, pour consultation. Seul du code sous licence MIT ou BSD peut en être repris, avec ses notices. Leurs licences sont détaillées dans [LICENCES-TIERS.md](LICENCES-TIERS.md).
 
 Pour cloner le dépôt avec ses références :
 
