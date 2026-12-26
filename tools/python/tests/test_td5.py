@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from td5 import cle, defauts, installer_cle, kline, liste_blanche, trace
+from td5 import carto, cle, defauts, installer_cle, kline, liste_blanche, trace
 from td5.__main__ import main
 from td5 import donnees
 from td5.donnees import PAR_IDENT, REQUETES
@@ -19,6 +19,7 @@ def sans_attente(monkeypatch):
     """Les délais du protocole n'ont pas d'intérêt contre le simulateur."""
     monkeypatch.setattr(kline, "attendre", lambda duree: None)
     monkeypatch.setattr("td5.session.attendre", lambda duree: None)
+    monkeypatch.setattr("td5.carto.attendre", lambda duree: None)
 
 
 # --- trames ------------------------------------------------------------------
@@ -573,3 +574,115 @@ def test_impulsions_alternees(monkeypatch):
     port.journal = []
     ligne.init_rapide()
     assert ("break_condition", True) in port.journal and ("write", b"\x00") not in port.journal
+
+
+# --- sauvegarde de la carto ---------------------------------------------------
+
+def _map_de(memoire):
+    """Fabrique un fichier .map correspondant à une mémoire simulée."""
+    contenu = bytearray(carto.TAILLE_MAP)
+    contenu[:6] = carto.SIGNATURE_MAP
+    contenu[carto.MAP_PROGRAMME:carto.MAP_CARBURANT] = memoire[:carto.TAILLE_PROGRAMME_MAP]
+    contenu[carto.MAP_CARBURANT:-2] = memoire[carto.CARBURANT:carto.CARBURANT + 0x3FFC]
+    return bytes(contenu)
+
+
+def _session_carto(port, tmp_path):
+    t = trace.Trace(tmp_path / "t.jsonl", outil="t", version_outil="0", port="sim", puce_usb="aucune")
+    session = Session(LigneK(port, t), lambda seed: 0)
+    session.ouvrir()
+    return session
+
+
+def test_trame_de_lecture_memoire():
+    trame = liste_blanche.trame_lecture_memoire(0x110000, 0x40)
+    assert en_hex(avec_somme(trame)) == "05 23 11 00 00 40 79"  # capture Nanocom
+    assert liste_blanche.verifier(trame) == "Lecture mémoire 110000"
+
+
+@pytest.mark.parametrize("trame", [
+    "05 23 10 FF C0 40",  # code de base
+    "05 23 13 FF C1 40",  # déborde de la fin
+    "05 23 11 00 00 80",  # taille inconnue
+    "05 34 11 00 00 40",  # demande de téléchargement (écriture)
+    "05 3D 11 00 00 40",  # écriture mémoire
+])
+def test_lecture_memoire_bornee(trame):
+    with pytest.raises(liste_blanche.TrameInterdite):
+        liste_blanche.verifier(bytes.fromhex(trame))
+
+
+def test_blocs_contigus():
+    blocs = list(carto.blocs())
+    assert blocs[0] == (0x110000, 0x40) and blocs[-1] == (0x13FFE0, 0x10)
+    assert all(a + n == b for (a, n), (b, _) in zip(blocs, blocs[1:]))
+    assert sum(n for _, n in blocs) == carto.TAILLE_LECTURE
+
+
+def test_lecture_complete_et_comparaison(tmp_path):
+    port = PortSimule()
+    image = carto.lire(_session_carto(port, tmp_path))
+    assert image == port.memoire[:carto.TAILLE_LECTURE]
+    assert carto.nom_carburant(image) == "simulation"
+    assert carto.somme_carburant_juste(image)
+    reference = _map_de(port.memoire)
+    assert carto.comparer(image, reference) == {"programme": [], "carburant": []}
+    autre = bytearray(reference)
+    autre[carto.MAP_CARBURANT + 0x100] ^= 1
+    assert carto.comparer(image, bytes(autre))["carburant"] == [0x13C100]
+
+
+def test_la_trace_ne_contient_pas_la_memoire(tmp_path):
+    session = _session_carto(PortSimule(), tmp_path)
+    lu = session.lire_memoire(0x13A000, 0x40)
+    session.ligne.trace.fermer()
+    texte = (tmp_path / "t.jsonl").read_text(encoding="utf-8")
+    assert en_hex(lu[:8]) not in texte
+    assert "données non enregistrées" in texte
+    trace.lire(tmp_path / "t.jsonl")
+
+
+class PortCapricieux(PortSimule):
+    """Une réponse corrompue (somme juste) et une coupure de session."""
+
+    def __init__(self):
+        super().__init__()
+        self.lectures = 0
+
+    def _reponse(self, utile):
+        reponse = super()._reponse(utile)
+        if utile[:1] == b"\x23":
+            self.lectures += 1
+            if self.lectures == 3:
+                return reponse[:-1] + bytes([reponse[-1] ^ 1])
+            if self.lectures == 10:
+                self._en_session = False
+                self._break_vu = False
+        return reponse
+
+
+def test_lecture_recoupee_et_reprise_apres_coupure(tmp_path, monkeypatch):
+    monkeypatch.setattr(carto, "MEMOIRE_FIN", 0x110400)
+    monkeypatch.setattr(carto, "TAILLE_LECTURE", 0x400)
+    port = PortCapricieux()
+    image = carto.lire(_session_carto(port, tmp_path))
+    assert image == port.memoire[:0x400]
+
+
+def test_lecture_refusee(tmp_path):
+    session = _session_carto(PortSimule(refuse={0x23}), tmp_path)
+    with pytest.raises(ReponseNegative):
+        carto.lire(session)
+
+
+def test_commandes_sauvegarder_et_comparer(tmp_path, capsys, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    sortie = tmp_path / "s" / "lecture.bin"
+    assert main(["sauvegarder-carto", "--simulateur", "--sortie", str(sortie), "--une-lecture"]) == 0
+    assert sortie.stat().st_size == carto.TAILLE_LECTURE
+    assert "Somme carburant du calculateur : juste" in capsys.readouterr().out
+    assert main(["sauvegarder-carto", "--simulateur", "--sortie", str(sortie)]) == 2  # pas d'écrasement
+    reference = tmp_path / "ref.map"
+    reference.write_bytes(_map_de(PortSimule().memoire))
+    assert main(["comparer-carto", str(sortie), str(reference)]) == 0
+    assert "identique" in capsys.readouterr().out

@@ -64,6 +64,14 @@ class Session:
         except ValueError as e:
             raise ErreurKLine(f"réponse invalide : {e}") from None
 
+    def lire_memoire(self, adresse, taille):
+        """Lit ``taille`` octets de la mémoire flash (``05 23``)."""
+        reponse = self.ligne.echanger(liste_blanche.trame_lecture_memoire(adresse, taille))
+        donnees_lues = reponse[3:-1] if reponse[0] == 0 else reponse[2:-1]
+        if len(donnees_lues) != taille:
+            raise ErreurKLine(f"lecture mémoire {adresse:06X} : {len(donnees_lues)} octets reçus au lieu de {taille}")
+        return donnees_lues
+
     def lire_defauts(self):
         """Lit la carte des défauts (``02 21 3B``) et renvoie la liste décodée."""
         reponse = self.ligne.echanger(liste_blanche.LECTURE_DEFAUTS)

@@ -49,6 +49,15 @@ TRAMES_FIXES = {
     LECTURE_DEFAUTS: "Lecture des défauts",
 }
 
+#: Lecture de la mémoire flash, pour la sauvegarde de la cartographie (ajoutée le
+#: 26/12/2026, lecture seule, docs/securite.md) : 05 23 suivi d'une adresse sur
+#: 3 octets et d'un nombre d'octets. Les seules plages admises sont celles
+#: qu'Ekaitza_Itzali lit (read_NNN_Flash.py).
+PREFIXE_LECTURE_MEMOIRE = bytes.fromhex("05 23")
+MEMOIRE_DEBUT = 0x110000
+MEMOIRE_FIN = 0x13FFF0  # exclue
+BLOCS_MEMOIRE = (0x40, 0x10)
+
 #: Préfixe de l'envoi de clé : 04 27 02 suivi de 2 octets de clé.
 PREFIXE_ENVOI_CLE = bytes.fromhex("04 27 02")
 
@@ -64,6 +73,21 @@ def trame_envoi_cle(cle: int) -> bytes:
     return PREFIXE_ENVOI_CLE + cle.to_bytes(2, "big")
 
 
+def trame_lecture_memoire(adresse: int, taille: int) -> bytes:
+    """Trame de lecture mémoire, sans somme de contrôle."""
+    if taille not in BLOCS_MEMOIRE or not MEMOIRE_DEBUT <= adresse <= MEMOIRE_FIN - taille:
+        raise ValueError(f"lecture mémoire hors plage : {adresse:#x}, {taille} octets")
+    return PREFIXE_LECTURE_MEMOIRE + adresse.to_bytes(3, "big") + bytes([taille])
+
+
+def est_lecture_memoire(trame: bytes) -> bool:
+    """Vrai pour une trame de lecture mémoire admise."""
+    if len(trame) != 6 or not trame.startswith(PREFIXE_LECTURE_MEMOIRE):
+        return False
+    adresse, taille = int.from_bytes(trame[2:5], "big"), trame[5]
+    return taille in BLOCS_MEMOIRE and MEMOIRE_DEBUT <= adresse <= MEMOIRE_FIN - taille
+
+
 def verifier(trame: bytes) -> str:
     """Renvoie l'étiquette de la trame si elle est autorisée, sinon lève TrameInterdite."""
     trame = bytes(trame)
@@ -71,4 +95,6 @@ def verifier(trame: bytes) -> str:
         return TRAMES_FIXES[trame]
     if len(trame) == 5 and trame.startswith(PREFIXE_ENVOI_CLE):
         return "Envoi de la clé"
+    if est_lecture_memoire(trame):
+        return f"Lecture mémoire {trame[2:5].hex().upper()}"
     raise TrameInterdite(f"trame hors liste blanche : {en_hex(trame)}")

@@ -26,8 +26,9 @@ En phase 1, les outils n'envoient **que** les trames suivantes au calculateur. T
 | `02 21 38` | Lecture de la wastegate (ajoutée le 01/12/2026) | [protocole-td5.md](protocole-td5.md#données) |
 | `02 21 45` | Lecture du volet d'admission EGR (ajoutée le 01/12/2026) | [protocole-td5.md](protocole-td5.md#données) |
 | `02 21 3B` | Lecture des défauts (ajoutée le 30/11/2026) | [protocole-td5.md](protocole-td5.md#défauts) |
+| `05 23 a2 a1 a0 nn` | Lecture mémoire, outil Python seulement (ajoutée le 26/12/2026) : adresses `0x110000` à `0x13FFEF`, 64 ou 16 octets | [cartographie-nnn.md](cartographie-nnn.md#lire-et-sauvegarder-la-carto-en-place) |
 
-Toutes sont des lectures. Les trames sont données sans leur somme de contrôle. L'ajout d'une trame à cette liste passe par une pull request qui documente sa source et son effet.
+Toutes sont des lectures. La mémoire lue contient le VIN et le codage antidémarrage : elle n'est jamais écrite dans les traces. Les trames sont données sans leur somme de contrôle. L'ajout d'une trame à cette liste passe par une pull request qui documente sa source et son effet.
 
 ## Niveaux d'écriture
 

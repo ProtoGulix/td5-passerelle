@@ -79,6 +79,23 @@ python -m td5 defauts --port COM5 --cle C:\chemin\hors\depot\generateur_cle.py
 
 Ouvre la session, lit les défauts une fois (`02 21 3B`) et les affiche avec leur état et leur libellé (table [docs/donnees/defauts-td5.csv](../../docs/donnees/defauts-td5.csv)). L'effacement n'est pas disponible. Avec `--simulateur`, le profil `libre` signale deux défauts inventés ; le profil `emulateur` refuse la lecture, comme l'émulateur de référence.
 
+### Sauvegarder la carto
+
+```
+python -m td5 sauvegarder-carto --port COM5 --cle C:\chemin\hors\depot\generateur_cle.py --ecu NNN000120
+python -m td5 comparer-carto C:\chemin\sauvegarde.bin C:\chemin\carto1.map C:\chemin\carto2.map
+```
+
+Lecture seule : rien n'est écrit ni effacé dans le calculateur. Elle couvre `0x110000` à `0x13FFEF` (196 592 octets) ; le code de base, les codes injecteurs, les défauts et l'EEPROM de l'antidémarrage ne sont pas lus. **Jamais essayée sur un vrai calculateur.**
+
+Chaque bloc de 64 octets est lu jusqu'à obtenir deux réponses identiques (`--une-lecture` pour s'en passer). Compter 10 à 15 minutes, estimation non mesurée : contact mis, moteur arrêté, batterie chargée, PC sans mise en veille. Une liaison perdue fait rouvrir la session et reprendre au même bloc ; en cas d'abandon, aucun fichier de carto n'est écrit.
+
+Le fichier va par défaut dans `td5\sauvegardes` de votre profil. Il contient le VIN et le codage antidémarrage : **ne le publiez pas**. La trace enregistrée à côté ne contient pas les octets lus.
+
+À la fin, l'outil affiche le nom de la partie carburant et contrôle sa somme. Une somme fausse signale une mauvaise lecture, ou une carto modifiée sans recalcul. `comparer-carto` donne les octets qui diffèrent de chaque `.map`, hors mots de vérification et de correction.
+
+Essai sans véhicule : `python -m td5 sauvegarder-carto --simulateur` (mémoire inventée, profil `libre`).
+
 ### Boîtier simulé : l'application web sur PC
 
 ```
@@ -162,6 +179,7 @@ Les tests utilisent le calculateur simulé et ne demandent ni câble ni véhicul
 | `td5/acquisition.py` | Boucle d'acquisition commune à `lire` et `serveur` |
 | `td5/serveur.py` | Boîtier simulé : application web et interface de docs/api.md |
 | `td5/defauts.py` | Décodage de la carte des défauts et libellés |
+| `td5/carto.py` | Sauvegarde de la carto, somme carburant, comparaison avec un `.map` |
 | `td5/lecture_trace.py` | Relecture d'une trace : cycles, défauts, export CSV |
 | `td5/rejeu.py` | Rejeu d'une trace dans l'application |
 | `scripts/generer_traces_exemples.py` | Régénère les traces de `traces/exemples` |

@@ -53,6 +53,14 @@ Quand ces deux commandes marchent, pour voir toutes les valeurs :
 
 puis ouvrir http://localhost:8000/ sur le PC. Arrêt par Ctrl+C. On peut ensuite démarrer le moteur, véhicule toujours à l'arrêt et dehors, et relancer.
 
+Une fois ces commandes passées sans erreur, sauvegarder la carto en place, contact mis et moteur arrêté ([détails](../tools/python/README.md#sauvegarder-la-carto), 10 à 15 minutes estimées) :
+
+```
+.venv\Scripts\python -m td5 sauvegarder-carto --port COM5 --cle $cle --ecu NNN
+```
+
+Le fichier `.bin` contient le VIN : le garder chez soi, et n'envoyer que le texte affiché et la trace.
+
 **Défauts sur NNN** : les libellés 1-x à 6-x et 24-7 sont marqués « à vérifier » ([pourquoi](diagnostic-discotd5.md)). Ne pas changer une pièce sur leur seule foi. L'effacement n'existe pas dans l'outil.
 
 ## 3. Erreurs probables

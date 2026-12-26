@@ -45,6 +45,24 @@ REPONSES_EMULATEUR = {
     bytes.fromhex("21 23"): bytes.fromhex("61 23 27 70 27 45"),
 }
 
+def memoire_simulee():
+    """Mémoire ``0x110000`` à ``0x13FFFF`` du profil libre : contenu inventé, avec une
+    partie carburant dont la somme de contrôle est juste."""
+    memoire = bytearray((i * 7 + (i >> 8)) & 0xFF for i in range(0x2C000))
+    carburant = bytearray(b"\xFF" * 0x4000)
+    longueur = 0x3000
+    carburant[:longueur] = bytes((i * 13) & 0xFF for i in range(longueur))
+    carburant[0:2] = longueur.to_bytes(2, "big")
+    carburant[2:14] = b"simulation\x00\x00"
+    carburant[0x12:0x14] = b"\x5A\xA5"
+    carburant[longueur - 2:longueur] = b"\xFF\xFF"
+    mots = bytearray(carburant)
+    mots[0x12:0x14] = b"\xFF\xFF"
+    total = sum(int.from_bytes(mots[i:i + 2], "big") for i in range(0, len(mots), 2))
+    carburant[longueur - 2:longueur] = ((0xA5A5 - total + 0xFFFF) & 0xFFFF).to_bytes(2, "big")
+    return bytes(memoire + carburant)
+
+
 def _mot(valeur, signe=False):
     return int(valeur).to_bytes(2, "big", signed=signe)
 
@@ -91,6 +109,7 @@ class PortSimule:
         self._break_vu = False
         self._en_session = False
         self._derniere_requete = None
+        self.memoire = memoire_simulee() if profil == "libre" else None
         self.break_condition = False
         self.port = f"simulateur ({profil})"
 
@@ -157,7 +176,8 @@ class PortSimule:
         self._emettre(bytes([0x7F, sid, code]))
 
     def _emettre(self, utile):
-        self._entree += avec_somme(bytes([len(utile)]) + utile)
+        entete = [0, len(utile)] if len(utile) > 63 else [len(utile)]
+        self._entree += avec_somme(bytes(entete) + utile)
 
     def _reponse(self, utile):
         """Renvoie la réponse utile, un code de réponse négative, ou None."""
@@ -170,6 +190,9 @@ class PortSimule:
             return b"\x67\x02"
         if self.profil == "emulateur":
             return REPONSES_EMULATEUR.get(utile)
+        if utile[:1] == b"\x23":
+            debut = int.from_bytes(utile[1:4], "big") - 0x110000
+            return b"\x63" + self.memoire[debut:debut + utile[4]]
         return self._reponse_libre(utile)
 
     def _reponse_libre(self, utile):

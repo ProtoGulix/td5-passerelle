@@ -44,7 +44,10 @@ def longueur_totale(premier_octet: int) -> int:
 
 def service(trame: bytes) -> int:
     """Identifiant de service d'une trame (requête ou réponse)."""
-    return trame[3] if trame[0] & 0x80 else trame[1]
+    if trame[0] & 0x80:
+        return trame[3]
+    # premier octet nul : la longueur est dans le deuxième (réponses de plus de 63 octets)
+    return trame[2] if trame[0] == 0 else trame[1]
 
 
 def en_hex(octets: bytes) -> str:
