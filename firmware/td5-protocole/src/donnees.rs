@@ -19,7 +19,8 @@ pub struct Mesure {
     pub nom: &'static str,
     pub unite: &'static str,
     /// Position de la valeur dans la réponse complète (3 = premier octet de données).
-    pub octet: usize,
+    /// Négative : comptée depuis la fin de la trame, somme de contrôle comprise.
+    pub octet: isize,
     /// 1 ou 2 octets.
     pub taille: usize,
     pub signe: bool,
@@ -34,13 +35,21 @@ pub struct Mesure {
 impl Mesure {
     /// Décode la mesure dans une réponse complète ; `None` si la réponse est trop courte.
     pub fn decoder(&self, reponse: &[u8]) -> Option<f32> {
+        let debut = if self.octet < 0 {
+            reponse.len().checked_sub(self.octet.unsigned_abs())?
+        } else {
+            self.octet as usize
+        };
+        if debut < 3 {
+            return None;
+        }
         let brut = match self.taille {
             1 => {
-                let o = *reponse.get(self.octet)?;
+                let o = *reponse.get(debut)?;
                 if self.signe { o as i8 as f32 } else { o as f32 }
             }
             _ => {
-                let mot = [*reponse.get(self.octet)?, *reponse.get(self.octet + 1)?];
+                let mot = [*reponse.get(debut)?, *reponse.get(debut + 1)?];
                 if self.signe {
                     i16::from_be_bytes(mot) as f32
                 } else {
@@ -80,7 +89,7 @@ fn analyser(ligne: &'static str) -> Option<Mesure> {
     let decimales = c.next()?.parse().ok()?;
     let _sources = c.next()?;
     let a_verifier = c.next()?;
-    if !(taille == 1 || taille == 2) || octet < 3 {
+    if !(taille == 1 || taille == 2) || (-2..3).contains(&octet) {
         return None;
     }
     Some(Mesure {
@@ -212,6 +221,17 @@ mod tests {
                 .decoder(&[0x0A, 0x61, 0x1C, 0x27, 0x48]),
             100.56
         ));
+    }
+
+    #[test]
+    fn alimentation_pedale_selon_longueur() {
+        let m = mesure("pedale_alimentation").unwrap();
+        let nnn = [0x0A, 0x61, 0x1B, 0x02, 0x86, 0x11, 0x21, 0, 0, 0x13, 0x92, 0];
+        let msb = [
+            0x0C, 0x61, 0x1B, 0x03, 0x63, 0x10, 0x50, 0x13, 0x88, 0, 0, 0x13, 0xA3, 0,
+        ];
+        assert!(proche(m.decoder(&nnn), 5.01));
+        assert!(proche(m.decoder(&msb), 5.027));
     }
 
     #[test]

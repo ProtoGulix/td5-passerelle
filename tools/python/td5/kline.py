@@ -7,9 +7,18 @@ Faits de protocole utilisés (docs/protocole-td5.md) :
 * somme de contrôle modulo 256 en dernier octet ;
 * l'écho de la requête est relu avant la réponse.
 
-L'impulsion basse est produite par l'état « break » du port série, que les
-puces FTDI savent tenir. Le port est un objet compatible pyserial :
-``write``, ``read``, ``reset_input_buffer`` et ``break_condition``.
+L'impulsion basse est produite de deux façons :
+
+* ``break`` : état « break » du port série ;
+* ``octet`` : un octet 0x00 émis à 360 bauds (9 bits bas, soit 25 ms).
+
+Le projet discovery2-diag rapporte que sous Windows, avec un FT232R, la seconde
+a réveillé un Td5 (essai « break » non concluant), et que sous Linux le pilote
+FTDI ne descend pas à 360 bauds. Le port porte la liste ``impulsions`` des
+méthodes à essayer tour à tour ; sans elle, seul ``break`` est utilisé.
+
+Le port est un objet compatible pyserial : ``write``, ``read``, ``flush``,
+``baudrate``, ``reset_input_buffer`` et ``break_condition``.
 """
 
 import time
@@ -21,6 +30,9 @@ DEBIT = 10400
 REPOS_AVANT_INIT = 0.300    # ligne au repos avant l'impulsion (ISO 14230, W5)
 IMPULSION_BAS = 0.025
 IMPULSION_HAUT = 0.025
+DEBIT_IMPULSION = 360
+#: Marge après l'octet d'impulsion : sous Windows, flush() rend la main avant son émission.
+MARGE_IMPULSION = 0.004
 DELAI_ENTRE_TRAMES = 0.010  # délai avant chaque requête, valeur d'Ekaitza_Itzali (main.py)
 SERVICE_REPONSE_NEGATIVE = 0x7F
 
@@ -58,6 +70,7 @@ class LigneK:
     def __init__(self, port, trace=None):
         self.port = port
         self.trace = trace
+        self._essais_init = 0
 
     def _erreur(self, code, message, octets=b""):
         if self.trace:
@@ -67,16 +80,36 @@ class LigneK:
         return erreur
 
     def init_rapide(self):
-        """Impulsion d'initialisation rapide : 25 ms bas, 25 ms haut."""
+        """Impulsion d'initialisation rapide : 25 ms bas, 25 ms haut. Chaque appel
+        passe à la méthode suivante de ``port.impulsions``."""
+        methodes = getattr(self.port, "impulsions", ("break",))
+        methode = methodes[self._essais_init % len(methodes)]
+        self._essais_init += 1
         if self.trace:
-            self.trace.info("initialisation rapide")
+            self.trace.info(f"initialisation rapide (impulsion : {methode})")
         self.port.break_condition = False
         attendre(REPOS_AVANT_INIT)
-        self.port.break_condition = True
-        attendre(IMPULSION_BAS)
-        self.port.break_condition = False
-        attendre(IMPULSION_HAUT)
+        if methode == "octet":
+            self._impulsion_octet()
+        else:
+            self.port.break_condition = True
+            attendre(IMPULSION_BAS)
+            self.port.break_condition = False
+            attendre(IMPULSION_HAUT)
         self.port.reset_input_buffer()
+
+    def _impulsion_octet(self):
+        debit = self.port.baudrate
+        try:
+            self.port.baudrate = DEBIT_IMPULSION
+            self.port.write(b"\x00")
+            self.port.flush()
+            attendre(10 / DEBIT_IMPULSION + MARGE_IMPULSION)
+        finally:
+            self.port.baudrate = debit
+        self.port.reset_input_buffer()  # écho de l'octet d'impulsion
+        # La ligne est déjà haute depuis la marge.
+        attendre(IMPULSION_HAUT - MARGE_IMPULSION)
 
     def echanger(self, requete: bytes) -> bytes:
         """Envoie une requête de la liste blanche et renvoie la réponse complète.

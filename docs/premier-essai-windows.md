@@ -63,6 +63,7 @@ puis ouvrir http://localhost:8000/ sur le PC. Arrêt par Ctrl+C. On peut ensuite
 | `ouverture de COMx impossible` | Mauvais numéro, ou port pris par un autre logiciel |
 | `écho incorrect` | Câble non enfoncé dans la prise OBD (il est alimenté par la voiture), fusible de la prise, mauvais port |
 | `pas de réponse à StartCommunication` | Contact mis ? Broche 7 ? Couper le contact 10 s, remettre, relancer |
+| `réponse négative au service 81, code 10` | Session précédente encore ouverte : couper le contact 10 s, remettre, relancer |
 | `réponse négative au service 27, code 35` | Clé refusée : **ne pas relancer en boucle**, m'envoyer la trace |
 | `réponse négative au service 21` sur les défauts | Le calculateur refuse cette lecture : m'envoyer la trace |
 | `somme de contrôle fausse` de temps en temps | Sans gravité si la session continue (connu sur la vitesse) |

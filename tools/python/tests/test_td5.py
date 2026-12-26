@@ -531,3 +531,45 @@ def test_installation_refuse_une_source_inattendue():
 def test_installation_refuse_un_chemin_dans_le_depot():
     with pytest.raises(ValueError):
         installer_cle.installer(installer_cle.RACINE / "generateur_cle.py")
+
+
+@pytest.mark.parametrize("donnees_hex, alimentation", [
+    ("02 86 11 21 00 00 13 92", 5.01),            # NNN, 8 octets (relevé discovery2-diag)
+    ("03 63 10 50 13 88 00 00 13 A3", 5.027),     # MSB, 10 octets
+])
+def test_pedale_selon_longueur_de_reponse(donnees_hex, alimentation):
+    corps = b"\x61\x1B" + bytes.fromhex(donnees_hex)
+    reponse = avec_somme(bytes([len(corps)]) + corps)
+    assert donnees.decoder(bytes.fromhex("02 21 1B"), reponse)["pedale_alimentation"] == alimentation
+
+
+def test_impulsions_alternees(monkeypatch):
+    class Port:
+        impulsions = ("octet", "break")
+        baudrate = 10400
+
+        def __init__(self):
+            self.journal = []
+
+        def __setattr__(self, nom, valeur):
+            if nom in ("baudrate", "break_condition"):
+                self.journal.append((nom, valeur))
+            object.__setattr__(self, nom, valeur)
+
+        def write(self, octets):
+            self.journal.append(("write", octets))
+
+        def flush(self):
+            pass
+
+        def reset_input_buffer(self):
+            pass
+
+    port = Port()
+    ligne = LigneK(port)
+    port.journal = []
+    ligne.init_rapide()
+    assert port.journal == [("break_condition", False), ("baudrate", 360), ("write", b"\x00"), ("baudrate", 10400)]
+    port.journal = []
+    ligne.init_rapide()
+    assert ("break_condition", True) in port.journal and ("write", b"\x00") not in port.journal

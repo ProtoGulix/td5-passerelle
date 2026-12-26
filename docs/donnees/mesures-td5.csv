@@ -7,12 +7,12 @@ requete;ident;nom;unite;octet;taille;signe;facteur;decalage;decimales;sources;a_
 02 21 1A;carburant;Carburant;°C;15;2;u;0.1;-273.2;1;Ekaitza_Itzali main.py, Td5OpenDiag-android, Td5-Diagnostic-App td5_provider.cpp;
 02 21 0D;vitesse;Vitesse;km/h;3;1;u;1;0;0;Ekaitza_Itzali main.py, Td5OpenDiag-android, TD5Tester README, Td5-Diagnostic-App td5_provider.cpp;
 02 21 1C;pression_collecteur;Pression collecteur (absolue);kPa;3;2;u;0.01;0;1;Ekaitza_Itzali main.py (÷ 10000 en bar), Td5OpenDiag-android, TD5Tester README, Td5-Diagnostic-App td5_provider.cpp;
-02 21 1C;debit_air;Débit d'air;kg/h;7;2;u;0.1;0;1;Td5OpenDiag-android, TD5Tester README, Td5-Diagnostic-App td5_provider.cpp;facteur 10 d'écart : brut ÷ 10 kg/h selon TD5Tester, brut ÷ 100 kg/h (÷ 360 g/s) selon Td5-Diagnostic-App, qui le marque aussi à vérifier
+02 21 1C;debit_air;Débit d'air;kg/h;7;2;u;0.1;0;1;Td5OpenDiag-android, TD5Tester README, Td5-Diagnostic-App td5_provider.cpp, discovery2-diag (vérifié sur Discovery 2 le 2026-12-25);
 02 21 23;pression_atmospherique;Pression atmosphérique;kPa;3;2;u;0.01;0;1;Ekaitza_Itzali main.py (÷ 10000 en bar), Td5OpenDiag-android, TD5Tester README, Td5-Diagnostic-App td5_provider.cpp;
 02 21 1B;pedale_piste1;Pédale d'accélérateur, piste 1;V;3;2;u;0.001;0;3;Ekaitza_Itzali main.py, Td5OpenDiag-android, Td5-Diagnostic-App td5_provider.cpp;
 02 21 1B;pedale_piste2;Pédale d'accélérateur, piste 2;V;5;2;u;0.001;0;3;Ekaitza_Itzali main.py, Td5OpenDiag-android, Td5-Diagnostic-App td5_provider.cpp;
 02 21 1B;pedale_piste3;Pédale d'accélérateur, piste 3;V;7;2;u;0.001;0;3;Ekaitza_Itzali main.py, Td5-Diagnostic-App td5_provider.cpp;Td5OpenDiag-android la lit en % (÷ 100)
-02 21 1B;pedale_alimentation;Alimentation 5 V des capteurs;V;11;2;u;0.001;0;3;Ekaitza_Itzali main.py, Td5-Diagnostic-App td5_provider.cpp;Td5OpenDiag-android la place aux octets 9-10
+02 21 1B;pedale_alimentation;Alimentation 5 V des capteurs;V;-3;2;u;0.001;0;3;Ekaitza_Itzali main.py, Td5-Diagnostic-App td5_provider.cpp, discovery2-diag (relevé NNN);deux derniers octets de données : la réponse en compte 8 (NNN) ou 10 (MSB)
 02 21 1D;demande_conducteur;Demande conducteur;mg/coup;3;2;s;0.01;0;2;Td5OpenDiag-android, TD5Tester README, Td5-Diagnostic-App td5_provider.cpp;
 02 21 1D;debit_injecte;Débit injecté;mg/coup;9;2;s;0.01;0;2;Td5OpenDiag-android, TD5Tester README, Td5-Diagnostic-App td5_provider.cpp;
 02 21 21;erreur_regime;Écart de régime au ralenti;tr/min;3;2;s;1;0;0;Ekaitza_Itzali main.py, Td5-Diagnostic-App td5_provider.cpp;
