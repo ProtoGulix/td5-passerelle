@@ -2,7 +2,19 @@
 
 Audit des licences des projets placés en sous-modules dans [references/](references/), réalisé le 30/11/2026 sur les commits figés ci-dessous. Pour chaque projet, on a examiné le fichier LICENSE, le README et les en-têtes de tous les fichiers source.
 
-**Règle du projet : aucun code de ces projets n'est repris dans Td5 Passerelle.** Cette matrice sert à savoir ce qui serait possible si l'on décidait un jour d'en reprendre, et dans quelles conditions. Les faits de protocole (octets de trames, conversions) ne sont pas protégés en tant que tels et peuvent être cités avec leur source.
+**Règle du projet, depuis le 26/12/2026 : le code sous licence MIT ou BSD peut être repris** dans Td5 Passerelle, en gardant ses notices. Jusque-là, aucun code n'était repris.
+
+Conditions :
+
+* le fichier repris porte lui-même une licence MIT ou BSD, ou relève de celle de son dépôt. Un en-tête différent l'emporte : `td5comm.*` (LGPL) reste exclu ;
+* son origine, son commit et sa notice de droit d'auteur sont notés dans le fichier et dans ce document ;
+* le code AGPL, GPL, LGPL ou sans licence n'est pas repris ;
+* l'algorithme de clé reste hors du dépôt, comme avant ;
+* Ekaitza_Itzali reste en référence uniquement (voir plus bas).
+
+[discovery2-diag](https://github.com/Leijoma/discovery2-diag), hors sous-modules, est reprenable **jusqu'au commit `701a08e` inclus** (MIT) ; les versions suivantes sont en AGPL.
+
+Cette matrice indique ce qui est possible, et dans quelles conditions. Les faits de protocole (octets de trames, conversions) ne sont pas protégés en tant que tels et peuvent être cités avec leur source.
 
 Ce document n'est pas un avis juridique.
 
@@ -72,7 +84,7 @@ Le fichier LICENSE est la GPL-3.0. Aucun en-tête ne précise « or later ». Pa
 * Le fichier LICENSE du dépôt est la licence MIT (Copyright (c) 2026 Simon Rafferty). Elle couvre l'application, les outils et le matériel (`Hardware/` : schéma, routage Altium, Gerber, nomenclature, boîtier).
 * Le cœur du dialogue K-line, `Firmware/Td5_Diagnostic/td5comm.cpp` et `td5comm.h`, garde l'en-tête LGPL-2.1-or-later de LRDuinoTD5 et td5opencom ; un commentaire mentionne la correction d'un bug du code de Luca72. `keygen.h` garde l'en-tête BSD-2-Clause de DiscoTd5. La mention MIT ne s'applique donc pas à ces fichiers.
 * Le README du dépôt ne cite pas ces sources ; elles apparaissent seulement dans le code.
-* **Usage par le projet** : référence fonctionnelle et base matérielle. Le firmware de Td5 Passerelle est écrit en Rust à partir des faits de protocole ; aucun fichier n'est copié. Les décodages qu'il confirme sont cités dans [docs/donnees/mesures-td5.csv](docs/donnees/mesures-td5.csv).
+* **Usage par le projet** : référence fonctionnelle et base matérielle. Le firmware de Td5 Passerelle est écrit en Rust ; aucun fichier n'est copié à ce jour, les parties sous MIT peuvent l'être. Les décodages qu'il confirme sont cités dans [docs/donnees/mesures-td5.csv](docs/donnees/mesures-td5.csv).
 
 ### td5keygen
 
@@ -86,7 +98,7 @@ Tout le dépôt est sous BSD-2-Clause, Copyright (c) 2017 paul@discotd5.com. `ke
 | LRDuinoTD5 et td5opencomstm32 (`td5comm.*`, etc.) | Licences contradictoires (Beerware, LGPL, domaine public), titulaires non nommés, code issu de td5opencom | **Réécriture**. |
 | TD5EcuEmulator, TD5EcuEmulatorMM | Aucune licence : tous droits réservés | **Réécriture** de notre propre émulateur de banc. |
 | td5keygen et `keygen.h` | Compatible (BSD-2). Reste une question de prudence sur la publication de l'algorithme | **Isolement** dans un module séparé conservant la notice BSD, ou réécriture. |
-| Td5-Diagnostic-App | Compatible (MIT, BSD-2) ; `td5comm.*` comme LRDuinoTD5 | **Réécriture** en Rust ; reprise du matériel avec citation de l'auteur. |
+| Td5-Diagnostic-App | Compatible (MIT, BSD-2) ; `td5comm.*` comme LRDuinoTD5 | **Reprise possible** des parties MIT et BSD, hors algorithme de clé ; **réécriture** pour `td5comm.*`. Matériel repris avec citation de l'auteur. |
 | Td5MapEditor | Compatible, mais l'ensemble deviendrait GPL-3.0 seule | **Isolement** dans un outil séparé. |
 | TD5Tester, Td5OpenDiag-android | Compatible (Apache-2.0 vers GPL-3.0) | Aucune démarche nécessaire : conserver la notice. |
 

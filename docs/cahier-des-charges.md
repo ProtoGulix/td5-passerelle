@@ -70,7 +70,7 @@ Elles reprennent [securite.md](securite.md) et priment sur toutes les autres.
 | L-04 | Plusieurs clients peuvent afficher l'application en même temps ; un seul peut lancer une action. | 4 |
 | L-05 | Point d'accès Wi-Fi protégé par mot de passe, modifiable par l'utilisateur. | 2 |
 | L-06 | Interface en français ; textes prévus pour être traduits. | 4 |
-| L-07 | Logiciel sous GPL-3.0-or-later ; aucun code repris des projets de [references/](../references/). | toutes |
+| L-07 | Logiciel sous GPL-3.0-or-later ; reprise de code tiers limitée aux licences MIT et BSD, avec leurs notices ([LICENCES-TIERS.md](../LICENCES-TIERS.md)). | toutes |
 
 ## 7. Critères de validation
 
