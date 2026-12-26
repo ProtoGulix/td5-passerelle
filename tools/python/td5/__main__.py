@@ -75,6 +75,8 @@ def _ouvrir_port(args):
     except serial.SerialException as e:
         sys.exit(f"Erreur : ouverture de {args.port} impossible ({e}).\n"
                  "Vérifiez le numéro avec « python -m td5 ports » et fermez tout logiciel qui utilise ce port.")
+    if sys.platform == "win32":
+        port.impulsions = ("octet", "break")  # essayées en alternance (voir kline.py)
     return port, args.port, puce
 
 

@@ -46,9 +46,9 @@ Les lectures de données utilisent le service `21` (lecture par identifiant loca
 | `02 21 10` | Tension batterie (÷ 1000, V) | Ekaitza, Td5OpenDiag, Td5-Diagnostic-App | |
 | `02 21 1A` | Températures liquide, air d'admission, air extérieur, carburant (÷ 10 − 273,2, °C), octets 3, 7, 11 et 15 | Ekaitza, Td5OpenDiag, Td5-Diagnostic-App (sauf air extérieur) | Air extérieur : seulement sur les modèles EU3 selon Td5OpenDiag. Td5-Diagnostic-App lit aux octets 5, 9 et 17 la tension des sondes (÷ 1000, V) |
 | `02 21 0D` | Vitesse (1 octet, km/h) | Ekaitza, Td5OpenDiag, TD5Tester, Td5-Diagnostic-App | Un commentaire de l'émulateur parle de mph, contredit par les autres sources |
-| `02 21 1C` | Pression collecteur absolue (÷ 100, kPa), débit d'air | Pression : Ekaitza (÷ 10 000 en bar), Td5OpenDiag, Td5-Diagnostic-App | Débit : brut ÷ 10 kg/h selon TD5Tester, brut ÷ 100 kg/h selon Td5-Diagnostic-App (facteur 10 d'écart) |
+| `02 21 1C` | Pression collecteur absolue (÷ 100, kPa), débit d'air | Pression : Ekaitza (÷ 10 000 en bar), Td5OpenDiag, Td5-Diagnostic-App | Débit : brut ÷ 10 kg/h (TD5Tester, confirmé sur Discovery 2 par discovery2-diag) ; Td5-Diagnostic-App donnait ÷ 100 |
 | `02 21 23` | Pression atmosphérique (÷ 100, kPa) | Ekaitza (÷ 10 000 en bar), Td5OpenDiag, Td5-Diagnostic-App | |
-| `02 21 1B` | Pédale d'accélérateur : pistes 1, 2 et 3 (÷ 1000, V) aux octets 3, 5 et 7, alimentation 5 V aux octets 11-12 | Ekaitza, Td5-Diagnostic-App | Td5OpenDiag lit la piste 3 en % et l'alimentation aux octets 9-10 |
+| `02 21 1B` | Pédale d'accélérateur : pistes 1, 2 et 3 (÷ 1000, V) aux octets 3, 5 et 7, alimentation 5 V dans les deux derniers octets de données (réponse de 8 octets sur NNN, 10 sur MSB, d'après discovery2-diag) | Ekaitza, Td5-Diagnostic-App | Td5OpenDiag lit la piste 3 en % et l'alimentation aux octets 9-10 |
 | `02 21 1D` | Demande conducteur (signée), débit injecté (÷ 100, mg/coup) | Td5OpenDiag, TD5Tester, Td5-Diagnostic-App | Limites de fumée et de couple (octets 13 et 15) : ordre inversé entre TD5Tester et Td5-Diagnostic-App, non décodées |
 | `02 21 21` | Écart de régime au ralenti (signé, tr/min) | Ekaitza, Td5-Diagnostic-App | |
 | `02 21 40` | Irrégularité des 5 cylindres (signée, tr/min) | Ekaitza, Td5OpenDiag, Td5-Diagnostic-App | |

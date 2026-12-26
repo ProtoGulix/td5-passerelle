@@ -4,7 +4,9 @@
 Les mesures viennent de docs/donnees/mesures-td5.csv, table unique du projet
 partagée avec la bibliothèque Rust. Chaque mesure lit une valeur de 1 ou 2
 octets (poids fort en premier) à une position de la réponse complète, puis
-applique ``brut × facteur + décalage``.
+applique ``brut × facteur + décalage``. Une position négative se compte depuis
+la fin de la trame (somme de contrôle comprise), pour les réponses dont la
+longueur dépend du calculateur.
 """
 
 import csv
@@ -31,8 +33,9 @@ class Mesure:
 
     def decoder(self, reponse: bytes) -> float:
         """Valeur de la mesure dans une réponse complète. Lève ValueError si elle est trop courte."""
-        brut = reponse[self.octet:self.octet + self.taille]
-        if len(brut) != self.taille:
+        debut = self.octet if self.octet >= 0 else len(reponse) + self.octet
+        brut = reponse[debut:debut + self.taille]
+        if debut < 3 or len(brut) != self.taille:
             raise ValueError(f"réponse trop courte pour {self.ident}")
         return int.from_bytes(brut, "big", signed=self.signe) * self.facteur + self.decalage
 

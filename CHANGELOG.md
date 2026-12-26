@@ -4,8 +4,13 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 
 ## [Non publié]
 
+### Corrigé
+
+- Lecture de la pédale sur les calculateurs qui répondent sur 8 octets (NNN) : l'alimentation 5 V est lue dans les deux derniers octets de données.
+
 ### Ajouté
 
+- Sous Windows, l'initialisation rapide alterne entre l'octet à 360 bauds et l'état « break ».
 - Premier essai sur véhicule : procédure Windows (`docs/premier-essai-windows.md`), commande `td5 installer-cle` (générateur de clé produit hors du dépôt depuis td5keygen), ouverture de session retentée trois fois, messages de dépannage, libellés de défauts douteux sur NNN signalés.
 - Structure initiale du dépôt, licences GPL-3.0-or-later (logiciel) et CERN-OHL-S-2.0 (matériel).
 - Sous-modules de référence vers les forks des projets sources, dans `references/`.
