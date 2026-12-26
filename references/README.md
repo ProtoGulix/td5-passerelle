@@ -2,7 +2,7 @@
 
 Ce dossier contient uniquement des **sous-modules Git** pointant vers des forks, sur le compte ProtoGulix, des projets de la communauté Td5. Chaque sous-module est figé sur le commit de la branche par défaut de l'amont au moment du fork (30/11/2026 ; 01/12/2026 pour Td5-Diagnostic-App).
 
-Ils servent à **consulter** : comprendre le protocole, comparer des trames, vérifier une conversion. **Seul du code sous licence MIT ou BSD peut en être repris, dans les conditions de [LICENCES-TIERS.md](../LICENCES-TIERS.md).** Notre code est réécrit à partir de la connaissance du protocole, documentée dans [docs/protocole-td5.md](../docs/protocole-td5.md), avec la source de chaque fait.
+Ils servent à **consulter** : comprendre le protocole, comparer des trames, vérifier une conversion. **Seul du code sous licence MIT ou BSD peut en être repris, dans les conditions de [LICENCES-TIERS.md](../LICENCES-TIERS.md).** Le reste de notre code est écrit à partir de la connaissance du protocole, documentée dans [docs/protocole-td5.md](../docs/protocole-td5.md), avec la source de chaque fait.
 
 Pour récupérer les sous-modules après un clonage simple :
 
