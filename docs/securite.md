@@ -12,6 +12,8 @@ En phase 1, les outils n'envoient **que** les trames suivantes au calculateur. T
 | `02 10 A0` | StartDiagnosticSession | [protocole-td5.md](protocole-td5.md#services) |
 | `02 27 01` | Demande de seed | [protocole-td5.md](protocole-td5.md#accès-sécurisé) |
 | `04 27 02 kk kk` | Envoi de la clé | [protocole-td5.md](protocole-td5.md#accès-sécurisé) |
+| `01 20` | StopDiagnosticSession, fin de session (ajoutée le 30/12/2026) | [protocole-td5.md](protocole-td5.md#fin-de-session) |
+| `01 82` | StopCommunication, ferme la liaison (ajoutée le 30/12/2026) | [protocole-td5.md](protocole-td5.md#fin-de-session) |
 | `02 21 09` | Lecture du régime | [protocole-td5.md](protocole-td5.md#données) |
 | `02 21 10` | Lecture de la tension batterie | [protocole-td5.md](protocole-td5.md#données) |
 | `02 21 1A` | Lecture des températures | [protocole-td5.md](protocole-td5.md#données) |
@@ -28,7 +30,7 @@ En phase 1, les outils n'envoient **que** les trames suivantes au calculateur. T
 | `02 21 3B` | Lecture des défauts (ajoutée le 30/11/2026) | [protocole-td5.md](protocole-td5.md#défauts) |
 | `05 23 a2 a1 a0 nn` | Lecture mémoire, outil Python seulement (ajoutée le 26/12/2026) : adresses `0x110000` à `0x13FFEF`, 64 ou 16 octets | [cartographie-nnn.md](cartographie-nnn.md#lire-et-sauvegarder-la-carto-en-place) |
 
-Toutes sont des lectures. La mémoire lue contient le VIN et le codage antidémarrage : elle n'est jamais écrite dans les traces. Les trames sont données sans leur somme de contrôle. L'ajout d'une trame à cette liste passe par une pull request qui documente sa source et son effet.
+Toutes sont des lectures ou des ouvertures et fermetures de session. La mémoire lue contient le VIN et le codage antidémarrage : elle n'est jamais écrite dans les traces. Les trames sont données sans leur somme de contrôle. L'ajout d'une trame à cette liste passe par une pull request qui documente sa source et son effet.
 
 ## Niveaux d'écriture
 

@@ -51,6 +51,13 @@ impl<P: PortK, J: Journal> Session<P, J> {
         Ok(())
     }
 
+    /// Ferme la session. Un refus ou une absence de réponse sont sans conséquence
+    /// (ils restent dans la trace) : rien ne dit qu'une session était ouverte.
+    pub fn fermer(&mut self) {
+        let _ = self.ligne.echanger(liste_blanche::STOP_DIAGNOSTIC_SESSION);
+        let _ = self.ligne.echanger(liste_blanche::STOP_COMMUNICATION);
+    }
+
     /// Envoie une requête de lecture de [`crate::donnees::requetes`] et renvoie la
     /// réponse, à décoder avec [`crate::donnees::mesures_de`].
     pub fn lire(&mut self, requete: &[u8]) -> Result<Reponse, Erreur> {

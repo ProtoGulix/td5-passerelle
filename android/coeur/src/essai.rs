@@ -12,6 +12,12 @@ use td5_protocole::{Erreur, Journal, LigneK, PortK, Session, donnees, liste_blan
 /// Essais d'ouverture, en alternant les deux méthodes d'impulsion.
 const ESSAIS_INIT: usize = 4;
 const PAUSE_ENTRE_ESSAIS_MS: u32 = 2000;
+/// Silence après un refus d'ouverture, au-delà des 5 s d'expiration d'une session
+/// inactive (docs/protocole-td5.md).
+const PAUSE_APRES_REFUS_MS: u32 = 6000;
+/// Attente supplémentaire avant la lecture de la vitesse, souvent sans réponse à
+/// 10 ms : Td5-Diagnostic-App espace ses requêtes d'au moins 55 ms.
+const ATTENTE_VITESSE_MS: u32 = 45;
 const PAUSE_ENTRE_CYCLES_MS: u32 = 50;
 /// Les défauts sont lus au premier cycle puis à cette période.
 const CYCLES_ENTRE_DEFAUTS: u32 = 60;
@@ -148,7 +154,15 @@ pub fn executer<P: PortEssai, S: Sortie>(
             return false;
         }
         if essai > 0 {
-            session.ligne.port.attendre_ms(PAUSE_ENTRE_ESSAIS_MS);
+            let refus = matches!(
+                meilleure,
+                Some(Erreur::ReponseNegative { service: 0x81, .. })
+            );
+            session.ligne.port.attendre_ms(if refus {
+                PAUSE_APRES_REFUS_MS
+            } else {
+                PAUSE_ENTRE_ESSAIS_MS
+            });
         }
         let methode = if essai % 2 == 0 {
             Impulsion::Octet
@@ -165,6 +179,11 @@ pub fn executer<P: PortEssai, S: Sortie>(
                 break;
             }
             Err(e) => {
+                // Session précédente restée ouverte, ou ouverture interrompue en route.
+                if matches!(e, Erreur::ReponseNegative { .. }) || session.seed().is_some() {
+                    session.fermer();
+                    tampon.vider(sortie);
+                }
                 sortie.ligne(&format!("Essai {} ({methode:?}) : {e}", essai + 1));
                 meilleure = Some(e);
                 // Ligne non alimentée, ou calculateur joint mais clé refusée :
@@ -190,6 +209,8 @@ pub fn executer<P: PortEssai, S: Sortie>(
         Mode::Defauts => defauts(&mut session, &tampon, sortie),
         Mode::Mesures => mesures(&mut session, &tampon, sortie),
     };
+    // Sans cela, le calculateur refuse l'ouverture suivante.
+    session.fermer();
     tampon.vider(sortie);
     reussi
 }
@@ -202,6 +223,10 @@ fn conseil(erreur: Erreur, seed_recu: bool) -> &'static str {
         }
         Erreur::ReponseNegative { service: 0x27, .. } => {
             "✗ Clé refusée : réimportez la table des clés."
+        }
+        Erreur::ReponseNegative { service: 0x81, .. } => {
+            "✗ Le calculateur refuse l'ouverture, sans doute une session encore ouverte. \
+             Si cela persiste, coupez le contact 10 s."
         }
         _ if seed_recu => "✗ Le calculateur répond mais la session échoue après le seed.",
         _ => {
@@ -310,6 +335,9 @@ fn mesures<P: PortK, S: Sortie>(
             if refus[i] >= MAX_REFUS || !sortie.continuer() {
                 continue;
             }
+            if *requete == liste_blanche::LECTURE_VITESSE {
+                session.ligne.port.attendre_ms(ATTENTE_VITESSE_MS);
+            }
             let resultat = session.lire(requete);
             tampon.vider(sortie);
             match resultat {
@@ -319,6 +347,15 @@ fn mesures<P: PortK, S: Sortie>(
                     reponses += 1;
                     for m in donnees::mesures_de(requete) {
                         if let Some(v) = m.decoder(reponse.octets()) {
+                            // Un capteur d'air extérieur absent se lit -50 °C (NNN de Defender).
+                            if m.ident == "air_exterieur" && v < -45.0 {
+                                let _ = writeln!(
+                                    tableau,
+                                    "{}\t{}\tabsent\t\t{}",
+                                    m.ident, m.nom, m.a_verifier
+                                );
+                                continue;
+                            }
                             let _ = writeln!(
                                 tableau,
                                 "{}\t{}\t{v:.*}\t{}\t{}",
@@ -487,6 +524,63 @@ mod tests {
         assert!(!executer(Muet, Mode::Compatibilite, cle, &mut r));
         assert_eq!(r.lignes.len(), 2, "un seul essai : {:?}", r.lignes);
         assert!(r.lignes[1].contains("hors de la voiture"));
+    }
+
+    /// Calculateur dont la session est restée ouverte : il refuse StartCommunication
+    /// tant qu'il n'a pas reçu StopCommunication.
+    struct DejaOuvert {
+        simule: PortSimule,
+        ferme: bool,
+        refus: Vec<u8>,
+    }
+
+    impl PortK for DejaOuvert {
+        fn ecrire(&mut self, octets: &[u8]) {
+            if octets == [0x01, 0x82, 0x83] {
+                self.ferme = true;
+            }
+            if !self.ferme && octets.first() == Some(&0x81) {
+                self.refus = [octets, &[0x03, 0x7F, 0x81, 0x10, 0x13]].concat();
+            } else {
+                self.simule.ecrire(octets);
+            }
+        }
+        fn lire(&mut self, tampon: &mut [u8]) -> usize {
+            if self.refus.is_empty() {
+                return self.simule.lire(tampon);
+            }
+            let n = tampon.len().min(self.refus.len());
+            tampon[..n].copy_from_slice(&self.refus[..n]);
+            self.refus.drain(..n);
+            n
+        }
+        fn vider_entree(&mut self) {
+            self.simule.vider_entree();
+        }
+        fn ligne_basse(&mut self, basse: bool) {
+            self.simule.ligne_basse(basse);
+        }
+        fn attendre_ms(&mut self, _: u32) {}
+    }
+
+    impl PortEssai for DejaOuvert {}
+
+    #[test]
+    fn session_restee_ouverte() {
+        let port = DejaOuvert {
+            simule: PortSimule::new(),
+            ferme: false,
+            refus: Vec::new(),
+        };
+        let mut r = Recueil::default();
+        assert!(
+            executer(port, Mode::Compatibilite, cle, &mut r),
+            "{:?}",
+            r.lignes
+        );
+        assert!(r.lignes[0].contains("code 10"), "{:?}", r.lignes);
+        // La session est refermée à la fin.
+        assert_eq!(r.trace.iter().filter(|e| e.hex == "01 82 83").count(), 2);
     }
 
     #[test]
