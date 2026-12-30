@@ -91,11 +91,10 @@ class MainActivity : Activity() {
     // --- Écran ---
 
     private fun construireEcran() {
-        val marge = (12 * resources.displayMetrics.density).toInt()
+        val marge = (16 * resources.displayMetrics.density).toInt()
         val colonne = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(marge, marge, marge, marge)
-            fitsSystemWindows = true
         }
         fun <T : View> ajouter(vue: T): T = vue.also { colonne.addView(it) }
         fun texte(taille: Float = 15f) = ajouter(TextView(this).apply {
@@ -103,11 +102,18 @@ class MainActivity : Activity() {
             setPadding(0, marge / 2, 0, marge / 2)
             setTextIsSelectable(true)
         })
-        fun bouton(libelle: String, action: () -> Unit) = ajouter(Button(this).apply {
+        fun bouton(libelle: String, action: () -> Unit) = Button(this).apply {
             text = libelle
             isAllCaps = false
             setOnClickListener { action() }
-        })
+        }.also {
+            val place = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+            place.topMargin = marge / 2
+            colonne.addView(it, place)
+        }
 
         etatCable = texte(17f)
         val autoriser = bouton("Autoriser le câble") { demanderPermission() }
@@ -123,7 +129,12 @@ class MainActivity : Activity() {
         tableau = texte().apply { typeface = Typeface.MONOSPACE }
         journal = texte(13f).apply { typeface = Typeface.MONOSPACE }
 
-        setContentView(ScrollView(this).apply { addView(colonne) })
+        // fitsSystemWindows remplace la marge de la vue qui le porte : il va sur le
+        // défilement, pas sur la colonne.
+        setContentView(ScrollView(this).apply {
+            fitsSystemWindows = true
+            addView(colonne)
+        })
     }
 
     private fun noter(texte: String) = runOnUiThread { journal.append("$texte\n") }
