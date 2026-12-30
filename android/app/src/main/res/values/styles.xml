@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Td5" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">#0F1214</item>
+        <item name="android:statusBarColor">#0F1214</item>
+        <item name="android:navigationBarColor">#171B1F</item>
+        <item name="android:colorAccent">#F2A30F</item>
+    </style>
+</resources>

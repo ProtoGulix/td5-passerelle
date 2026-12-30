@@ -9,10 +9,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.view.Gravity
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -20,11 +24,8 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
-import android.widget.CheckBox
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
+import android.widget.Toast
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
@@ -34,40 +35,58 @@ private const val DEMANDE_CLE = 1
 private const val VID_CH340 = 0x1A86
 private const val TAILLE_TABLE_CLES = 0x10000 * 2
 
-class MainActivity : Activity() {
+class MainActivity : Activity(), Actions {
     private lateinit var usb: UsbManager
-    private lateinit var etatCable: TextView
-    private lateinit var etatCle: TextView
-    private lateinit var tableau: TextView
-    private lateinit var journal: TextView
-    private lateinit var simulateur: CheckBox
-    private lateinit var actions: List<Button>
-    private lateinit var arreter: Button
-    private lateinit var trajet: Button
-    private lateinit var partager: Button
+    override lateinit var ui: Ui
+    private lateinit var contenu: FrameLayout
+    private lateinit var bandeau: View
+    private lateinit var barre: LinearLayout
+    private lateinit var ecrans: Map<Onglet, Ecran>
+    private var onglet = Onglet.CABLE
 
     private val arret = AtomicBoolean(false)
     private var enCours = false
-    private var derniereTrace: Uri? = null
 
     private val fichierCles get() = File(filesDir, "td5_cle.bin")
+    private val preferences get() = getSharedPreferences("reglages", MODE_PRIVATE)
+
+    override var simule = false
+        set(valeur) {
+            if (field == valeur) return
+            field = valeur
+            Validation.vider()
+            // Des valeurs de la voiture ne doivent pas passer pour simulées, ni l'inverse.
+            if (!Trajet.actif) Trajet.oublier()
+            // Après la fin de l'appui en cours sur l'interrupteur.
+            minuterie.post { actualiser() }
+        }
+
+    override var ecranAllume: Boolean
+        get() = preferences.getBoolean("ecran_allume", true)
+        set(valeur) {
+            preferences.edit().putBoolean("ecran_allume", valeur).apply()
+        }
 
     private val minuterie = Handler(Looper.getMainLooper())
-    private var trajetAffiche = false
     private val rafraichir = object : Runnable {
         override fun run() {
-            afficherTrajet()
+            actualiser()
             minuterie.postDelayed(this, 500)
         }
     }
 
     private val recepteur = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = afficherCable()
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == UsbManager.ACTION_USB_DEVICE_DETACHED) Validation.vider()
+            actualiser()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         usb = getSystemService(UsbManager::class.java)
+        ui = Ui(this)
+        simule = Trajet.actif && Trajet.simule
         construireEcran()
         val filtre = IntentFilter(ACTION_PERMISSION).apply {
             addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
@@ -78,12 +97,11 @@ class MainActivity : Activity() {
         } else {
             registerReceiver(recepteur, filtre)
         }
-        afficherCle()
+        aller(if (Trajet.actif) Onglet.TRAJET else Onglet.CABLE)
     }
 
     override fun onResume() {
         super.onResume()
-        afficherCable()
         minuterie.post(rafraichir)
     }
 
@@ -100,95 +118,115 @@ class MainActivity : Activity() {
 
     // --- Écran ---
 
-    private fun construireEcran() {
-        val marge = (16 * resources.displayMetrics.density).toInt()
-        val colonne = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(marge, marge, marge, marge)
-        }
-        fun <T : View> ajouter(vue: T): T = vue.also { colonne.addView(it) }
-        fun texte(taille: Float = 15f) = ajouter(TextView(this).apply {
-            textSize = taille
-            setPadding(0, marge / 2, 0, marge / 2)
-            setTextIsSelectable(true)
-        })
-        fun bouton(libelle: String, action: () -> Unit) = Button(this).apply {
-            text = libelle
-            isAllCaps = false
-            setOnClickListener { action() }
-        }.also {
-            val place = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            )
-            place.topMargin = marge / 2
-            colonne.addView(it, place)
-        }
-
-        etatCable = texte(17f)
-        val autoriser = bouton("Autoriser le câble") { demanderPermission() }
-        etatCle = texte()
-        val importer = bouton("Importer la table des clés") { choisirCle() }
-        simulateur = ajouter(CheckBox(this).apply { text = "Calculateur simulé (sans câble)" })
-        trajet = bouton("Démarrer l'enregistrement du trajet") { basculerTrajet() }
-        val test = bouton("Test de compatibilité") { lancer(Coeur.COMPATIBILITE) }
-        val defauts = bouton("Lire les défauts") { lancer(Coeur.DEFAUTS) }
-        arreter = bouton("Arrêter l'essai") { arret.set(true) }.apply { isEnabled = false }
-        partager = bouton("Partager la dernière trace") { partagerTrace() }.apply { isEnabled = false }
-        actions = listOf(autoriser, importer, test, defauts)
-        tableau = texte().apply { typeface = Typeface.MONOSPACE }
-        journal = texte(13f).apply { typeface = Typeface.MONOSPACE }
-
-        // fitsSystemWindows remplace la marge de la vue qui le porte : il va sur le
-        // défilement, pas sur la colonne.
-        setContentView(ScrollView(this).apply {
-            fitsSystemWindows = true
-            addView(colonne)
-        })
+    private fun construireEcran() = with(ui) {
+        ecrans = mapOf(
+            Onglet.CABLE to EcranCable(this@MainActivity),
+            Onglet.VALEURS to EcranValeurs(this@MainActivity),
+            Onglet.TRAJET to EcranTrajet(this@MainActivity),
+            Onglet.DEFAUTS to EcranDefauts(this@MainActivity),
+            Onglet.TRACES to EcranTraces(this@MainActivity),
+        )
+        bandeau = texte("MODE SIMULÉ : aucune donnée de la voiture", 14f, Teinte.FOND, titre).apply {
+            gravity = Gravity.CENTER
+            setBackgroundColor(Teinte.INFO)
+        }.marges(12, 8)
+        contenu = FrameLayout(context)
+        barre = ligne().apply { setBackgroundColor(Teinte.SURFACE) }
+        val racine = colonne(
+            bandeau.place(),
+            contenu.place(MATCH_PARENT, 0, 1f),
+            filet(),
+            barre.place(),
+        )
+        racine.setBackgroundColor(Teinte.FOND)
+        racine.fitsSystemWindows = true
+        window.setBackgroundDrawable(ColorDrawable(Teinte.FOND))
+        setContentView(racine)
     }
 
-    private fun noter(texte: String) = runOnUiThread { journal.append("$texte\n") }
+    private fun dessinerBarre() = with(ui) {
+        barre.removeAllViews()
+        Onglet.values().forEach { o ->
+            val couleur = if (o == onglet) Teinte.ACCENT else Teinte.DISCRET
+            val icone = ImageView(context).apply {
+                setImageResource(o.icone)
+                setColorFilter(couleur)
+            }
+            val case = colonne(
+                filet(if (o == onglet) Teinte.ACCENT else 0).apply { layoutParams.height = dp(3) },
+                icone.place(MATCH_PARENT, dp(22), haut = 9),
+                texte(o.libelle, 12f, couleur, if (o == onglet) gras else moyen)
+                    .apply { gravity = Gravity.CENTER }.place(haut = 4),
+            )
+            case.minimumHeight = dp(62)
+            case.contentDescription = o.libelle
+            case.setOnClickListener { aller(o) }
+            barre.addView(case.place(0, poids = 1f))
+        }
+    }
+
+    override fun aller(onglet: Onglet) {
+        this.onglet = onglet
+        val ecran = ecrans.getValue(onglet)
+        (ecran as? EcranTraces)?.relire()
+        contenu.removeAllViews()
+        contenu.addView(ecran.vue, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        dessinerBarre()
+        actualiser()
+    }
+
+    private fun actualiser() {
+        bandeau.visibility = if (simule) View.VISIBLE else View.GONE
+        ecrans.getValue(onglet).actualiser()
+        if (enCours || (ecranAllume && Trajet.actif)) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    private fun noter(texte: String) {
+        Trajet.noter(texte)
+    }
+
+    private fun message(texte: String) = runOnUiThread { Toast.makeText(this, texte, Toast.LENGTH_LONG).show() }
 
     // --- Câble ---
 
     private fun cable(): UsbDevice? = usb.cable()
 
-    private fun afficherCable() {
-        val cable = cable()
-        etatCable.text = when {
-            !packageManager.hasSystemFeature(PackageManager.FEATURE_USB_HOST) ->
-                "✗ Ce téléphone ne gère pas l'USB hôte (OTG)."
-            cable != null -> {
-                val droit = if (usb.hasPermission(cable)) "autorisé" else "à autoriser"
-                "✓ Câble FTDI détecté (${identifiant(cable)}), $droit"
-            }
-            usb.deviceList.values.any { it.vendorId == VID_CH340 } ->
-                "✗ Câble à puce CH340 détecté : il faut un câble FTDI FT232R."
-            usb.deviceList.isNotEmpty() ->
-                "✗ Périphérique USB non reconnu : " + usb.deviceList.values.joinToString { identifiant(it) }
-            else -> "Aucun câble détecté. Branchez-le avec l'adaptateur OTG."
-        }
-    }
+    override fun cableBranche() = cable() != null
+
+    override fun cableAutorise() = cable()?.let { usb.hasPermission(it) } == true
+
+    override fun identifiantCable() = cable()?.let { identifiant(it) }.orEmpty()
 
     private fun identifiant(d: UsbDevice) = "%04X:%04X".format(d.vendorId, d.productId)
 
-    private fun demanderPermission() {
-        val cable = cable() ?: return afficherCable()
-        if (usb.hasPermission(cable)) return afficherCable()
+    override fun autoriserCable() {
+        val cable = cable() ?: return
+        if (usb.hasPermission(cable)) return
         val drapeaux = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
         val retour = Intent(ACTION_PERMISSION).setPackage(packageName)
         usb.requestPermission(cable, PendingIntent.getBroadcast(this, 0, retour, drapeaux))
     }
 
+    /** Dit pourquoi le cordon manque ou ne convient pas. */
+    private fun messageCable() = message(
+        when {
+            usb.deviceList.values.any { it.vendorId == VID_CH340 } ->
+                "Câble à puce CH340 détecté : il faut un câble FTDI FT232R."
+            usb.deviceList.isNotEmpty() ->
+                "Périphérique USB non reconnu : " + usb.deviceList.values.joinToString { identifiant(it) }
+            else -> "Aucun câble détecté. Branchez-le avec l'adaptateur OTG."
+        },
+    )
+
     // --- Clé ---
 
-    private fun afficherCle() {
-        etatCle.text = if (fichierCles.length() == TAILLE_TABLE_CLES.toLong()) {
-            "✓ Table des clés importée"
-        } else {
-            "Table des clés absente (nécessaire sur le véhicule, voir android/README.md)"
-        }
-    }
+    override fun cleImportee() = fichierCles.length() == TAILLE_TABLE_CLES.toLong()
+
+    override fun importerCle() = choisirCle()
 
     private fun choisirCle() {
         val intention = Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -205,9 +243,9 @@ class MainActivity : Activity() {
         if (octets?.size == TAILLE_TABLE_CLES) {
             fichierCles.writeBytes(octets)
         } else {
-            noter("✗ Ce fichier n'est pas une table des clés (taille incorrecte).")
+            message("Ce fichier n'est pas une table des clés (taille incorrecte).")
         }
-        afficherCle()
+        actualiser()
     }
 
     private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
@@ -223,15 +261,12 @@ class MainActivity : Activity() {
 
     // --- Trajet ---
 
-    private fun basculerTrajet() {
-        if (Trajet.actif) return EnregistrementService.arreter(this)
-        val simule = simulateur.isChecked
+    override fun demarrerTrajet() {
+        if (Trajet.actif || enCours) return
         if (!simule) {
-            val cable = cable() ?: return noter("✗ Aucun câble FTDI 0403:6001 détecté.")
-            if (!usb.hasPermission(cable)) return demanderPermission()
-            if (fichierCles.length() != TAILLE_TABLE_CLES.toLong()) {
-                return noter("✗ Importez d'abord la table des clés.")
-            }
+            val cable = cable() ?: return messageCable()
+            if (!usb.hasPermission(cable)) return autoriserCable()
+            if (!cleImportee()) return message("Importez d'abord la table des clés.")
         }
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -241,51 +276,46 @@ class MainActivity : Activity() {
         EnregistrementService.demarrer(this, simule)
     }
 
-    private fun afficherTrajet() {
-        val actif = Trajet.actif
-        if (!actif && !trajetAffiche) return
-        if (enCours) return
-        trajet.text = if (actif) "Arrêter l'enregistrement" else "Démarrer l'enregistrement du trajet"
-        actions.forEach { it.isEnabled = !actif }
-        simulateur.isEnabled = !actif
-        tableau.text = Trajet.tableau
-        // Les dernières lignes d'abord : elles restent visibles sous le tableau.
-        journal.text = Trajet.journal().lines().asReversed().joinToString("\n")
-        derniereTrace = Trajet.trace
-        partager.isEnabled = !actif && derniereTrace != null
-        trajetAffiche = actif
-    }
+    override fun arreterTrajet() = EnregistrementService.arreter(this)
 
     // --- Essais ---
 
+    override fun enEssai() = enCours
+
+    override fun tester() {
+        if (!simule && !cableBranche()) return messageCable()
+        lancer(Coeur.COMPATIBILITE)
+    }
+
+    override fun lireDefauts() {
+        if (simule) return message("La lecture des défauts n'est pas simulée.")
+        if (!cableBranche()) return messageCable()
+        if (!cableAutorise()) return autoriserCable()
+        lancer(Coeur.DEFAUTS)
+    }
+
     private fun occupe(valeur: Boolean) {
         enCours = valeur
-        actions.forEach { it.isEnabled = !valeur }
-        trajet.isEnabled = !valeur
-        simulateur.isEnabled = !valeur
-        arreter.isEnabled = valeur
-        partager.isEnabled = !valeur && derniereTrace != null
-        if (valeur) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
     }
 
     private fun lancer(mode: Int) {
         if (enCours || Trajet.actif) return
-        val simule = simulateur.isChecked
-        journal.text = ""
-        tableau.text = ""
+        val simule = this.simule
+        if (mode == Coeur.COMPATIBILITE) Validation.vider()
         arret.set(false)
         occupe(true)
+        actualiser()
         thread(name = "essai") {
             try {
                 essai(mode, simule)
             } catch (e: Exception) {
                 noter("✗ ${e.message ?: e.javaClass.simpleName}")
+                message(e.message ?: e.javaClass.simpleName)
             } finally {
-                runOnUiThread { occupe(false) }
+                runOnUiThread {
+                    occupe(false)
+                    actualiser()
+                }
             }
         }
     }
@@ -305,25 +335,39 @@ class MainActivity : Activity() {
         if (!packageManager.hasSystemFeature(PackageManager.FEATURE_USB_HOST)) {
             return noter("✗ USB hôte (OTG) absent sur ce téléphone.")
         }
-        if (test) noter("✓ USB hôte (OTG)")
+        if (test) {
+            noter("✓ USB hôte (OTG)")
+            Validation.noter(Etape.USB)
+        }
         val cable = cable() ?: return noter("✗ Aucun câble FTDI 0403:6001 détecté.")
-        if (test) noter("✓ Câble détecté : ${identifiant(cable)} ${cable.productName.orEmpty()}")
+        if (test) {
+            noter("✓ Câble détecté : ${identifiant(cable)} ${cable.productName.orEmpty()}")
+            Validation.noter(Etape.CABLE)
+        }
         if (!usb.hasPermission(cable)) return noter("✗ Touchez « Autoriser le câble », puis recommencez.")
-        if (test) noter("✓ Accès USB autorisé")
+        if (test) {
+            noter("✓ Accès USB autorisé")
+            Validation.noter(Etape.ACCES)
+        }
 
         PortFtdi(usb, cable).use { port ->
             port.configurer()
             if (test) {
                 noter("✓ Port ouvert et réglé à ${PortFtdi.DEBIT_KLINE} bauds")
+                Validation.noter(Etape.PORT)
                 port.debit(PortFtdi.DEBIT_IMPULSION)
                 port.debit(PortFtdi.DEBIT_KLINE)
                 noter("✓ Débit d'impulsion (${PortFtdi.DEBIT_IMPULSION} bauds) accepté")
                 port.breakActif(true)
                 port.breakActif(false)
                 noter("✓ Break accepté")
-                noter("Durée d'une requête USB : %.1f ms".format(dureeRequete(port)))
+                Validation.noter(Etape.IMPULSION)
+                Validation.dureeRequete = "%.1f ms".format(dureeRequete(port))
+                Validation.noter(Etape.REQUETE)
+                noter("Durée d'une requête USB : ${Validation.dureeRequete}")
             }
-            if (fichierCles.length() != TAILLE_TABLE_CLES.toLong()) {
+            if (!cleImportee()) {
+                message("Importez la table des clés pour dialoguer avec le calculateur.")
                 noter("✗ Importez la table des clés pour dialoguer avec le calculateur.")
                 return
             }
@@ -345,32 +389,51 @@ class MainActivity : Activity() {
         TraceJsonl(this, suffixe, nomPort, puce).use { fichier ->
             val retour = object : Retour() {
                 override fun ligne(texte: String) {
+                    if (mode == Coeur.COMPATIBILITE) Validation.conseil = texte
                     noter(texte)
                 }
 
-                override fun tableau(texte: String) {
-                    runOnUiThread { this@MainActivity.tableau.text = texte }
-                }
+                override fun tableau(texte: String) = Unit
 
-                override fun trace(tMs: Long, sens: String, hex: String, etiquette: String, code: String) =
+                override fun defauts(texte: String) = Trajet.recevoirDefauts(texte)
+
+                override fun trace(tMs: Long, sens: String, hex: String, etiquette: String, code: String) {
+                    if (mode == Coeur.COMPATIBILITE) {
+                        // Un écho faux arrête le test ; tout autre retour prouve que la ligne répond.
+                        if (code == "echo_incorrect") {
+                            Validation.noter(Etape.ECHO, Pas.ECHEC)
+                        } else if (sens == "rx" || code.isNotEmpty()) {
+                            Validation.noter(Etape.ECHO)
+                        }
+                    }
                     fichier.echange(tMs, sens, hex, etiquette, code)
+                }
 
                 override fun continuer() = !arret.get()
             }
             val reussi = Coeur.executer(mode, port, cles, retour)
+            if (mode == Coeur.COMPATIBILITE) {
+                if (reussi) {
+                    Validation.noter(Etape.SESSION)
+                } else if (Validation.de(Etape.ECHO) != Pas.ECHEC) {
+                    Validation.noter(Etape.SESSION, Pas.ECHEC)
+                }
+            } else if (!reussi) {
+                message("Lecture des défauts non aboutie, voir la trace.")
+            }
             noter(if (reussi) "✓ Essai réussi" else "Essai terminé sans dialogue complet avec le calculateur")
             noter("Trace : Téléchargements/Td5/${fichier.nom}")
-            runOnUiThread { derniereTrace = fichier.uri }
         }
     }
 
     // --- Trace ---
 
-    private fun partagerTrace() {
-        val uri = derniereTrace ?: return
+    override fun traces() = lireTraces(this)
+
+    override fun partager(trace: FichierTrace) {
         val envoi = Intent(Intent.ACTION_SEND)
             .setType("application/octet-stream")
-            .putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_STREAM, trace.uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(envoi, "Partager la trace"))
     }

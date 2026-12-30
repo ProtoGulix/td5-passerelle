@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use td5_protocole::defauts::Etat;
+use td5_protocole::defauts::{CarteDefauts, Etat};
 use td5_protocole::{Erreur, Journal, LigneK, PortK, Session, donnees, liste_blanche};
 
 /// Essais d'ouverture, en alternant les deux méthodes d'impulsion.
@@ -57,8 +57,11 @@ pub struct Echange {
 /// Destinataire des résultats d'un essai.
 pub trait Sortie {
     fn ligne(&mut self, texte: &str);
-    /// Tableau des mesures, remplacé à chaque cycle.
+    /// Mesures, remplacées à chaque cycle : une ligne d'en-tête, puis
+    /// `identifiant⇥nom⇥valeur⇥unité⇥réserve`.
     fn tableau(&mut self, texte: &str);
+    /// Défauts, remplacés à chaque lecture : `code⇥état⇥libellé⇥réserve`.
+    fn defauts(&mut self, texte: &str);
     fn trace(&mut self, echange: &Echange);
     fn continuer(&mut self) -> bool;
 }
@@ -222,6 +225,7 @@ fn defauts<P: PortK, S: Sortie>(
         }
     };
     sortie.ligne(&format!("{} défaut(s) signalé(s)", carte.nombre()));
+    sortie.defauts(&liste_defauts(&carte));
     for d in carte.defauts() {
         let etat = match d.etat {
             Etat::Memorise => "mémorisé",
@@ -239,6 +243,33 @@ fn defauts<P: PortK, S: Sortie>(
         sortie.ligne(&ligne);
     }
     true
+}
+
+/// Carte des défauts sous la forme attendue par [`Sortie::defauts`].
+fn liste_defauts(carte: &CarteDefauts) -> String {
+    let mut liste = String::new();
+    for d in carte.defauts() {
+        let etat = match d.etat {
+            Etat::Memorise => "memorise",
+            Etat::Present => "present",
+            Etat::Inconnu => "inconnu",
+        };
+        let mut reserve = d.a_verifier.to_string();
+        if d.octet <= 6 {
+            if !reserve.is_empty() {
+                reserve.push_str(" ; ");
+            }
+            reserve.push_str("libellé peu fiable sur NNN");
+        }
+        let _ = writeln!(
+            liste,
+            "{:02}-{}\t{etat}\t{}\t{reserve}",
+            d.octet,
+            d.bit,
+            d.libelle.unwrap_or("Aucune source ne décrit ce défaut"),
+        );
+    }
+    liste
 }
 
 /// Requêtes de lecture de la liste blanche (service 21), défauts mis à part.
@@ -267,6 +298,7 @@ fn mesures<P: PortK, S: Sortie>(
             match resultat {
                 Ok(carte) if carte_connue != Some(carte) => {
                     sortie.ligne(&format!("{} défaut(s) signalé(s)", carte.nombre()));
+                    sortie.defauts(&liste_defauts(&carte));
                     carte_connue = Some(carte);
                 }
                 Ok(_) => {}
@@ -289,10 +321,12 @@ fn mesures<P: PortK, S: Sortie>(
                         if let Some(v) = m.decoder(reponse.octets()) {
                             let _ = writeln!(
                                 tableau,
-                                "{} : {v:.*} {}",
+                                "{}\t{}\t{v:.*}\t{}\t{}",
+                                m.ident,
                                 m.nom,
                                 usize::from(m.decimales),
-                                m.unite
+                                m.unite,
+                                m.a_verifier
                             );
                         }
                     }
@@ -349,6 +383,7 @@ mod tests {
         fn trace(&mut self, echange: &Echange) {
             self.trace.push(echange.clone());
         }
+        fn defauts(&mut self, _: &str) {}
         fn continuer(&mut self) -> bool {
             self.appels += 1;
             self.appels < 200
@@ -402,6 +437,21 @@ mod tests {
             r.lignes
         );
         assert!(r.tableaux[0].contains("749"), "{}", r.tableaux[0]);
+        // Format relu par l'application : cinq champs par mesure.
+        for ligne in r.tableaux[0].lines().skip(1) {
+            assert_eq!(ligne.split('\t').count(), 5, "{ligne}");
+        }
+    }
+
+    #[test]
+    fn liste_des_defauts() {
+        let mut octets = [0; td5_protocole::defauts::TAILLE_CARTE];
+        octets[0] = 0x40; // 01-7
+        let liste = liste_defauts(&CarteDefauts { octets });
+        let champs: Vec<_> = liste.trim_end_matches('\n').split('\t').collect();
+        assert_eq!(champs.len(), 4, "{liste}");
+        assert_eq!((champs[0], champs[1]), ("01-7", "memorise"));
+        assert!(champs[3].contains("NNN"), "{liste}");
     }
 
     #[test]
