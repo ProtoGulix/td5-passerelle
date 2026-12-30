@@ -1,0 +1,379 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Essais en lecture seule : ouverture de session, défauts, mesures.
+
+use std::cell::RefCell;
+use std::fmt::Write as _;
+use std::rc::Rc;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use td5_protocole::defauts::Etat;
+use td5_protocole::{Erreur, Journal, LigneK, PortK, Session, donnees};
+
+/// Essais d'ouverture, en alternant les deux méthodes d'impulsion.
+const ESSAIS_INIT: usize = 4;
+const PAUSE_ENTRE_ESSAIS_MS: u32 = 2000;
+const PAUSE_ENTRE_CYCLES_MS: u32 = 300;
+const MAX_ERREURS: u32 = 5;
+/// Taille de la table des clés : une clé de 2 octets par seed de 16 bits.
+pub const TAILLE_TABLE_CLES: usize = 0x1_0000 * 2;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    /// Ouvre la session puis s'arrête.
+    Compatibilite,
+    Defauts,
+    /// Mesures en boucle jusqu'à l'arrêt demandé.
+    Mesures,
+}
+
+/// Méthode de l'impulsion basse d'initialisation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Impulsion {
+    /// Octet 0x00 à 360 bauds : durée tenue par la puce FTDI.
+    Octet,
+    /// État « break » : durée tenue par le téléphone.
+    Break,
+}
+
+/// Port K-line dont la méthode d'impulsion est réglable.
+pub trait PortEssai: PortK {
+    fn impulsion(&mut self, _methode: Impulsion) {}
+}
+
+/// Une ligne de trace (traces/FORMAT.md).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Echange {
+    pub t_ms: i64,
+    pub sens: &'static str,
+    pub hex: String,
+    pub etiquette: String,
+    pub code: &'static str,
+}
+
+/// Destinataire des résultats d'un essai.
+pub trait Sortie {
+    fn ligne(&mut self, texte: &str);
+    /// Tableau des mesures, remplacé à chaque cycle.
+    fn tableau(&mut self, texte: &str);
+    fn trace(&mut self, echange: &Echange);
+    fn continuer(&mut self) -> bool;
+}
+
+#[derive(Clone, Default)]
+struct Tampon(Rc<RefCell<Vec<Echange>>>);
+
+pub fn hexa(octets: &[u8]) -> String {
+    let mut s = String::new();
+    for (i, o) in octets.iter().enumerate() {
+        let _ = write!(s, "{}{o:02X}", if i > 0 { " " } else { "" });
+    }
+    s
+}
+
+impl Tampon {
+    fn ajouter(&self, sens: &'static str, octets: &[u8], etiquette: String, code: &'static str) {
+        let t_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as i64);
+        self.0.borrow_mut().push(Echange {
+            t_ms,
+            sens,
+            hex: hexa(octets),
+            etiquette,
+            code,
+        });
+    }
+
+    fn vider(&self, sortie: &mut impl Sortie) {
+        for e in self.0.borrow_mut().drain(..) {
+            sortie.trace(&e);
+        }
+    }
+}
+
+impl Journal for Tampon {
+    fn tx(&mut self, trame: &[u8], etiquette: &'static str) {
+        self.ajouter("tx", trame, etiquette.into(), "");
+    }
+    fn rx(&mut self, trame: &[u8], etiquette: &'static str) {
+        self.ajouter("rx", trame, format!("Réponse : {etiquette}"), "");
+    }
+    fn info(&mut self, message: &'static str) {
+        self.ajouter("info", &[], message.into(), "");
+    }
+    fn erreur(&mut self, erreur: &Erreur, etiquette: &'static str, octets: &[u8]) {
+        let code = match erreur {
+            Erreur::EchoIncorrect => "echo_incorrect",
+            Erreur::PasDeReponse => "pas_de_reponse",
+            Erreur::ReponseInvalide => "reponse_invalide",
+            Erreur::ReponseIncomplete => "reponse_incomplete",
+            Erreur::SommeFausse => "somme_fausse",
+            Erreur::ServiceInattendu => "service_inattendu",
+            Erreur::TrameInterdite | Erreur::ReponseNegative { .. } => "",
+        };
+        self.ajouter("erreur", octets, format!("{erreur} ({etiquette})"), code);
+    }
+}
+
+/// Clé lue dans la table importée (clé du seed `s` aux octets `2s` et `2s+1`).
+pub fn cle_de(table: &[u8], seed: u16) -> u16 {
+    let i = usize::from(seed) * 2;
+    match table.get(i..i + 2) {
+        Some(o) => u16::from_be_bytes([o[0], o[1]]),
+        None => 0,
+    }
+}
+
+/// Déroule un essai. Renvoie `true` s'il a réussi.
+pub fn executer<P: PortEssai, S: Sortie>(
+    port: P,
+    mode: Mode,
+    generer_cle: impl Fn(u16) -> u16,
+    sortie: &mut S,
+) -> bool {
+    let tampon = Tampon::default();
+    let mut session = Session::new(LigneK::avec_journal(port, tampon.clone()));
+
+    let mut ouverte = false;
+    let mut meilleure = None;
+    for essai in 0..ESSAIS_INIT {
+        if !sortie.continuer() {
+            return false;
+        }
+        if essai > 0 {
+            session.ligne.port.attendre_ms(PAUSE_ENTRE_ESSAIS_MS);
+        }
+        let methode = if essai % 2 == 0 {
+            Impulsion::Octet
+        } else {
+            Impulsion::Break
+        };
+        session.ligne.port.impulsion(methode);
+        let resultat = session.ouvrir(&generer_cle);
+        tampon.vider(sortie);
+        match resultat {
+            Ok(()) => {
+                sortie.ligne(&format!("✓ Session ouverte (impulsion : {methode:?})"));
+                ouverte = true;
+                break;
+            }
+            Err(e) => {
+                sortie.ligne(&format!("Essai {} ({methode:?}) : {e}", essai + 1));
+                meilleure = Some(e);
+                // Calculateur joint mais clé refusée : insister ne sert à rien.
+                if matches!(e, Erreur::ReponseNegative { service: 0x27, .. }) {
+                    break;
+                }
+            }
+        }
+    }
+    if !ouverte {
+        if let Some(e) = meilleure {
+            sortie.ligne(conseil(e, session.seed().is_some()));
+        }
+        return false;
+    }
+
+    let reussi = match mode {
+        Mode::Compatibilite => true,
+        Mode::Defauts => defauts(&mut session, &tampon, sortie),
+        Mode::Mesures => mesures(&mut session, &tampon, sortie),
+    };
+    tampon.vider(sortie);
+    reussi
+}
+
+fn conseil(erreur: Erreur, seed_recu: bool) -> &'static str {
+    match erreur {
+        Erreur::EchoIncorrect => {
+            "✗ Pas d'écho : le câble doit être alimenté en 12 V (branché sur la prise OBD)."
+        }
+        Erreur::ReponseNegative { service: 0x27, .. } => {
+            "✗ Clé refusée : réimportez la table des clés."
+        }
+        _ if seed_recu => "✗ Le calculateur répond mais la session échoue après le seed.",
+        _ => {
+            "✗ Écho correct mais pas de session : contact mis ? Sinon, coupez-le 10 s et recommencez."
+        }
+    }
+}
+
+fn defauts<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    tampon: &Tampon,
+    sortie: &mut S,
+) -> bool {
+    let resultat = session.lire_defauts();
+    tampon.vider(sortie);
+    let carte = match resultat {
+        Ok(c) => c,
+        Err(e) => {
+            sortie.ligne(&format!("✗ Lecture des défauts : {e}"));
+            return false;
+        }
+    };
+    sortie.ligne(&format!("{} défaut(s) signalé(s)", carte.nombre()));
+    for d in carte.defauts() {
+        let etat = match d.etat {
+            Etat::Memorise => "mémorisé",
+            Etat::Present => "présent",
+            Etat::Inconnu => "état inconnu",
+        };
+        let libelle = d.libelle.unwrap_or("défaut non décrit par les sources");
+        let mut ligne = format!("{:02}-{}  {etat}  {libelle}", d.octet, d.bit);
+        if !d.a_verifier.is_empty() {
+            let _ = write!(ligne, "  (à vérifier : {})", d.a_verifier);
+        }
+        if d.octet <= 6 {
+            ligne.push_str("  (NNN : libellé 1-x à 6-x peu fiable)");
+        }
+        sortie.ligne(&ligne);
+    }
+    true
+}
+
+fn mesures<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    tampon: &Tampon,
+    sortie: &mut S,
+) -> bool {
+    let mut refusees: Vec<[u8; 3]> = Vec::new();
+    let mut erreurs = 0;
+    let mut cycles = 0u32;
+    while sortie.continuer() {
+        let mut tableau = String::new();
+        for requete in donnees::requetes() {
+            if refusees.contains(&requete) || !sortie.continuer() {
+                continue;
+            }
+            let resultat = session.lire(&requete);
+            tampon.vider(sortie);
+            match resultat {
+                Ok(reponse) => {
+                    erreurs = 0;
+                    for m in donnees::mesures_de(&requete) {
+                        if let Some(v) = m.decoder(reponse.octets()) {
+                            let _ = writeln!(
+                                tableau,
+                                "{} : {v:.*} {}",
+                                m.nom,
+                                usize::from(m.decimales),
+                                m.unite
+                            );
+                        }
+                    }
+                }
+                Err(e @ Erreur::ReponseNegative { .. }) => {
+                    sortie.ligne(&format!("Requête {} ignorée : {e}", hexa(&requete)));
+                    refusees.push(requete);
+                }
+                Err(e) => {
+                    erreurs += 1;
+                    sortie.ligne(&format!("{} : {e}", hexa(&requete)));
+                    if erreurs >= MAX_ERREURS {
+                        sortie.ligne("✗ Session perdue.");
+                        return false;
+                    }
+                }
+            }
+        }
+        cycles += 1;
+        sortie.tableau(&format!("Cycle {cycles}\n{tableau}"));
+        session.ligne.port.attendre_ms(PAUSE_ENTRE_CYCLES_MS);
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use td5_protocole::simulateur::{CLE, PortSimule, SEED};
+
+    impl PortEssai for PortSimule {}
+
+    #[derive(Default)]
+    struct Recueil {
+        lignes: Vec<String>,
+        tableaux: Vec<String>,
+        trace: Vec<Echange>,
+        appels: u32,
+    }
+
+    impl Sortie for Recueil {
+        fn ligne(&mut self, texte: &str) {
+            self.lignes.push(texte.into());
+        }
+        fn tableau(&mut self, texte: &str) {
+            self.tableaux.push(texte.into());
+        }
+        fn trace(&mut self, echange: &Echange) {
+            self.trace.push(echange.clone());
+        }
+        fn continuer(&mut self) -> bool {
+            self.appels += 1;
+            self.appels < 40
+        }
+    }
+
+    fn cle(seed: u16) -> u16 {
+        if seed == SEED { CLE } else { 0 }
+    }
+
+    #[test]
+    fn compatibilite() {
+        let mut r = Recueil::default();
+        assert!(
+            executer(PortSimule::new(), Mode::Compatibilite, cle, &mut r),
+            "{:?}",
+            r.lignes
+        );
+        assert!(
+            r.trace
+                .iter()
+                .any(|e| e.sens == "tx" && e.hex == "81 13 F7 81 0C")
+        );
+    }
+
+    /// Le simulateur ne répond pas à la lecture des défauts : l'essai doit le dire.
+    #[test]
+    fn defauts_refuses() {
+        let mut r = Recueil::default();
+        assert!(!executer(PortSimule::new(), Mode::Defauts, cle, &mut r));
+        assert!(
+            r.lignes.last().unwrap().contains("code 11"),
+            "{:?}",
+            r.lignes
+        );
+    }
+
+    #[test]
+    fn mesures_en_boucle() {
+        let mut r = Recueil::default();
+        assert!(
+            executer(PortSimule::new(), Mode::Mesures, cle, &mut r),
+            "{:?}",
+            r.lignes
+        );
+        assert!(r.tableaux[0].contains("749"), "{}", r.tableaux[0]);
+    }
+
+    #[test]
+    fn cle_refusee() {
+        let mut r = Recueil::default();
+        assert!(!executer(
+            PortSimule::new(),
+            Mode::Compatibilite,
+            |_| 0,
+            &mut r
+        ));
+        assert!(r.lignes.last().unwrap().contains("✗"));
+    }
+
+    #[test]
+    fn table_de_cles() {
+        let mut table = vec![0u8; TAILLE_TABLE_CLES];
+        table[usize::from(SEED) * 2..][..2].copy_from_slice(&CLE.to_be_bytes());
+        assert_eq!(cle_de(&table, SEED), CLE);
+        assert_eq!(cle_de(&[], SEED), 0);
+    }
+}

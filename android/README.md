@@ -1,0 +1,55 @@
+# Application Android
+
+Application de test du cœur Td5 sur téléphone, **en lecture seule** : détection du câble KKL, test de compatibilité, lecture des défauts et des valeurs. Elle s'appuie sur [td5-protocole](../firmware/td5-protocole/) (Rust), et pilote le câble par les API USB hôte d'Android, sans root.
+
+Rien n'a encore été essayé sur téléphone avec le câble ni sur le véhicule.
+
+## Matériel
+
+* Téléphone Android 10 ou plus, avec USB hôte (OTG).
+* Câble KKL 409.1 à puce **FTDI FT232R** (`0403:6001`) et adaptateur OTG.
+
+## Compiler
+
+| Outil | Version |
+| --- | --- |
+| JDK | 17 ou plus |
+| SDK Android | plateforme 35, build-tools 35.0.0 |
+| NDK | 28.2.13676358 |
+| Rust | stable 1.85 ou plus, cibles `aarch64-linux-android` et `armv7-linux-androideabi` |
+
+```
+sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"
+rustup target add aarch64-linux-android armv7-linux-androideabi
+export ANDROID_HOME=/chemin/du/sdk
+cd android
+./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Gradle compile lui-même le cœur Rust avec le clang du NDK. Les tests du cœur tournent sur PC : `cargo test` dans `android/coeur`.
+
+## Table des clés
+
+L'algorithme de clé n'est ni dans le dépôt ni dans l'APK ([LICENCES-TIERS.md](../LICENCES-TIERS.md)). L'application importe une table (seed → clé, 128 Kio) calculée sur votre PC avec votre générateur local (`python -m td5 installer-cle`) :
+
+```
+python android/table_cle.py
+adb push $HOME/td5/td5_cle.bin /sdcard/Download/
+```
+
+Puis, dans l'application : « Importer la table des clés ».
+
+## Essai
+
+1. Cocher « Calculateur simulé » et lancer « Lire les valeurs » : vérifie l'application et le cœur, sans câble.
+2. Décocher, brancher le câble sur le téléphone et sur la prise OBD, contact mis.
+3. « Autoriser le câble », puis « Test de compatibilité ».
+4. « Lire les défauts », à comparer avec `python -m td5 defauts` sur PC.
+
+N'ayez aucun autre outil de diagnostic branché. Chaque essai écrit une trace dans `Téléchargements/Td5/`, au [format du projet](../traces/FORMAT.md).
+
+## Limites
+
+* Une trace ne contient ni VIN ni mémoire : l'application n'envoie que la liste blanche de lecture.
+* La réserve « capteur de température ambiante » des codes NNN 4-3, 6-3 et 24-7 de l'outil Python n'est pas reprise.

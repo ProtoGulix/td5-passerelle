@@ -11,6 +11,7 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 
 ### Ajouté
 
+- Application Android de test (`android/`), en lecture seule : détection du câble KKL FTDI, test de compatibilité, défauts et valeurs par le cœur `td5-protocole`. Essayée sur calculateur simulé (tests du cœur) seulement, pas sur téléphone.
 - Sauvegarde de la carto par la prise OBD, en lecture seule : commandes `td5 sauvegarder-carto` et `td5 comparer-carto`, lecture mémoire `05 23` bornée dans la liste blanche, contenu lu exclu des traces. Essayée sur simulateur seulement.
 - Sous Windows, l'initialisation rapide alterne entre l'octet à 360 bauds et l'état « break ».
 - Premier essai sur véhicule : procédure Windows (`docs/premier-essai-windows.md`), commande `td5 installer-cle` (générateur de clé produit hors du dépôt depuis td5keygen), ouverture de session retentée trois fois, messages de dépannage, libellés de défauts douteux sur NNN signalés.

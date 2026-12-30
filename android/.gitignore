@@ -1,0 +1,7 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+/coeur/target/
+*.apk
+td5_cle*

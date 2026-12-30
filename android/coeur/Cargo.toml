@@ -1,0 +1,19 @@
+[package]
+name = "td5-android"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Liaison entre l'application Android et td5-protocole (lecture seule)"
+publish = false
+
+[lib]
+name = "td5_android"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+td5-protocole = { path = "../../firmware/td5-protocole" }
+jni = "0.21"
+
+[profile.release]
+strip = true
+lto = true
