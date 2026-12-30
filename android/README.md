@@ -49,6 +49,16 @@ Puis, dans l'application : « Importer la table des clés ».
 
 N'ayez aucun autre outil de diagnostic branché. Chaque essai écrit une trace dans `Téléchargements/Td5/`, au [format du projet](../traces/FORMAT.md).
 
+## Enregistrer un trajet
+
+1. Charger le téléphone avant : l'OTG occupe la prise. Dans les réglages Android de l'application, mettre la batterie sur « Non restreint ».
+2. Brancher le cordon, choisir d'ouvrir Td5 Passerelle « toujours » pour ce câble.
+3. À l'arrêt, contact mis : « Test de compatibilité ».
+4. « Démarrer l'enregistrement du trajet », attendre que les valeurs défilent, puis ne plus toucher le téléphone.
+5. À l'arrivée : « Arrêter l'enregistrement ».
+
+L'enregistrement continue écran éteint, lit toutes les requêtes de la liste blanche et reprend après une perte de session ou de cordon. La trace est écrite au fil de l'eau dans `Téléchargements/Td5/`. Elle contient les seeds et clés échangés : ne pas la publier telle quelle.
+
 ## Limites
 
 * Une trace ne contient ni VIN ni mémoire : l'application n'envoie que la liste blanche de lecture.

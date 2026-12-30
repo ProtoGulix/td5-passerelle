@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package fr.protogulix.td5
 
+import android.Manifest
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -15,9 +15,9 @@ import android.hardware.usb.UsbManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
-import android.provider.MediaStore
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
@@ -25,13 +25,7 @@ import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import org.json.JSONObject
 import java.io.File
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.OffsetDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
@@ -49,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var simulateur: CheckBox
     private lateinit var actions: List<Button>
     private lateinit var arreter: Button
+    private lateinit var trajet: Button
     private lateinit var partager: Button
 
     private val arret = AtomicBoolean(false)
@@ -56,6 +51,15 @@ class MainActivity : Activity() {
     private var derniereTrace: Uri? = null
 
     private val fichierCles get() = File(filesDir, "td5_cle.bin")
+
+    private val minuterie = Handler(Looper.getMainLooper())
+    private var trajetAffiche = false
+    private val rafraichir = object : Runnable {
+        override fun run() {
+            afficherTrajet()
+            minuterie.postDelayed(this, 500)
+        }
+    }
 
     private val recepteur = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = afficherCable()
@@ -80,6 +84,12 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         afficherCable()
+        minuterie.post(rafraichir)
+    }
+
+    override fun onPause() {
+        minuterie.removeCallbacks(rafraichir)
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -120,12 +130,12 @@ class MainActivity : Activity() {
         etatCle = texte()
         val importer = bouton("Importer la table des clés") { choisirCle() }
         simulateur = ajouter(CheckBox(this).apply { text = "Calculateur simulé (sans câble)" })
+        trajet = bouton("Démarrer l'enregistrement du trajet") { basculerTrajet() }
         val test = bouton("Test de compatibilité") { lancer(Coeur.COMPATIBILITE) }
         val defauts = bouton("Lire les défauts") { lancer(Coeur.DEFAUTS) }
-        val valeurs = bouton("Lire les valeurs") { lancer(Coeur.MESURES) }
-        arreter = bouton("Arrêter") { arret.set(true) }.apply { isEnabled = false }
+        arreter = bouton("Arrêter l'essai") { arret.set(true) }.apply { isEnabled = false }
         partager = bouton("Partager la dernière trace") { partagerTrace() }.apply { isEnabled = false }
-        actions = listOf(autoriser, importer, test, defauts, valeurs)
+        actions = listOf(autoriser, importer, test, defauts)
         tableau = texte().apply { typeface = Typeface.MONOSPACE }
         journal = texte(13f).apply { typeface = Typeface.MONOSPACE }
 
@@ -141,9 +151,7 @@ class MainActivity : Activity() {
 
     // --- Câble ---
 
-    private fun cable(): UsbDevice? = usb.deviceList.values.firstOrNull {
-        it.vendorId == PortFtdi.VID_FTDI && it.productId == PortFtdi.PID_FT232
-    }
+    private fun cable(): UsbDevice? = usb.cable()
 
     private fun afficherCable() {
         val cable = cable()
@@ -213,11 +221,47 @@ class MainActivity : Activity() {
         return sortie.toByteArray()
     }
 
+    // --- Trajet ---
+
+    private fun basculerTrajet() {
+        if (Trajet.actif) return EnregistrementService.arreter(this)
+        val simule = simulateur.isChecked
+        if (!simule) {
+            val cable = cable() ?: return noter("✗ Aucun câble FTDI 0403:6001 détecté.")
+            if (!usb.hasPermission(cable)) return demanderPermission()
+            if (fichierCles.length() != TAILLE_TABLE_CLES.toLong()) {
+                return noter("✗ Importez d'abord la table des clés.")
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
+        }
+        EnregistrementService.demarrer(this, simule)
+    }
+
+    private fun afficherTrajet() {
+        val actif = Trajet.actif
+        if (!actif && !trajetAffiche) return
+        if (enCours) return
+        trajet.text = if (actif) "Arrêter l'enregistrement" else "Démarrer l'enregistrement du trajet"
+        actions.forEach { it.isEnabled = !actif }
+        simulateur.isEnabled = !actif
+        tableau.text = Trajet.tableau
+        // Les dernières lignes d'abord : elles restent visibles sous le tableau.
+        journal.text = Trajet.journal().lines().asReversed().joinToString("\n")
+        derniereTrace = Trajet.trace
+        partager.isEnabled = !actif && derniereTrace != null
+        trajetAffiche = actif
+    }
+
     // --- Essais ---
 
     private fun occupe(valeur: Boolean) {
         enCours = valeur
         actions.forEach { it.isEnabled = !valeur }
+        trajet.isEnabled = !valeur
         simulateur.isEnabled = !valeur
         arreter.isEnabled = valeur
         partager.isEnabled = !valeur && derniereTrace != null
@@ -229,7 +273,7 @@ class MainActivity : Activity() {
     }
 
     private fun lancer(mode: Int) {
-        if (enCours) return
+        if (enCours || Trajet.actif) return
         val simule = simulateur.isChecked
         journal.text = ""
         tableau.text = ""
@@ -296,21 +340,9 @@ class MainActivity : Activity() {
     }
 
     private fun executer(mode: Int, port: PortFtdi?, nomPort: String, puce: String) {
-        val nom = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss")) +
-            "_android_" + listOf("test", "defauts", "mesures")[mode] + ".jsonl"
-        val fichier = File(filesDir, nom)
+        val suffixe = listOf("test", "defauts")[mode]
         val cles = if (port == null) ByteArray(0) else fichierCles.readBytes()
-        fichier.bufferedWriter().use { ecriture ->
-            fun ligneJson(objet: JSONObject) {
-                ecriture.write(objet.toString())
-                ecriture.write("\n")
-                ecriture.flush()
-            }
-            ligneJson(
-                JSONObject().put("meta", true).put("format", "1").put("outil", "td5-android")
-                    .put("version_outil", "0.1.0").put("port", nomPort).put("puce_usb", puce)
-                    .put("ecu", JSONObject.NULL),
-            )
+        TraceJsonl(this, suffixe, nomPort, puce).use { fichier ->
             val retour = object : Retour() {
                 override fun ligne(texte: String) {
                     noter(texte)
@@ -320,38 +352,19 @@ class MainActivity : Activity() {
                     runOnUiThread { this@MainActivity.tableau.text = texte }
                 }
 
-                override fun trace(tMs: Long, sens: String, hex: String, etiquette: String, code: String) {
-                    val t = OffsetDateTime.ofInstant(Instant.ofEpochMilli(tMs), ZoneId.systemDefault())
-                        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSxxx"))
-                    val objet = JSONObject().put("t", t).put("sens", sens).put("hex", hex)
-                        .put("etiquette", etiquette)
-                    if (code.isNotEmpty()) objet.put("code", code)
-                    ligneJson(objet)
-                }
+                override fun trace(tMs: Long, sens: String, hex: String, etiquette: String, code: String) =
+                    fichier.echange(tMs, sens, hex, etiquette, code)
 
                 override fun continuer() = !arret.get()
             }
             val reussi = Coeur.executer(mode, port, cles, retour)
             noter(if (reussi) "✓ Essai réussi" else "Essai terminé sans dialogue complet avec le calculateur")
+            noter("Trace : Téléchargements/Td5/${fichier.nom}")
+            runOnUiThread { derniereTrace = fichier.uri }
         }
-        publier(fichier)
     }
 
     // --- Trace ---
-
-    /** Copie la trace dans Téléchargements/Td5. */
-    private fun publier(fichier: File) {
-        val valeurs = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, fichier.name)
-            put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
-            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Td5")
-        }
-        val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, valeurs)
-            ?: return noter("✗ Trace non copiée dans Téléchargements.")
-        contentResolver.openOutputStream(uri)?.use { sortie -> fichier.inputStream().use { it.copyTo(sortie) } }
-        noter("Trace : Téléchargements/Td5/${fichier.name}")
-        runOnUiThread { derniereTrace = uri }
-    }
 
     private fun partagerTrace() {
         val uri = derniereTrace ?: return

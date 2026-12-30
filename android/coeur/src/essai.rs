@@ -7,12 +7,16 @@ use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use td5_protocole::defauts::Etat;
-use td5_protocole::{Erreur, Journal, LigneK, PortK, Session, donnees};
+use td5_protocole::{Erreur, Journal, LigneK, PortK, Session, donnees, liste_blanche};
 
 /// Essais d'ouverture, en alternant les deux méthodes d'impulsion.
 const ESSAIS_INIT: usize = 4;
 const PAUSE_ENTRE_ESSAIS_MS: u32 = 2000;
-const PAUSE_ENTRE_CYCLES_MS: u32 = 300;
+const PAUSE_ENTRE_CYCLES_MS: u32 = 50;
+/// Les défauts sont lus au premier cycle puis à cette période.
+const CYCLES_ENTRE_DEFAUTS: u32 = 60;
+/// Réponses négatives après lesquelles une requête n'est plus envoyée.
+const MAX_REFUS: u32 = 3;
 const MAX_ERREURS: u32 = 5;
 /// Taille de la table des clés : une clé de 2 octets par seed de 16 bits.
 pub const TAILLE_TABLE_CLES: usize = 0x1_0000 * 2;
@@ -22,7 +26,7 @@ pub enum Mode {
     /// Ouvre la session puis s'arrête.
     Compatibilite,
     Defauts,
-    /// Mesures en boucle jusqu'à l'arrêt demandé.
+    /// Toutes les lectures autorisées, en boucle jusqu'à l'arrêt demandé.
     Mesures,
 }
 
@@ -237,26 +241,51 @@ fn defauts<P: PortK, S: Sortie>(
     true
 }
 
+/// Requêtes de lecture de la liste blanche (service 21), défauts mis à part.
+pub fn lectures() -> impl Iterator<Item = &'static [u8]> {
+    liste_blanche::TRAMES_FIXES
+        .iter()
+        .map(|(trame, _)| *trame)
+        .filter(|t| t.len() == 3 && t[1] == 0x21 && *t != liste_blanche::LECTURE_DEFAUTS)
+}
+
 fn mesures<P: PortK, S: Sortie>(
     session: &mut Session<P, Tampon>,
     tampon: &Tampon,
     sortie: &mut S,
 ) -> bool {
-    let mut refusees: Vec<[u8; 3]> = Vec::new();
+    let requetes: Vec<&[u8]> = lectures().collect();
+    let mut refus = vec![0u32; requetes.len()];
     let mut erreurs = 0;
     let mut cycles = 0u32;
+    let mut reponses = 0u32;
+    let mut carte_connue = None;
     while sortie.continuer() {
+        if cycles.is_multiple_of(CYCLES_ENTRE_DEFAUTS) {
+            let resultat = session.lire_defauts();
+            tampon.vider(sortie);
+            match resultat {
+                Ok(carte) if carte_connue != Some(carte) => {
+                    sortie.ligne(&format!("{} défaut(s) signalé(s)", carte.nombre()));
+                    carte_connue = Some(carte);
+                }
+                Ok(_) => {}
+                Err(e) => sortie.ligne(&format!("Lecture des défauts : {e}")),
+            }
+        }
         let mut tableau = String::new();
-        for requete in donnees::requetes() {
-            if refusees.contains(&requete) || !sortie.continuer() {
+        for (i, requete) in requetes.iter().enumerate() {
+            if refus[i] >= MAX_REFUS || !sortie.continuer() {
                 continue;
             }
-            let resultat = session.lire(&requete);
+            let resultat = session.lire(requete);
             tampon.vider(sortie);
             match resultat {
                 Ok(reponse) => {
                     erreurs = 0;
-                    for m in donnees::mesures_de(&requete) {
+                    refus[i] = 0;
+                    reponses += 1;
+                    for m in donnees::mesures_de(requete) {
                         if let Some(v) = m.decoder(reponse.octets()) {
                             let _ = writeln!(
                                 tableau,
@@ -269,12 +298,14 @@ fn mesures<P: PortK, S: Sortie>(
                     }
                 }
                 Err(e @ Erreur::ReponseNegative { .. }) => {
-                    sortie.ligne(&format!("Requête {} ignorée : {e}", hexa(&requete)));
-                    refusees.push(requete);
+                    refus[i] += 1;
+                    if refus[i] == MAX_REFUS {
+                        sortie.ligne(&format!("Requête {} abandonnée : {e}", hexa(requete)));
+                    }
                 }
                 Err(e) => {
                     erreurs += 1;
-                    sortie.ligne(&format!("{} : {e}", hexa(&requete)));
+                    sortie.ligne(&format!("{} : {e}", hexa(requete)));
                     if erreurs >= MAX_ERREURS {
                         sortie.ligne("✗ Session perdue.");
                         return false;
@@ -282,8 +313,12 @@ fn mesures<P: PortK, S: Sortie>(
                 }
             }
         }
+        if refus.iter().all(|&n| n >= MAX_REFUS) {
+            sortie.ligne("✗ Toutes les lectures sont refusées.");
+            return false;
+        }
         cycles += 1;
-        sortie.tableau(&format!("Cycle {cycles}\n{tableau}"));
+        sortie.tableau(&format!("Cycle {cycles}, {reponses} réponses\n{tableau}"));
         session.ligne.port.attendre_ms(PAUSE_ENTRE_CYCLES_MS);
     }
     true
@@ -316,7 +351,7 @@ mod tests {
         }
         fn continuer(&mut self) -> bool {
             self.appels += 1;
-            self.appels < 40
+            self.appels < 200
         }
     }
 
@@ -349,6 +384,13 @@ mod tests {
             "{:?}",
             r.lignes
         );
+    }
+
+    #[test]
+    fn lectures_autorisees() {
+        let l: Vec<_> = lectures().collect();
+        assert_eq!(l.len(), 13);
+        assert!(donnees::requetes().all(|r| l.contains(&&r[..])));
     }
 
     #[test]
