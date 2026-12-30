@@ -160,8 +160,12 @@ pub fn executer<P: PortEssai, S: Sortie>(
             Err(e) => {
                 sortie.ligne(&format!("Essai {} ({methode:?}) : {e}", essai + 1));
                 meilleure = Some(e);
-                // Calculateur joint mais clé refusée : insister ne sert à rien.
-                if matches!(e, Erreur::ReponseNegative { service: 0x27, .. }) {
+                // Ligne non alimentée, ou calculateur joint mais clé refusée :
+                // insister ne sert à rien.
+                if matches!(
+                    e,
+                    Erreur::EchoIncorrect | Erreur::ReponseNegative { service: 0x27, .. }
+                ) {
                     break;
                 }
             }
@@ -186,7 +190,8 @@ pub fn executer<P: PortEssai, S: Sortie>(
 fn conseil(erreur: Erreur, seed_recu: bool) -> &'static str {
     match erreur {
         Erreur::EchoIncorrect => {
-            "✗ Pas d'écho : le câble doit être alimenté en 12 V (branché sur la prise OBD)."
+            "Pas d'écho K-line. C'est normal hors de la voiture : le cordon a besoin du 12 V \
+             de la prise OBD. Ce résultat ne dit pas que le cordon est incompatible."
         }
         Erreur::ReponseNegative { service: 0x27, .. } => {
             "✗ Clé refusée : réimportez la table des clés."
@@ -367,6 +372,29 @@ mod tests {
             &mut r
         ));
         assert!(r.lignes.last().unwrap().contains("✗"));
+    }
+
+    /// Port muet : un cordon sans 12 V ne renvoie pas d'écho.
+    struct Muet;
+
+    impl PortK for Muet {
+        fn ecrire(&mut self, _: &[u8]) {}
+        fn lire(&mut self, _: &mut [u8]) -> usize {
+            0
+        }
+        fn vider_entree(&mut self) {}
+        fn ligne_basse(&mut self, _: bool) {}
+        fn attendre_ms(&mut self, _: u32) {}
+    }
+
+    impl PortEssai for Muet {}
+
+    #[test]
+    fn sans_12v() {
+        let mut r = Recueil::default();
+        assert!(!executer(Muet, Mode::Compatibilite, cle, &mut r));
+        assert_eq!(r.lignes.len(), 2, "un seul essai : {:?}", r.lignes);
+        assert!(r.lignes[1].contains("hors de la voiture"));
     }
 
     #[test]

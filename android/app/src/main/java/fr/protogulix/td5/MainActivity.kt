@@ -321,7 +321,7 @@ class MainActivity : Activity() {
                 override fun continuer() = !arret.get()
             }
             val reussi = Coeur.executer(mode, port, cles, retour)
-            noter(if (reussi) "✓ Essai réussi" else "Essai terminé sans succès")
+            noter(if (reussi) "✓ Essai réussi" else "Essai terminé sans dialogue complet avec le calculateur")
         }
         publier(fichier)
     }
