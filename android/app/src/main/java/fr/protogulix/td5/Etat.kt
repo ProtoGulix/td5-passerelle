@@ -16,6 +16,9 @@ data class Mesure(val id: String, val nom: String, val valeur: String, val unite
 
 data class Defaut(val code: String, val etat: String, val libelle: String, val reserve: String)
 
+/** Carto annoncée par le calculateur ; `famille` et `moteur` vides si le code est inconnu. */
+data class Carto(val programme: String, val carburant: String, val homologation: String, val famille: String, val moteur: String)
+
 enum class Pas { ATTENTE, OK, ECHEC }
 
 /** Étapes de la validation du câble, dans l'ordre. */
@@ -33,6 +36,13 @@ object Validation {
     private val pas = java.util.concurrent.ConcurrentHashMap<Etape, Pas>()
     /** Explication donnée par le cœur quand la session ne s'ouvre pas. */
     @Volatile var conseil = ""
+    /** `null` tant qu'aucun test ne l'a lue. */
+    @Volatile var carto: Carto? = null
+
+    fun recevoirCarto(texte: String) {
+        val c = texte.split('\t')
+        if (c.size == 5) carto = Carto(c[0], c[1], c[2], c[3], c[4])
+    }
 
     fun de(etape: Etape) = pas[etape] ?: Pas.ATTENTE
     fun noter(etape: Etape, valeur: Pas = Pas.OK) {
@@ -42,6 +52,7 @@ object Validation {
     fun vider() {
         pas.clear()
         conseil = ""
+        carto = null
     }
 }
 

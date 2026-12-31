@@ -239,7 +239,8 @@ class EcranCable(a: Actions) : Ecran(a) {
         else -> Validation.de(e)
     }
 
-    override fun empreinte(): Any = listOf(Etape.values().map { etat(it) }, a.cleImportee(), Validation.conseil)
+    override fun empreinte(): Any =
+        listOf(Etape.values().map { etat(it) }, a.cleImportee(), Validation.conseil, Validation.carto)
 
     private fun teinte(p: Pas) = when (p) {
         Pas.OK -> Teinte.BON
@@ -283,6 +284,25 @@ class EcranCable(a: Actions) : Ecran(a) {
         )
     }
 
+    /** Ce que la carto annonce ; le moteur monté, lui, se lit sur le bloc. */
+    private fun carto(c: Carto) {
+        ajouter(ui.rubrique("Carto annoncée par le calculateur"))
+        val moteur = if (c.moteur.isEmpty()) "Code inconnu" else "Prévue pour un ${c.moteur}"
+        ajouter(
+            ui.colonne(
+                ui.texte(moteur, 22f, police = ui.gras),
+                ui.texte(c.famille.ifEmpty { "Véhicule non reconnu" }),
+                ui.texte("${c.carburant} · ${c.programme} · ${c.homologation}", 15f, Teinte.DISCRET, ui.console),
+            ),
+            6,
+        )
+        note(
+            "Un nom, pas un contrôle : une carto modifiée garde celui de sa base. " +
+                "Le moteur monté se lit sur le bloc, côté échappement : numéro commençant par " +
+                "10P à 14P (EU2) ou 15P à 19P (EU3).",
+        )
+    }
+
     override fun dessiner() = with(ui) {
         corps.removeAllViews()
         val cordon = etat(Etape.CABLE)
@@ -307,6 +327,7 @@ class EcranCable(a: Actions) : Ecran(a) {
                 if (a.cleImportee()) null else ({ a.importerCle() }),
             ),
         )
+        Validation.carto?.let { carto(it) }
         if (!a.simule && echec() && Validation.conseil.isNotEmpty()) note(Validation.conseil.removePrefix("✗ "))
     }
 }

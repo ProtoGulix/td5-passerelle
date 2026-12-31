@@ -458,6 +458,8 @@ class MainActivity : Activity(), Actions {
 
                 override fun defauts(texte: String) = Trajet.recevoirDefauts(texte)
 
+                override fun carto(texte: String) = Validation.recevoirCarto(texte)
+
                 override fun trace(tMs: Long, sens: String, hex: String, etiquette: String, code: String) {
                     if (mode == Coeur.COMPATIBILITE) {
                         // Un écho faux arrête le test ; tout autre retour prouve que la ligne répond.

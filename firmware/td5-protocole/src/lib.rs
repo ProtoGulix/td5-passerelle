@@ -15,6 +15,7 @@
 
 pub mod defauts;
 pub mod donnees;
+pub mod identite;
 pub mod ligne_k;
 pub mod liste_blanche;
 pub mod session;

@@ -5,6 +5,7 @@
 //! StartCommunication, StartDiagnosticSession, demande de seed, envoi de la clé.
 
 use crate::defauts::CarteDefauts;
+use crate::identite::Identite;
 use crate::ligne_k::{Erreur, Journal, LigneK, PortK, Reponse};
 use crate::liste_blanche;
 
@@ -62,6 +63,12 @@ impl<P: PortK, J: Journal> Session<P, J> {
     /// réponse, à décoder avec [`crate::donnees::mesures_de`].
     pub fn lire(&mut self, requete: &[u8]) -> Result<Reponse, Erreur> {
         self.ligne.echanger(requete)
+    }
+
+    /// Lit le nom de la cartographie annoncé par le calculateur (`02 21 32`).
+    pub fn lire_identite(&mut self) -> Result<Identite, Erreur> {
+        let reponse = self.ligne.echanger(liste_blanche::LECTURE_CARTO)?;
+        Identite::depuis_reponse(reponse.octets()).ok_or(Erreur::ReponseInvalide)
     }
 
     /// Lit la carte des défauts (`02 21 3B`).

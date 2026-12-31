@@ -142,6 +142,10 @@ impl Sortie for SortieJava<'_, '_> {
         self.texte("defauts", texte);
     }
 
+    fn carto(&mut self, texte: &str) {
+        self.texte("carto", texte);
+    }
+
     fn trace(&mut self, e: &Echange) {
         let mut env = self.env.borrow_mut();
         let _ = env.with_local_frame(8, |env| -> jni::errors::Result<()> {

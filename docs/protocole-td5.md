@@ -75,7 +75,13 @@ Réponses relevées sur un calculateur de banc, d'après `TD5EcuEmulatorMM/TD5Ec
 
 L'émulateur ne répond pas à `02 21 1B`, `02 21 21`, `02 21 40`, `02 21 37`, `02 21 38` ni `02 21 45`. Ces réponses alimentent le profil `emulateur` du simulateur de `tools/python`.
 
-Hors liste blanche, connues des sources mais non utilisées : `02 21 20` (envoyée par l'émulateur et LRDuinoTD5 avant les lectures d'injection, rôle inconnu), `02 21 1E` (contacteurs : frein, embrayage, régulateur, contact ; carte de bits décodée par Td5-Diagnostic-App), `02 21 36` (relais : pompe, préchauffage, ventilateur, voyant moteur ; idem), `02 21 32` (nom de cartographie), `02 1A 87` (VIN), `02 1A 9A` (type d'ECU), et les commandes `03 30 …` / `03 31 …` (tests d'actionneurs). Td5-Diagnostic-App espace ses requêtes d'au moins 55 ms et envoie `02 3E 01` pour maintenir la session.
+Hors liste blanche, connues des sources mais non utilisées : `02 21 20` (envoyée par l'émulateur et LRDuinoTD5 avant les lectures d'injection, rôle inconnu), `02 21 1E` (contacteurs : frein, embrayage, régulateur, contact ; carte de bits décodée par Td5-Diagnostic-App), `02 21 36` (relais : pompe, préchauffage, ventilateur, voyant moteur ; idem), `02 1A 87` (VIN), `02 1A 9A` (type d'ECU), et les commandes `03 30 …` / `03 31 …` (tests d'actionneurs). Td5-Diagnostic-App espace ses requêtes d'au moins 55 ms et envoie `02 3E 01` pour maintenir la session.
+
+## Nom de la cartographie
+
+Requête `02 21 32`, lecture dans la session ouverte, sans autre changement. Réponse attendue : `16 61 32`, puis 8 caractères de variante programme, 8 de variante carburant, 4 d'homologation et la somme. Sources : `Ekaitza_Itzali/main_menu.py` (`get_setting`), `Td5-Diagnostic-App/Firmware/Td5_Diagnostic/td5_provider.cpp` (`readEcuIdentity`) ; `TD5Tester` et `Td5OpenDiag-android` envoient la même requête. **Pas encore observée par ce projet sur un calculateur.**
+
+Le code carburant désigne le véhicule et la norme (`sthle` : Defender manuel Europe EU2), d'après `td5mapVariants.cpp` de Td5MapEditor. Ce nom ne dit ni si le contenu a été modifié, ni quel moteur est monté. Le numéro du moteur, frappé sur le bloc côté échappement ([manuel d'atelier](https://workshop-manuals.com/landrover/defendertd5/introduction/location_of_identification_numbers/)), commence par 10P à 14P en EU2 et 15P à 19P en EU3 ([td5inside](https://www.td5inside.pt/en/tech-info)).
 
 ## Défauts
 

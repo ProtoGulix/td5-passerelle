@@ -11,6 +11,7 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 
 ### Ajouté
 
+- Application Android : le test du câble lit le nom de la carto (`02 21 32`, lecture seule) et affiche le véhicule et le moteur (10P ou 15P) pour lesquels elle est prévue. Essayé sur simulateur seulement.
 - Application Android de test (`android/`), en lecture seule : détection du câble KKL FTDI, test de compatibilité, défauts et valeurs par le cœur `td5-protocole`. Essayée sur calculateur simulé (tests du cœur) seulement, pas sur téléphone.
 - Sauvegarde de la carto par la prise OBD, en lecture seule : commandes `td5 sauvegarder-carto` et `td5 comparer-carto`, lecture mémoire `05 23` bornée dans la liste blanche, contenu lu exclu des traces. Essayée sur simulateur seulement.
 - Sous Windows, l'initialisation rapide alterne entre l'octet à 360 bauds et l'état « break ».

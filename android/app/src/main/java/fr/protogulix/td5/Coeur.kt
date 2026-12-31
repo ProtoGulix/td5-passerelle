@@ -20,6 +20,8 @@ abstract class Retour {
     abstract fun ligne(texte: String)
     abstract fun tableau(texte: String)
     abstract fun defauts(texte: String)
+    /** Nom de la carto, lu pendant le test du câble. */
+    open fun carto(texte: String) = Unit
     abstract fun trace(tMs: Long, sens: String, hex: String, etiquette: String, code: String)
     abstract fun continuer(): Boolean
 }

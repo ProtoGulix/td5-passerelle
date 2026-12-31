@@ -28,6 +28,9 @@ pub const LECTURE_EGR_ADMISSION: &[u8] = &[0x02, 0x21, 0x45];
 /// Lecture des défauts : ajoutée le 30/11/2026, lecture seule (docs/securite.md).
 pub const LECTURE_DEFAUTS: &[u8] = &[0x02, 0x21, 0x3B];
 
+/// Nom de la cartographie : ajoutée le 31/12/2026, lecture seule (docs/securite.md).
+pub const LECTURE_CARTO: &[u8] = &[0x02, 0x21, 0x32];
+
 /// Trames fixes autorisées et leur étiquette.
 pub const TRAMES_FIXES: &[(&[u8], &str)] = &[
     (START_COMMUNICATION, "StartCommunication"),
@@ -55,6 +58,7 @@ pub const TRAMES_FIXES: &[(&[u8], &str)] = &[
     (LECTURE_WASTEGATE, "Lecture wastegate"),
     (LECTURE_EGR_ADMISSION, "Lecture volet d'admission EGR"),
     (LECTURE_DEFAUTS, "Lecture des défauts"),
+    (LECTURE_CARTO, "Lecture du nom de la cartographie"),
 ];
 
 /// Préfixe de l'envoi de clé : `04 27 02` suivi de 2 octets de clé.

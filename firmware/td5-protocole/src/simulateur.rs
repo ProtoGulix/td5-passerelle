@@ -46,6 +46,8 @@ const REPONSES: &[(&[u8], &[u8])] = &[
         ],
     ),
     (&[0x21, 0x23], &[0x61, 0x23, 0x27, 0x70, 0x27, 0x45]),
+    // Réponse composée d'après le format des sources, pas relevée sur un calculateur.
+    (&[0x21, 0x32], b"\x61\x32sttlp009sthle0220000"),
 ];
 
 const TAILLE_ENTREE: usize = 2 * TAILLE_MAX;

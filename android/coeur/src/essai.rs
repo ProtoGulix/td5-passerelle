@@ -68,6 +68,9 @@ pub trait Sortie {
     fn tableau(&mut self, texte: &str);
     /// Défauts, remplacés à chaque lecture : `code⇥état⇥libellé⇥réserve`.
     fn defauts(&mut self, texte: &str);
+    /// Carto annoncée : `programme⇥carburant⇥homologation⇥famille⇥moteur prévu`,
+    /// les deux derniers vides si le code est inconnu.
+    fn carto(&mut self, texte: &str);
     fn trace(&mut self, echange: &Echange);
     fn continuer(&mut self) -> bool;
 }
@@ -205,7 +208,10 @@ pub fn executer<P: PortEssai, S: Sortie>(
     }
 
     let reussi = match mode {
-        Mode::Compatibilite => true,
+        Mode::Compatibilite => {
+            carto(&mut session, &tampon, sortie);
+            true
+        }
         Mode::Defauts => defauts(&mut session, &tampon, sortie),
         Mode::Mesures => mesures(&mut session, &tampon, sortie),
     };
@@ -232,6 +238,24 @@ fn conseil(erreur: Erreur, seed_recu: bool) -> &'static str {
         _ => {
             "✗ Écho correct mais pas de session : contact mis ? Sinon, coupez-le 10 s et recommencez."
         }
+    }
+}
+
+/// Nom de la carto. Un échec n'invalide pas le test du câble.
+fn carto<P: PortK, S: Sortie>(session: &mut Session<P, Tampon>, tampon: &Tampon, sortie: &mut S) {
+    session.ligne.port.attendre_ms(ATTENTE_LECTURE_FRAGILE_MS);
+    let resultat = session.lire_identite();
+    tampon.vider(sortie);
+    match resultat {
+        Ok(i) => sortie.carto(&format!(
+            "{}\t{}\t{}\t{}\t{}",
+            i.programme(),
+            i.carburant(),
+            i.homologation(),
+            i.famille().unwrap_or(""),
+            i.moteur_prevu().unwrap_or(""),
+        )),
+        Err(e) => sortie.ligne(&format!("Nom de la carto non lu : {e}")),
     }
 }
 
@@ -297,12 +321,17 @@ fn liste_defauts(carte: &CarteDefauts) -> String {
     liste
 }
 
-/// Requêtes de lecture de la liste blanche (service 21), défauts mis à part.
+/// Requêtes de mesure de la liste blanche (service 21) : ni défauts ni nom de carto.
 pub fn lectures() -> impl Iterator<Item = &'static [u8]> {
     liste_blanche::TRAMES_FIXES
         .iter()
         .map(|(trame, _)| *trame)
-        .filter(|t| t.len() == 3 && t[1] == 0x21 && *t != liste_blanche::LECTURE_DEFAUTS)
+        .filter(|t| {
+            t.len() == 3
+                && t[1] == 0x21
+                && *t != liste_blanche::LECTURE_DEFAUTS
+                && *t != liste_blanche::LECTURE_CARTO
+        })
 }
 
 fn mesures<P: PortK, S: Sortie>(
@@ -412,6 +441,7 @@ mod tests {
     struct Recueil {
         lignes: Vec<String>,
         tableaux: Vec<String>,
+        cartos: Vec<String>,
         trace: Vec<Echange>,
         appels: u32,
     }
@@ -427,6 +457,9 @@ mod tests {
             self.trace.push(echange.clone());
         }
         fn defauts(&mut self, _: &str) {}
+        fn carto(&mut self, texte: &str) {
+            self.cartos.push(texte.into());
+        }
         fn continuer(&mut self) -> bool {
             self.appels += 1;
             self.appels < 200
@@ -449,6 +482,10 @@ mod tests {
             r.trace
                 .iter()
                 .any(|e| e.sens == "tx" && e.hex == "81 13 F7 81 0C")
+        );
+        assert_eq!(
+            r.cartos,
+            ["sttlp009\tsthle022\t0000\tDefender, boîte manuelle, Europe, EU2\t10P"]
         );
     }
 
