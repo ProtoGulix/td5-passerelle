@@ -3,20 +3,27 @@ package fr.protogulix.td5
 
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.BaseAdapter
+import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.ScrollView
 
 /** Ce que les écrans demandent à l'activité. */
 interface Actions {
     val ui: Ui
     var simule: Boolean
     var ecranAllume: Boolean
+    var seuils: Seuils
     fun enEssai(): Boolean
     fun cableBranche(): Boolean
     fun cableAutorise(): Boolean
-    fun identifiantCable(): String
+    fun usbHote(): Boolean
     fun cleImportee(): Boolean
+    fun version(): String
     fun autoriserCable()
     fun importerCle()
     fun tester()
@@ -24,524 +31,571 @@ interface Actions {
     fun demarrerTrajet()
     fun arreterTrajet()
     fun traces(): List<FichierTrace>
-    fun partager(trace: FichierTrace)
-    fun aller(onglet: Onglet)
+    fun partager(traces: List<FichierTrace>)
+    fun renommer(trace: FichierTrace, nom: String)
+    fun supprimer(traces: List<FichierTrace>)
+    fun ouvrirDepot()
+    fun aller(page: Page)
+    fun retour()
+    fun actualiser()
 }
 
-enum class Onglet(val libelle: String, val icone: Int) {
-    CABLE("Câble", R.drawable.nav_cable),
-    VALEURS("Valeurs", R.drawable.nav_valeurs),
-    TRAJET("Trajet", R.drawable.nav_trajet),
-    DEFAUTS("Défauts", R.drawable.nav_defauts),
-    TRACES("Traces", R.drawable.nav_traces),
+/** Les cinq premières pages sont les onglets, parcourus aussi par balayage. */
+enum class Page(val libelle: String, val icone: Int) {
+    CABLE("Câble", R.drawable.ic_plug),
+    VALEURS("Valeurs", R.drawable.ic_rpm),
+    TRAJET("Trajet", R.drawable.ic_trip),
+    DEFAUTS("Défauts", R.drawable.ic_warn),
+    TRACES("Traces", R.drawable.ic_file),
+    PARAMETRES("Paramètres", R.drawable.ic_gear),
+    REFERENCES("Références", R.drawable.ic_book);
+
+    val onglet get() = ordinal <= TRACES.ordinal
 }
+
+/** Titre, précision et couleur du bandeau. */
+data class Bandeau(val titre: String, val detail: String = "", val couleur: Int = Teinte.SOMBRE)
 
 /**
- * Un écran : un titre, un voyant, un contenu reconstruit quand les données
+ * Un écran : un bandeau d'état, un contenu reconstruit quand les données
  * changent, et des commandes fixes en bas (un appui n'est pas interrompu).
  */
-abstract class Ecran(protected val a: Actions, private val nom: String) {
+abstract class Ecran(protected val a: Actions) {
     protected val ui = a.ui
-    private val voyant = ui.colonne()
     protected val corps = ui.colonne()
-    protected val pied = ui.colonne()
+    protected val pied = ui.ligne()
+    private val tete = ui.ligne()
     private var vu: Any? = null
+    protected open val retour = false
 
     val vue: View by lazy {
         with(ui) {
-            val entete = ligne(
-                texte(nom, 26f, police = titre).place(0, poids = 1f),
-                voyant.place(WRAP_CONTENT),
-            ).marges(16, 14)
-            val defilement = android.widget.ScrollView(context).apply {
-                addView(corps.marges(16, 12))
-            }
-            colonne(
-                entete.place(),
-                filet(),
-                defilement.place(MATCH_PARENT, 0, 1f),
-                pied.apply { setPadding(dp(16), 0, dp(16), dp(10)) }.place(),
-            )
+            colonne(tete.place(), contenu().place(MATCH_PARENT, 0, 1f), pied.place())
         }
     }
 
+    /** Par défaut le corps défile. */
+    protected open fun contenu(): View = with(ui) {
+        ScrollView(context).apply {
+            isFillViewport = true
+            addView(corps.apply { setPadding(dp(12), 0, dp(12), dp(8)) })
+        }
+    }
+
+    protected abstract fun bandeau(): Bandeau
     /** Ce dont dépend l'affichage ; tant que rien ne change, rien n'est reconstruit. */
     protected abstract fun empreinte(): Any
     protected abstract fun dessiner()
     protected open fun commandes() {}
-    protected abstract fun voyant(): Pair<String, Int>?
 
     fun actualiser() {
         commandes()
-        val e = listOf(empreinte(), voyant())
+        val b = bandeau()
+        val e = listOf(b, empreinte())
         if (e == vu) return
         vu = e
-        voyant.removeAllViews()
-        voyant()?.let { (libelle, couleur) -> voyant.addView(ui.etat(libelle, couleur)) }
-        corps.removeAllViews()
+        dessinerBandeau(b)
         dessiner()
     }
 
-    protected fun ajouter(vue: View, haut: Int = 10) {
+    private fun dessinerBandeau(b: Bandeau) = with(ui) {
+        fun touche(icone: Int, nom: String, action: () -> Unit) = FrameLayout(context).apply {
+            contentDescription = nom
+            addView(icone(icone, Teinte.FOND), FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER))
+            setOnClickListener { action() }
+        }.place(dp(56), dp(56))
+        tete.removeAllViews()
+        tete.setBackgroundColor(b.couleur)
+        tete.minimumHeight = dp(72)
+        tete.setPadding(dp(if (retour) 4 else 16), dp(6), dp(if (retour) 16 else 4), dp(6))
+        if (retour) tete.addView(touche(R.drawable.ic_back, "Retour") { a.retour() })
+        val titres = colonne(texte(b.titre.uppercase(), 22f, Teinte.FOND, gras))
+        if (b.detail.isNotEmpty()) titres.addView(texte(b.detail, 15f, Teinte.FOND).place(haut = 4))
+        tete.addView(titres.place(0, poids = 1f))
+        if (!retour) tete.addView(touche(R.drawable.ic_gear, "Paramètres") { a.aller(Page.PARAMETRES) })
+    }
+
+    protected fun commander(vararg boutons: Bouton) = with(ui) {
+        pied.setPadding(dp(12), dp(8), dp(12), dp(10))
+        boutons.forEachIndexed { i, b -> pied.addView(b.vue.place(0, MATCH_PARENT, 1f, gauche = if (i > 0) 10 else 0)) }
+    }
+
+    protected fun ajouter(vue: View, haut: Int = 0) {
         with(ui) { corps.addView(vue.place(haut = haut)) }
     }
 
-    protected fun note(contenu: String) = ajouter(
-        ui.texte(contenu, 13f, Teinte.DISCRET).apply { setLineSpacing(0f, 1.2f) },
+    protected fun note(contenu: String, haut: Int = 10) = ajouter(
+        ui.texte(contenu, 15f, Teinte.DISCRET).apply { setLineSpacing(0f, 1.2f) },
+        haut,
     )
 
-    /** Grille à filets, deux cases par rangée. */
+    /** Grille de cases, deux par rangée. */
     protected fun grille(cases: List<View>) = with(ui) {
         colonne().apply {
-            setBackgroundColor(Teinte.TRAIT)
-            setPadding(1, 1, 1, 1)
-            cases.chunked(2).forEachIndexed { i, paire ->
+            cases.chunked(2).forEach { paire ->
                 val rangee = ligne()
-                rangee.gravity = Gravity.TOP
-                paire.forEachIndexed { j, c ->
-                    rangee.addView(c.place(0, MATCH_PARENT, 1f).also { v ->
-                        (v.layoutParams as LinearLayout.LayoutParams).leftMargin = if (j > 0) 1 else 0
-                    })
+                paire.forEachIndexed { i, c ->
+                    rangee.addView(c.place(0, MATCH_PARENT, 1f, gauche = if (i > 0) 8 else 0))
                 }
-                addView(rangee.place().also { v ->
-                    (v.layoutParams as LinearLayout.LayoutParams).topMargin = if (i > 0) 1 else 0
-                })
+                addView(rangee.place(haut = 8))
             }
         }
     }
 
-    protected fun case(libelle: String, valeur: String, unite: String, taille: Float, reserve: Boolean = false) = with(ui) {
-        val tete = ligne(texte(libelle, 13f, Teinte.DISCRET, moyen).place(0, poids = 1f))
-        if (reserve) tete.addView(texte("À VÉRIFIER", 10f, Teinte.INFO, gras).place(WRAP_CONTENT))
+    protected fun case(
+        libelle: String,
+        valeur: String,
+        unite: String,
+        taille: Float,
+        icone: Int = 0,
+        alarme: String? = null,
+        reserve: Boolean = false,
+    ): View = with(ui) {
+        val fg = if (alarme != null) Teinte.FOND else Teinte.TEXTE
+        val titre = ligne()
+        if (icone != 0) titre.addView(icone(icone, if (alarme != null) fg else Teinte.REPERE).place(dp(20), dp(20)))
+        titre.addView(texte(libelle, 16f, fg).place(0, poids = 1f, gauche = if (icone != 0) 6 else 0))
+        if (reserve) titre.addView(texte("?", 16f, if (alarme != null) fg else Teinte.ATTENTION, gras).place(WRAP_CONTENT))
+        // Les valeurs longues sont réduites pour tenir avec leur unité.
+        val corpsChiffre = if (valeur.length >= 5) taille * 0.78f else taille
         val chiffre = ligne(
-            texte(valeur, taille, police = grandsChiffres).place(WRAP_CONTENT),
-            texte(unite, 13f, Teinte.DISCRET, moyen).place(WRAP_CONTENT, gauche = 5),
+            texte(valeur, corpsChiffre, fg, chiffres).apply { maxLines = 1 }.place(WRAP_CONTENT),
+            texte(unite.replace("mg/coup", "mg/cp"), 14f, if (alarme != null) fg else Teinte.DISCRET)
+                .apply { maxLines = 1 }.place(WRAP_CONTENT, gauche = 5),
         )
         chiffre.isBaselineAligned = true
         chiffre.gravity = Gravity.BOTTOM
-        colonne(tete.place(), chiffre.place(haut = 4)).apply { setBackgroundColor(Teinte.SURFACE) }.marges(12, 10)
+        val case = colonne(titre.place(), chiffre.place(haut = 4))
+        if (alarme != null) case.addView(texte(alarme, 14f, fg, gras).place(haut = 2))
+        case.background = if (alarme != null) fond(Teinte.ERREUR, Teinte.ERREUR) else fond(Teinte.CASE, Teinte.TRAIT)
+        case.marges(10, 8)
     }
 
     /** Case d'une mesure reçue, ou un tiret. */
-    protected fun mesure(id: String, libelle: String, unite: String, taille: Float): View {
+    protected fun mesure(id: String, libelle: String, unite: String, taille: Float, icone: Int): View {
         val m = Trajet.mesures[id]
-        return case(libelle, m?.valeur ?: "—", m?.unite ?: unite, taille, m?.reserve?.isNotEmpty() == true)
+        return case(
+            libelle, m?.lisible ?: "—", m?.unite ?: unite, taille, icone,
+            a.seuils.depasse(m), m?.reserve?.isNotEmpty() == true,
+        )
+    }
+
+    protected fun alarme(): String? = a.seuils.let { s ->
+        listOf("liquide" to "Liquide", "batterie" to "Batterie").firstNotNullOfOrNull { (id, nom) ->
+            val m = Trajet.mesures[id]
+            s.depasse(m)?.let { "$nom ${m!!.lisible} ${m.unite}" }
+        }
     }
 }
 
-class EcranCable(a: Actions) : Ecran(a, "Câble") {
-    private lateinit var principal: android.widget.TextView
-    private lateinit var secondaire: android.widget.TextView
-    private val interrupteur = ui.interrupteur("Mode simulé (sans câble)", a.simule) {
-        a.simule = it
-        actualiser()
+class EcranCable(a: Actions) : Ecran(a) {
+    private val principal = ui.bouton("Tester le câble", R.drawable.ic_redo, true) {
+        when {
+            !a.simule && a.cableBranche() && !a.cableAutorise() -> a.autoriserCable()
+            pret() -> a.aller(Page.VALEURS)
+            else -> a.tester()
+        }
     }
+    private val refaire = ui.bouton("Refaire", R.drawable.ic_redo) { a.tester() }
 
     init {
-        with(ui) {
-            principal = bouton("", true) {
-                when {
-                    !a.simule && a.cableBranche() && !a.cableAutorise() -> a.autoriserCable()
-                    pret() -> a.aller(Onglet.VALEURS)
-                    else -> a.tester()
-                }
-            }
-            secondaire = bouton("Tester le câble") { a.tester() }
-            pied.addView(interrupteur)
-            pied.addView(principal)
-            pied.addView(secondaire)
-        }
+        commander(refaire, principal)
     }
 
     private fun pret() = a.simule || Validation.de(Etape.SESSION) == Pas.OK
     private fun echec() = Etape.values().any { Validation.de(it) == Pas.ECHEC }
 
-    override fun voyant() = when {
-        a.simule -> "Simulé" to Teinte.INFO
-        a.enEssai() -> "Test en cours" to Teinte.ACCENT
-        pret() -> "Prêt" to Teinte.BON
-        echec() -> "Pas prêt" to Teinte.ERREUR
-        else -> "Non testé" to Teinte.DISCRET
+    override fun bandeau() = when {
+        a.simule -> Bandeau("Câble simulé", "Ne teste ni le cordon ni la voiture")
+        a.enEssai() -> Bandeau("Test en cours", "Contact mis")
+        Validation.de(Etape.SESSION) == Pas.OK -> Bandeau("Câble prêt", "Calculateur joint", Teinte.BON)
+        Validation.de(Etape.ECHO) == Pas.ECHEC -> Bandeau("Pas d'écho", "Brancher la prise OBD, contact mis", Teinte.ERREUR)
+        echec() -> Bandeau("Test non abouti", "Voir ci-dessous", Teinte.ERREUR)
+        a.cableBranche() -> Bandeau("Cordon branché", "Contact mis, lancer le test")
+        else -> Bandeau("Aucun cordon", "Le brancher avec l'adaptateur OTG")
     }
 
     override fun commandes() {
-        interrupteur.isChecked = a.simule
         val autoriser = !a.simule && a.cableBranche() && !a.cableAutorise()
-        principal.text = when {
-            autoriser -> "Autoriser le câble"
-            pret() -> "Voir les valeurs"
-            echec() -> "Relancer le test"
-            else -> "Tester le câble"
+        val testReussi = pret() && !a.simule
+        when {
+            autoriser -> principal.montrer("Autoriser le câble", R.drawable.ic_lock)
+            pret() -> principal.montrer("Voir les valeurs", R.drawable.ic_rpm)
+            echec() -> principal.montrer("Relancer le test", R.drawable.ic_redo)
+            else -> principal.montrer("Tester le câble", R.drawable.ic_redo)
         }
-        secondaire.visibility = if (pret() && !a.simule) View.VISIBLE else View.GONE
-        secondaire.text = "Refaire le test"
+        refaire.visible(testReussi)
         val libre = !a.enEssai() && !Trajet.actif
-        ui.actif(principal, libre || pret())
-        ui.actif(secondaire, libre)
-        ui.actif(interrupteur, libre)
+        principal.actif(libre || pret())
+        refaire.actif(libre)
     }
 
-    override fun empreinte(): Any = listOf(
-        Etape.values().map { etat(it) }, a.cableBranche(), a.cableAutorise(), a.cleImportee(),
-        Validation.conseil, Validation.dureeRequete, a.simule, a.enEssai(),
-    )
-
     /** Les trois premières étapes se lisent sur le téléphone, sans test. */
-    private fun etat(e: Etape): Pas = when (e) {
-        Etape.CABLE -> if (a.cableBranche()) Pas.OK else Validation.de(e)
-        Etape.ACCES -> if (a.cableBranche() && a.cableAutorise()) Pas.OK else Validation.de(e)
+    private fun etat(e: Etape): Pas = when {
+        a.simule -> Pas.ATTENTE
+        e == Etape.USB && a.usbHote() -> Pas.OK
+        e == Etape.CABLE && a.cableBranche() -> Pas.OK
+        e == Etape.ACCES && a.cableBranche() && a.cableAutorise() -> Pas.OK
         else -> Validation.de(e)
     }
 
+    override fun empreinte(): Any = listOf(Etape.values().map { etat(it) }, a.cleImportee(), Validation.conseil)
+
+    private fun teinte(p: Pas) = when (p) {
+        Pas.OK -> Teinte.BON
+        Pas.ECHEC -> Teinte.ERREUR
+        Pas.ATTENTE -> Teinte.INACTIF
+    }
+
+    private fun signe(p: Pas) = when (p) {
+        Pas.OK -> R.drawable.ic_ok
+        Pas.ECHEC -> R.drawable.ic_ko
+        Pas.ATTENTE -> R.drawable.ic_dash
+    }
+
+    /** Téléphone, cordon, calculateur, et l'état de chaque liaison. */
+    private fun chaine(cordon: Pas, calculateur: Pas) = with(ui) {
+        fun noeud(icone: Int, nom: String, pas: Pas): View {
+            val cadre = FrameLayout(context)
+            val fondu = when (pas) {
+                Pas.OK -> Teinte.FOND_BON
+                Pas.ECHEC -> Teinte.FOND_ERREUR
+                Pas.ATTENTE -> Teinte.CASE
+            }
+            cadre.background = fond(fondu, teinte(pas), 10, 3)
+            cadre.addView(icone(icone, teinte(pas)), FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
+            val legende = texte(nom, 14f, police = gras).apply { gravity = Gravity.CENTER }
+            return colonne(cadre.place(dp(60), dp(60)), legende.place(haut = 6)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+            }.place(dp(92))
+        }
+        fun lien(pas: Pas): View = ligne(
+            View(context).apply { setBackgroundColor(teinte(pas)) }.place(0, dp(5), 1f),
+            pastille(signe(pas), teinte(pas), 30),
+            View(context).apply { setBackgroundColor(teinte(pas)) }.place(0, dp(5), 1f),
+        ).apply { setPadding(0, 0, 0, dp(20)) }.place(0, poids = 1f)
+        ligne(
+            noeud(R.drawable.ic_phone, "Téléphone", etat(Etape.USB)),
+            lien(cordon),
+            noeud(R.drawable.ic_plug, "Cordon", cordon),
+            lien(calculateur),
+            noeud(R.drawable.ic_chip, "Calculateur", calculateur),
+        )
+    }
+
     override fun dessiner() = with(ui) {
-        val (tete, detail, couleur) = when {
-            a.simule -> Triple("Calculateur simulé", "Ne teste ni le câble ni le véhicule.", Teinte.INFO)
-            Validation.de(Etape.SESSION) == Pas.OK ->
-                Triple("Calculateur joint", "FT232R · ${a.identifiantCable()}", Teinte.BON)
-            Validation.de(Etape.ECHO) == Pas.ECHEC -> Triple(
-                "Pas d'écho sur la K-line",
-                "Branchez le cordon sur la prise OBD (il a besoin du 12 V), puis relancez. Hors voiture, c'est normal.",
-                Teinte.ERREUR,
-            )
-            echec() -> Triple("Test non abouti", Validation.conseil.removePrefix("✗ "), Teinte.ERREUR)
-            a.cableBranche() -> Triple("Cordon branché", "Contact mis, lancez le test.", Teinte.TRAIT_FORT)
-            else -> Triple("Aucun cordon", "Branchez-le avec l'adaptateur OTG.", Teinte.TRAIT_FORT)
+        corps.removeAllViews()
+        val cordon = etat(Etape.CABLE)
+        val calculateur = if (etat(Etape.ECHO) == Pas.ECHEC) Pas.ECHEC else etat(Etape.SESSION)
+        ajouter(chaine(cordon, calculateur), 12)
+        Etape.values().forEach { e ->
+            val pas = etat(e)
+            val rang = ligne(
+                icone(e.icone).place(dp(24), dp(24)),
+                texte(e.libelle).place(0, poids = 1f, gauche = 12),
+                pastille(signe(pas), teinte(pas), 30),
+            ).apply { minimumHeight = dp(46) }
+            if (pas == Pas.ECHEC) rang.setBackgroundColor(Teinte.FOND_ERREUR)
+            ajouter(colonne(rang, filet()), 0)
         }
         ajouter(
-            panneau(
-                texte(tete, 18f, police = gras),
-                texte(detail, 14f, Teinte.DISCRET).apply { setLineSpacing(0f, 1.2f) }.place(haut = 5),
-                bord = couleur,
+            rang(
+                R.drawable.ic_key,
+                "Table des clés",
+                if (a.cleImportee()) "Importée" else "Absente",
+                if (a.cleImportee()) Teinte.BON else Teinte.ERREUR,
+                if (a.cleImportee()) null else ({ a.importerCle() }),
             ),
-            0,
         )
-        val liste = colonne()
-        Etape.values().forEachIndexed { i, e ->
-            if (i > 0) liste.addView(filet())
-            val pas = etat(e)
-            val (signe, teinte) = when (pas) {
-                Pas.OK -> "OK" to Teinte.BON
-                Pas.ECHEC -> "ÉCHEC" to Teinte.ERREUR
-                Pas.ATTENTE -> "—" to Teinte.DISCRET
-            }
-            val libelle = if (e == Etape.REQUETE && Validation.dureeRequete.isNotEmpty()) {
-                "${e.libelle} · ${Validation.dureeRequete}"
-            } else {
-                e.libelle
-            }
-            liste.addView(
-                ligne(
-                    texte(libelle, 14f, if (pas == Pas.ATTENTE) Teinte.DISCRET else Teinte.TEXTE, moyen)
-                        .place(0, poids = 1f),
-                    texte(signe, 12f, teinte, titre).place(WRAP_CONTENT),
-                ).marges(0, 8).place(),
-            )
-        }
-        liste.background = fond(Teinte.SURFACE, Teinte.TRAIT)
-        ajouter(liste.marges(14, 2))
-        val cle = ligne(
-            texte("Table des clés", 14f, police = moyen).place(0, poids = 1f),
-            if (a.cleImportee()) {
-                texte("IMPORTÉE", 12f, Teinte.BON, titre)
-            } else {
-                texte("ABSENTE · IMPORTER", 12f, Teinte.ACCENT, titre)
-            }.place(WRAP_CONTENT),
-        )
-        cle.background = fond(Teinte.SURFACE, Teinte.TRAIT)
-        cle.minimumHeight = dp(48)
-        if (!a.cleImportee()) cle.setOnClickListener { a.importerCle() }
-        ajouter(cle.marges(14, 8))
+        if (!a.simule && echec() && Validation.conseil.isNotEmpty()) note(Validation.conseil.removePrefix("✗ "))
     }
 }
 
-private enum class Groupe(val libelle: String) { CONDUITE("Conduite"), MOTEUR("Moteur"), INJECTION("Injection"), TOUT("Tout") }
+/** Bouton de l'enregistrement, le même sur les écrans Valeurs et Trajet. */
+private fun Bouton.enregistrement(a: Actions) {
+    if (Trajet.actif) {
+        montrer("Terminer", R.drawable.ic_stop, true)
+    } else {
+        montrer("Démarrer l'enregistrement", R.drawable.ic_play, false)
+    }
+    actif(!a.enEssai())
+}
 
-private val MOTEUR = listOf(
-    "liquide", "air_admission", "air_exterieur", "carburant", "batterie", "pression_atmospherique",
-    "egr", "wastegate", "egr_admission",
-)
-private val INJECTION = listOf(
-    "demande_conducteur", "debit_injecte", "erreur_regime", "equilibrage_1", "equilibrage_2",
-    "equilibrage_3", "equilibrage_4", "equilibrage_5", "pedale_piste1", "pedale_piste2",
-    "pedale_piste3", "pedale_alimentation",
+private val SUITE = listOf(
+    "pression_atmospherique", "air_exterieur", "pedale_piste1", "pedale_piste2", "pedale_piste3",
+    "pedale_alimentation", "demande_conducteur", "erreur_regime", "equilibrage_1", "equilibrage_2",
+    "equilibrage_3", "equilibrage_4", "equilibrage_5", "egr", "wastegate", "egr_admission",
 )
 
-class EcranValeurs(a: Actions) : Ecran(a, "Valeurs") {
-    private var groupe = Groupe.CONDUITE
+class EcranValeurs(a: Actions) : Ecran(a) {
     private val commande = ui.bouton("") { if (Trajet.actif) a.arreterTrajet() else a.demarrerTrajet() }
 
     init {
-        pied.addView(commande)
+        commander(commande)
     }
 
-    override fun voyant() = when {
-        !Trajet.actif -> "Arrêté" to Teinte.DISCRET
-        !Trajet.liaison() -> "Connexion" to Teinte.ACCENT
-        Trajet.simule -> "Simulé · cycle ${Trajet.cycles}" to Teinte.INFO
-        else -> "Direct · cycle ${Trajet.cycles}" to Teinte.BON
+    override fun bandeau(): Bandeau {
+        val alarme = alarme()
+        return when {
+            !Trajet.actif -> Bandeau("Valeurs", "À l'arrêt")
+            alarme != null -> Bandeau("Alarme", alarme, Teinte.ERREUR)
+            !Trajet.liaison() -> Bandeau("Connexion…", "Pas encore de réponse", Teinte.ATTENTION)
+            Trajet.simule -> Bandeau("Valeurs simulées", "Enregistrement ${Trajet.duree()}")
+            else -> Bandeau("En direct", "Enregistrement ${Trajet.duree()}", Teinte.BON)
+        }
     }
 
-    override fun commandes() {
-        commande.text = if (Trajet.actif) "Arrêter la lecture" else "Démarrer la lecture"
-        ui.actif(commande, !a.enEssai())
-    }
+    override fun commandes() = commande.enregistrement(a)
 
-    override fun empreinte(): Any = listOf(groupe, Trajet.mesures)
+    override fun empreinte(): Any = listOf(Trajet.mesures, a.seuils)
 
     override fun dessiner() = with(ui) {
-        val onglets = ligne()
-        Groupe.values().forEach { g ->
-            val choisi = g == groupe
-            val t = texte(g.libelle, 13f, if (choisi) Teinte.TEXTE else Teinte.DISCRET, gras)
-            t.gravity = Gravity.CENTER
-            t.minHeight = dp(46)
-            t.setOnClickListener {
-                groupe = g
-                actualiser()
-            }
-            onglets.addView(
-                colonne(t.place(), filet(if (choisi) Teinte.ACCENT else Teinte.TRAIT).apply {
-                    layoutParams.height = dp(if (choisi) 3 else 1)
-                }).apply { gravity = Gravity.BOTTOM }.place(0, poids = 1f),
+        corps.removeAllViews()
+        ajouter(grille(listOf(mesure("regime", "Régime", "tr/min", 72f, R.drawable.ic_rpm))))
+        ajouter(
+            grille(
+                listOf(
+                    mesure("vitesse", "Vitesse", "km/h", 42f, R.drawable.ic_speed),
+                    mesure("liquide", "Liquide refroid.", "°C", 42f, R.drawable.ic_temp),
+                    mesure("pression_collecteur", "Pression turbo", "kPa", 42f, R.drawable.ic_turbo),
+                    mesure("air_admission", "Air admission", "°C", 42f, R.drawable.ic_air),
+                    mesure("batterie", "Batterie", "V", 42f, R.drawable.ic_batt),
+                    mesure("debit_air", "Débit d'air", "kg/h", 42f, R.drawable.ic_air),
+                    mesure("carburant", "Carburant", "°C", 42f, R.drawable.ic_fuel),
+                    mesure("debit_injecte", "Débit injecté", "mg/cp", 42f, R.drawable.ic_inj),
+                ),
+            ),
+        )
+        val suite = SUITE.mapNotNull { Trajet.mesures[it] }
+        if (suite.isNotEmpty()) {
+            ajouter(rubrique("Autres mesures"))
+            ajouter(
+                grille(
+                    suite.map {
+                        case(it.nom, it.lisible, it.unite, 28f, reserve = it.reserve.isNotEmpty())
+                    },
+                ),
             )
-        }
-        ajouter(onglets, 0)
-        when (groupe) {
-            Groupe.CONDUITE -> {
-                ajouter(grille(listOf(mesure("regime", "Régime", "tr/min", 72f))))
-                ajouter(
-                    grille(
-                        listOf(
-                            mesure("vitesse", "Vitesse", "km/h", 38f),
-                            mesure("pression_collecteur", "Pression collecteur", "kPa", 38f),
-                            mesure("liquide", "Liquide refroid.", "°C", 38f),
-                            mesure("air_admission", "Air d'admission", "°C", 38f),
-                            mesure("batterie", "Batterie", "V", 38f),
-                            mesure("debit_air", "Débit d'air", "kg/h", 38f),
-                            mesure("pedale_piste1", "Pédale, piste 1", "V", 38f),
-                            mesure("debit_injecte", "Débit injecté", "mg/coup", 38f),
-                        ),
-                    ),
-                    1,
-                )
-            }
-            else -> {
-                val ids = when (groupe) {
-                    Groupe.MOTEUR -> MOTEUR
-                    Groupe.INJECTION -> INJECTION
-                    else -> Trajet.mesures.keys.toList()
-                }
-                val recues = ids.mapNotNull { Trajet.mesures[it] }
-                if (recues.isEmpty()) {
-                    note("Aucune valeur reçue.")
-                } else {
-                    ajouter(grille(recues.map { case(it.nom, it.valeur, it.unite, 30f, it.reserve.isNotEmpty()) }))
-                }
-            }
+            if (Trajet.mesures.values.any { it.reserve.isNotEmpty() }) note("? : valeur à vérifier (source unique ou incertaine).")
         }
     }
 }
 
-class EcranTrajet(a: Actions) : Ecran(a, "Trajet") {
-    private val repere = ui.bouton("Ajouter un repère", hauteur = 64) { Trajet.repere() }
-    private val commande = ui.bouton("", true, 64) { if (Trajet.actif) a.arreterTrajet() else a.demarrerTrajet() }
+private enum class Filtre(val libelle: String, val garder: (Genre) -> Boolean) {
+    TOUT("Tout", { it != Genre.TRAME }),
+    ALARMES("Alarmes", { it == Genre.ERREUR || it == Genre.ALARME || it == Genre.REPERE }),
+    TRAMES("Trames", { it == Genre.TRAME }),
+}
 
-    init {
-        pied.addView(repere)
-        pied.addView(commande)
+/** Journal du trajet : une liste, qui suit la dernière ligne tant qu'on est en bas. */
+private class Journal(private val ui: Ui) : BaseAdapter() {
+    var lignes: List<Entree> = emptyList()
+    private var touchee: Entree? = null
+
+    fun toucher(position: Int) {
+        val e = lignes.getOrNull(position) ?: return
+        if (e.trame.isEmpty()) return
+        touchee = if (touchee === e) null else e
+        notifyDataSetChanged()
     }
 
-    override fun voyant() = if (Trajet.actif) "Enregistre" to Teinte.ERREUR else "Arrêté" to Teinte.DISCRET
+    override fun getCount() = lignes.size
+    override fun getItem(position: Int) = lignes[position]
+    override fun getItemId(position: Int) = position.toLong()
+
+    override fun getView(position: Int, convertView: View?, parent: ViewGroup): View = with(ui) {
+        val e = lignes[position]
+        val (icone, teinte, fondu) = when (e.genre) {
+            Genre.BON -> Triple(R.drawable.ic_ok, Teinte.BON, 0)
+            Genre.ERREUR -> Triple(R.drawable.ic_ko, Teinte.ERREUR, Teinte.FOND_ERREUR)
+            Genre.ALARME -> Triple(R.drawable.ic_warn, Teinte.ERREUR, Teinte.FOND_ATTENTION)
+            Genre.REPERE -> Triple(R.drawable.ic_flag, Teinte.REPERE, Teinte.FOND_REPERE)
+            Genre.VALEURS -> Triple(R.drawable.ic_rpm, Teinte.DISCRET, 0)
+            Genre.EVENEMENT -> Triple(R.drawable.ic_trip, Teinte.REPERE, 0)
+            Genre.TRAME -> Triple(0, Teinte.DISCRET, 0)
+        }
+        val rang = ligne()
+        if (icone != 0) rang.addView(icone(icone, teinte).place(dp(18), dp(18)))
+        rang.addView(texte(e.heure, 13f, Teinte.DISCRET, console).place(WRAP_CONTENT, gauche = if (icone != 0) 8 else 0))
+        rang.addView(
+            texte(e.texte, if (e.genre == Genre.TRAME) 13f else 15f, police = if (e.genre == Genre.TRAME) console else moyen)
+                .place(0, poids = 1f, gauche = 8),
+        )
+        val bloc = colonne(rang.apply { minimumHeight = dp(30) })
+        if (e === touchee) bloc.addView(texte(e.trame, 13f, Teinte.DISCRET, console).place(haut = 2, gauche = 26))
+        bloc.setBackgroundColor(fondu)
+        bloc.marges(12, 2)
+    }
+}
+
+class EcranTrajet(a: Actions) : Ecran(a) {
+    private var filtre = Filtre.TOUT
+    private val mesuresVue = ui.colonne()
+    private val filtres = ui.ligne()
+    private val journal = Journal(ui)
+    private val liste = ListView(ui.context).apply {
+        adapter = journal
+        divider = null
+        transcriptMode = ListView.TRANSCRIPT_MODE_NORMAL
+        isStackFromBottom = true
+        setOnItemClickListener { _, _, position, _ -> journal.toucher(position) }
+    }
+    private val repere = ui.bouton("Repère", R.drawable.ic_flag) { Trajet.repere() }
+    private val commande = ui.bouton("") { if (Trajet.actif) a.arreterTrajet() else a.demarrerTrajet() }
+    private var vuJournal: Any? = null
+
+    init {
+        commander(repere, commande)
+    }
+
+    override fun contenu(): View = with(ui) {
+        colonne(
+            mesuresVue.apply { setPadding(dp(12), 0, dp(12), dp(8)) }.place(),
+            filtres.apply { setPadding(dp(12), 0, dp(12), 0) }.place(),
+            liste.place(MATCH_PARENT, 0, 1f),
+        )
+    }
+
+    override fun bandeau(): Bandeau {
+        if (!Trajet.actif) {
+            return Bandeau("Trajet", if (Trajet.dureeS() > 0) "Terminé, ${Trajet.duree()}" else "Prêt à enregistrer")
+        }
+        val alarme = alarme()
+        val detail = alarme ?: if (Trajet.liaison()) "Liaison bonne" else "Pas de réponse du calculateur"
+        return Bandeau("● Enregistre ${Trajet.duree()}", detail, Teinte.ERREUR)
+    }
 
     override fun commandes() {
-        commande.text = if (Trajet.actif) "Terminer et enregistrer" else "Démarrer l'enregistrement"
-        ui.actif(commande, !a.enEssai())
-        repere.visibility = if (Trajet.actif) View.VISIBLE else View.GONE
+        commande.enregistrement(a)
+        repere.visible(Trajet.actif)
+        val vu = listOf(Trajet.version, filtre)
+        if (vu != vuJournal) {
+            vuJournal = vu
+            journal.lignes = Trajet.journal(filtre.garder)
+            journal.notifyDataSetChanged()
+        }
     }
 
     override fun empreinte(): Any = listOf(
-        Trajet.dureeS(), Trajet.cycles, Trajet.erreurs, Trajet.sessions, Trajet.reperes, Trajet.liaison(),
-        Trajet.journal(1),
+        Trajet.mesures, a.seuils, filtre, Trajet.cycles, Trajet.erreurs, Trajet.sessions, Trajet.traceur != null,
     )
 
     override fun dessiner() = with(ui) {
-        val s = Trajet.dureeS()
-        val duree = if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%02d:%02d".format(s / 60, s % 60)
-        val (liaison, teinte) = when {
-            !Trajet.actif -> "Enregistrement arrêté" to Teinte.DISCRET
-            Trajet.liaison() -> "Liaison bonne" to Teinte.BON
-            else -> "Pas de réponse du calculateur" to Teinte.ACCENT
-        }
-        ajouter(
-            panneau(
-                texte(duree, 68f, police = grandsChiffres).apply { gravity = Gravity.CENTER }.place(),
-                texte(liaison, 14f, teinte, gras).apply { gravity = Gravity.CENTER }.place(haut = 4),
+        mesuresVue.removeAllViews()
+        mesuresVue.addView(
+            grille(
+                listOf(
+                    mesure("regime", "Régime", "tr/min", 32f, R.drawable.ic_rpm),
+                    mesure("vitesse", "Vitesse", "km/h", 32f, R.drawable.ic_speed),
+                    mesure("liquide", "Liquide", "°C", 32f, R.drawable.ic_temp),
+                    mesure("pression_collecteur", "Turbo", "kPa", 32f, R.drawable.ic_turbo),
+                ),
             ),
-            0,
         )
         val octets = Trajet.traceur?.octets
         val taille = when {
-            octets == null -> "—"
-            octets < 1_000_000 -> "${octets / 1000} ko"
-            else -> "%.1f Mo".format(octets / 1e6)
+            octets == null -> ""
+            octets < 1_000_000 -> " · ${octets / 1000} ko"
+            else -> " · %.1f Mo".format(octets / 1e6)
         }
-        ajouter(
-            grille(
-                listOf(
-                    case("Cycles lus", "${Trajet.cycles}", "", 24f),
-                    case("Erreurs", "${Trajet.erreurs}", "", 24f),
-                    case("Reconnexions", "${(Trajet.sessions - 1).coerceAtLeast(0)}", "", 24f),
-                    case("Taille de la trace", taille, "", 24f),
-                ),
-            ),
+        val reprises = (Trajet.sessions - 1).coerceAtLeast(0)
+        mesuresVue.addView(
+            texte("${Trajet.cycles} cycles · ${Trajet.erreurs} erreurs · $reprises reprises$taille", 14f, Teinte.DISCRET)
+                .place(haut = 8),
         )
-        ajouter(
-            grille(
-                listOf(
-                    mesure("regime", "Régime", "tr/min", 30f),
-                    mesure("vitesse", "Vitesse", "km/h", 30f),
-                    mesure("liquide", "Liquide refroid.", "°C", 30f),
-                    mesure("pression_collecteur", "Collecteur", "kPa", 30f),
-                ),
-            ),
-        )
-        note("La lecture continue écran éteint. La trace est écrite au fil de l'eau.")
-        Trajet.journal(6).forEach { note(it) }
+        filtres.removeAllViews()
+        Filtre.values().forEach { f ->
+            val choisi = f == filtre
+            val t = texte(f.libelle, 15f, if (choisi) Teinte.FOND else Teinte.TEXTE, gras)
+            t.gravity = Gravity.CENTER
+            t.background = fond(if (choisi) Teinte.TEXTE else Teinte.BOUTON, Teinte.TRAIT_FORT, 0, 1)
+            t.setOnClickListener {
+                filtre = f
+                actualiser()
+            }
+            filtres.addView(t.place(0, dp(48), 1f))
+        }
     }
 }
 
-class EcranDefauts(a: Actions) : Ecran(a, "Défauts") {
+class EcranDefauts(a: Actions) : Ecran(a) {
     private var deplie = setOf<String>()
-    private val commande = ui.bouton("", true) { a.lireDefauts() }
+    private val commande = ui.bouton("Lire les défauts", R.drawable.ic_redo, true) { a.lireDefauts() }
 
     init {
-        pied.addView(commande)
+        commander(commande)
     }
 
-    override fun voyant() = when {
-        a.enEssai() -> "Lecture" to Teinte.ACCENT
-        else -> Trajet.defauts?.let { "${it.size} signalés" to if (it.isEmpty()) Teinte.BON else Teinte.ACCENT }
+    override fun bandeau(): Bandeau {
+        val d = Trajet.defauts ?: return Bandeau("Défauts", if (a.enEssai()) "Lecture en cours" else "Pas encore lus")
+        val presents = d.count { it.etat == "present" }
+        val autres = "${d.count { it.etat == "memorise" }} mémorisés · ${d.count { it.etat == "inconnu" }} à l'état inconnu"
+        return when {
+            d.isEmpty() -> Bandeau("Aucun défaut", "Lu à ${Trajet.heureDefauts}", Teinte.BON)
+            presents > 0 -> Bandeau("$presents défaut${if (presents > 1) "s" else ""} présent${if (presents > 1) "s" else ""}", autres, Teinte.ERREUR)
+            else -> Bandeau("Aucun défaut présent", autres, Teinte.ATTENTION)
+        }
     }
 
     override fun commandes() {
-        commande.text = if (Trajet.defauts == null) "Lire les défauts" else "Relire les défauts"
+        commande.montrer(if (Trajet.defauts == null) "Lire les défauts" else "Relire les défauts", R.drawable.ic_redo)
         // Pendant un enregistrement, le cœur relit les défauts de lui-même.
-        ui.actif(commande, !a.enEssai() && !Trajet.actif)
+        commande.actif(!a.enEssai() && !Trajet.actif)
     }
 
-    override fun empreinte(): Any = listOf(Trajet.defauts, deplie, Trajet.actif, a.enEssai(), Trajet.journal(1))
+    override fun empreinte(): Any = listOf(Trajet.defauts, deplie, Trajet.actif, Trajet.heureDefauts)
+
+    private fun icone(libelle: String) = when {
+        libelle.contains("njecteur") -> R.drawable.ic_inj
+        libelle.contains("empérature") -> R.drawable.ic_temp
+        libelle.contains("vitesse du véhicule") -> R.drawable.ic_speed
+        libelle.contains("compte-tours") || libelle.contains("égime") -> R.drawable.ic_rpm
+        libelle.contains("urbo") || libelle.contains("Wastegate") -> R.drawable.ic_turbo
+        libelle.contains("air") -> R.drawable.ic_air
+        libelle.contains("atterie") -> R.drawable.ic_batt
+        else -> R.drawable.ic_warn
+    }
 
     override fun dessiner() = with(ui) {
+        corps.removeAllViews()
         val defauts = Trajet.defauts
         if (defauts == null) {
-            note("Aucune lecture pour l'instant.")
-            Trajet.journal(3).forEach { note(it) }
+            note("Mettre le contact, puis lire les défauts.", 16)
             return
         }
         listOf(
             Triple("present", "Présents maintenant", Teinte.ERREUR),
-            Triple("memorise", "Mémorisés", Teinte.ACCENT),
-            Triple("inconnu", "État inconnu", Teinte.INFO),
+            Triple("memorise", "Mémorisés", Teinte.ATTENTION),
+            Triple("inconnu", "État inconnu", Teinte.TEXTE),
         ).forEach { (etat, libelle, couleur) ->
             val groupe = defauts.filter { it.etat == etat }
             if (groupe.isEmpty()) return@forEach
-            val bloc = colonne(
-                ligne(
-                    rubrique(libelle, couleur).place(0, poids = 1f),
-                    texte("${groupe.size}", 15f, couleur, chiffres).place(WRAP_CONTENT),
-                ).marges(0, 8),
-            )
+            ajouter(rubrique("$libelle · ${groupe.size}", couleur))
             val tout = etat == "present" || etat in deplie || groupe.size <= 4
             (if (tout) groupe else groupe.take(3)).forEach { d ->
-                val texte = colonne(texte(d.libelle, 14f, police = moyen).apply { setLineSpacing(0f, 1.1f) })
-                if (d.reserve.isNotEmpty()) {
-                    texte.addView(texte(d.reserve, 12f, Teinte.INFO).place(haut = 3))
-                }
-                bloc.addView(filet())
+                val textes = colonne(texte(d.libelle).apply { setLineSpacing(0f, 1.1f) })
+                if (d.reserve.isNotEmpty()) textes.addView(texte(d.reserve, 14f, Teinte.DISCRET).place(haut = 3))
                 val rang = ligne(
-                    texte(d.code, 16f, police = chiffres).place(dp(48)),
-                    texte.place(0, poids = 1f),
+                    View(context).apply { setBackgroundColor(couleur) }.place(dp(6), MATCH_PARENT),
+                    icone(icone(d.libelle), couleur).place(dp(22), dp(22), gauche = 8),
+                    texte(d.code, 16f, couleur, chiffres).place(dp(52), gauche = 8),
+                    textes.apply { setPadding(0, dp(9), 0, dp(9)) }.place(0, poids = 1f),
                 )
-                rang.gravity = Gravity.TOP
-                bloc.addView(rang.marges(0, 8).place())
+                if (etat == "present") rang.setBackgroundColor(Teinte.FOND_ERREUR)
+                ajouter(colonne(rang, filet()))
             }
             if (!tout) {
-                val plus = texte("Voir les ${groupe.size - 3} autres", 14f, Teinte.ACCENT, gras)
+                val plus = texte("Voir les ${groupe.size - 3} autres", 16f, police = gras)
                 plus.gravity = Gravity.CENTER
-                plus.minHeight = dp(46)
+                plus.minHeight = dp(52)
                 plus.setOnClickListener {
                     deplie = deplie + etat
                     actualiser()
                 }
-                bloc.addView(filet())
-                bloc.addView(plus.place())
+                ajouter(colonne(plus.place(), filet()))
             }
-            bloc.background = fond(Teinte.SURFACE, Teinte.TRAIT)
-            ajouter(bloc.marges(14, 2), if (corps.childCount == 0) 0 else 10)
         }
-        if (Trajet.actif) note("Mis à jour automatiquement pendant l'enregistrement.")
+        if (Trajet.actif) note("Mis à jour pendant l'enregistrement.")
         note("Lu à ${Trajet.heureDefauts}. Lecture seule : l'application n'efface aucun défaut.")
-    }
-}
-
-class EcranTraces(a: Actions) : Ecran(a, "Traces") {
-    private var version = 0
-
-    /** La liste est relue à chaque ouverture de l'écran. */
-    fun relire() {
-        version++
-    }
-
-    override fun voyant(): Pair<String, Int>? = null
-
-    override fun empreinte(): Any = listOf(version, a.cleImportee(), a.simule, Trajet.actif, a.enEssai())
-
-    override fun dessiner() = with(ui) {
-        val traces = a.traces()
-        if (traces.isEmpty()) note("Aucune trace.")
-        if (traces.isNotEmpty()) {
-            val liste = colonne()
-            traces.forEachIndexed { i, t ->
-                if (i > 0) liste.addView(filet())
-                val partager = texte("PARTAGER", 12f, Teinte.ACCENT, titre)
-                partager.gravity = Gravity.CENTER
-                partager.minHeight = dp(52)
-                partager.contentDescription = "Partager la trace ${t.titre}"
-                partager.setOnClickListener { a.partager(t) }
-                liste.addView(
-                    ligne(
-                        colonne(
-                            texte(t.titre, 14f, police = gras),
-                            texte(t.detail, 12f, Teinte.DISCRET).place(haut = 3),
-                        ).place(0, poids = 1f),
-                        partager.place(dp(80)),
-                    ).marges(0, 4).place(),
-                )
-            }
-            liste.background = fond(Teinte.SURFACE, Teinte.TRAIT)
-            ajouter(liste.marges(14, 0), 0)
-        }
-        note("Traces dans Téléchargements/Td5. Ni VIN ni mémoire du calculateur, mais les seeds et clés échangés : ne pas les publier telles quelles.")
-        ajouter(rubrique("Réglages"), 20)
-        ajouter(
-            panneau(
-                ligne(
-                    texte("Table des clés", 14f, police = moyen).place(0, poids = 1f),
-                    texte(
-                        if (a.cleImportee()) "IMPORTÉE" else "ABSENTE",
-                        12f,
-                        if (a.cleImportee()) Teinte.BON else Teinte.ACCENT,
-                        titre,
-                    ).place(WRAP_CONTENT),
-                ),
-                bouton(if (a.cleImportee()) "Remplacer la table" else "Importer la table") { a.importerCle() },
-            ),
-        )
-        val simule = interrupteur("Mode simulé (sans câble)", a.simule) {
-            a.simule = it
-        }
-        actif(simule, !Trajet.actif && !a.enEssai())
-        ajouter(simule, 8)
-        ajouter(interrupteur("Garder l'écran allumé", a.ecranAllume) { a.ecranAllume = it }, 8)
     }
 }

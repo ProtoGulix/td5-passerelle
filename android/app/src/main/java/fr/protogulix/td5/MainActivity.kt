@@ -9,12 +9,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.graphics.drawable.ColorDrawable
-import android.view.Gravity
+import android.net.Uri
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
@@ -22,27 +20,56 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.Toast
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
 import kotlin.concurrent.thread
 
 private const val ACTION_PERMISSION = "fr.protogulix.td5.PERMISSION_USB"
 private const val DEMANDE_CLE = 1
 private const val VID_CH340 = 0x1A86
 private const val TAILLE_TABLE_CLES = 0x10000 * 2
+private const val DEPOT = "https://github.com/ProtoGulix/td5-passerelle"
+
+/** Zone des pages : un balayage horizontal passe à la page voisine. */
+private class Balayage(context: Context, private val glisser: (Int) -> Unit) : FrameLayout(context) {
+    private val seuil = ViewConfiguration.get(context).scaledTouchSlop
+    private val minimum = 60 * resources.displayMetrics.density
+    private var x = 0f
+    private var y = 0f
+
+    override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+            x = e.x
+            y = e.y
+            return false
+        }
+        val dx = e.x - x
+        return e.actionMasked == MotionEvent.ACTION_MOVE && abs(dx) > 2 * seuil && abs(dx) > 1.5f * abs(e.y - y)
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_UP && abs(e.x - x) > minimum) glisser(if (e.x < x) 1 else -1)
+        return true
+    }
+}
 
 class MainActivity : Activity(), Actions {
     private lateinit var usb: UsbManager
     override lateinit var ui: Ui
     private lateinit var contenu: FrameLayout
-    private lateinit var bandeau: View
+    private lateinit var bandeauSimule: View
     private lateinit var barre: LinearLayout
-    private lateinit var ecrans: Map<Onglet, Ecran>
-    private var onglet = Onglet.CABLE
+    private lateinit var ecrans: Map<Page, Ecran>
+    private var page = Page.CABLE
+    private var onglet = Page.CABLE
+    private var alarmeAvant = false
 
     private val arret = AtomicBoolean(false)
     private var enCours = false
@@ -66,6 +93,17 @@ class MainActivity : Activity(), Actions {
         set(valeur) {
             preferences.edit().putBoolean("ecran_allume", valeur).apply()
         }
+
+    override var seuils: Seuils
+        get() = Seuils(seuil("seuil_liquide"), seuil("seuil_batterie"))
+        set(valeur) {
+            val e = preferences.edit()
+            valeur.liquideMax?.let { e.putFloat("seuil_liquide", it) } ?: e.remove("seuil_liquide")
+            valeur.batterieMin?.let { e.putFloat("seuil_batterie", it) } ?: e.remove("seuil_batterie")
+            e.apply()
+        }
+
+    private fun seuil(nom: String) = if (preferences.contains(nom)) preferences.getFloat(nom, 0f) else null
 
     private val minuterie = Handler(Looper.getMainLooper())
     private val rafraichir = object : Runnable {
@@ -97,7 +135,7 @@ class MainActivity : Activity(), Actions {
         } else {
             registerReceiver(recepteur, filtre)
         }
-        aller(if (Trajet.actif) Onglet.TRAJET else Onglet.CABLE)
+        aller(if (Trajet.actif) Page.TRAJET else Page.CABLE)
     }
 
     override fun onResume() {
@@ -120,54 +158,55 @@ class MainActivity : Activity(), Actions {
 
     private fun construireEcran() = with(ui) {
         ecrans = mapOf(
-            Onglet.CABLE to EcranCable(this@MainActivity),
-            Onglet.VALEURS to EcranValeurs(this@MainActivity),
-            Onglet.TRAJET to EcranTrajet(this@MainActivity),
-            Onglet.DEFAUTS to EcranDefauts(this@MainActivity),
-            Onglet.TRACES to EcranTraces(this@MainActivity),
+            Page.CABLE to EcranCable(this@MainActivity),
+            Page.VALEURS to EcranValeurs(this@MainActivity),
+            Page.TRAJET to EcranTrajet(this@MainActivity),
+            Page.DEFAUTS to EcranDefauts(this@MainActivity),
+            Page.TRACES to EcranTraces(this@MainActivity),
+            Page.PARAMETRES to EcranParametres(this@MainActivity),
+            Page.REFERENCES to EcranReferences(this@MainActivity),
         )
-        bandeau = texte("MODE SIMULÉ : aucune donnée de la voiture", 14f, Teinte.FOND, titre).apply {
-            gravity = Gravity.CENTER
-            setBackgroundColor(Teinte.INFO)
-        }.marges(12, 8)
-        contenu = FrameLayout(context)
-        barre = ligne().apply { setBackgroundColor(Teinte.SURFACE) }
+        bandeauSimule = texte("MODE SIMULÉ · aucune donnée de la voiture", 16f, police = gras).apply {
+            gravity = android.view.Gravity.CENTER
+            setBackgroundColor(Teinte.SIMULE)
+        }.marges(12, 10)
+        contenu = Balayage(context) { sens ->
+            if (page.onglet) Page.values().getOrNull(page.ordinal + sens)?.takeIf { it.onglet }?.let { aller(it) }
+        }
+        barre = ligne().apply { setBackgroundColor(Teinte.BOUTON) }
         val racine = colonne(
-            bandeau.place(),
+            bandeauSimule.place(),
             contenu.place(MATCH_PARENT, 0, 1f),
-            filet(),
+            filet(Teinte.TRAIT_FORT, 2),
             barre.place(),
         )
         racine.setBackgroundColor(Teinte.FOND)
         racine.fitsSystemWindows = true
-        window.setBackgroundDrawable(ColorDrawable(Teinte.FOND))
         setContentView(racine)
     }
 
     private fun dessinerBarre() = with(ui) {
         barre.removeAllViews()
-        Onglet.values().forEach { o ->
-            val couleur = if (o == onglet) Teinte.ACCENT else Teinte.DISCRET
-            val icone = ImageView(context).apply {
-                setImageResource(o.icone)
-                setColorFilter(couleur)
-            }
+        Page.values().filter { it.onglet }.forEach { p ->
+            val choisi = p == onglet
+            val couleur = if (choisi) Teinte.FOND else Teinte.TEXTE
             val case = colonne(
-                filet(if (o == onglet) Teinte.ACCENT else 0).apply { layoutParams.height = dp(3) },
-                icone.place(MATCH_PARENT, dp(22), haut = 9),
-                texte(o.libelle, 12f, couleur, if (o == onglet) gras else moyen)
-                    .apply { gravity = Gravity.CENTER }.place(haut = 4),
+                icone(p.icone, couleur).place(MATCH_PARENT, dp(26), haut = 10),
+                texte(p.libelle, 14f, couleur, if (choisi) gras else moyen)
+                    .apply { gravity = android.view.Gravity.CENTER }.place(haut = 5),
             )
-            case.minimumHeight = dp(62)
-            case.contentDescription = o.libelle
-            case.setOnClickListener { aller(o) }
+            if (choisi) case.setBackgroundColor(Teinte.TEXTE)
+            case.minimumHeight = dp(68)
+            case.contentDescription = p.libelle
+            case.setOnClickListener { aller(p) }
             barre.addView(case.place(0, poids = 1f))
         }
     }
 
-    override fun aller(onglet: Onglet) {
-        this.onglet = onglet
-        val ecran = ecrans.getValue(onglet)
+    override fun aller(page: Page) {
+        this.page = page
+        if (page.onglet) onglet = page
+        val ecran = ecrans.getValue(page)
         (ecran as? EcranTraces)?.relire()
         contenu.removeAllViews()
         contenu.addView(ecran.vue, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -175,14 +214,37 @@ class MainActivity : Activity(), Actions {
         actualiser()
     }
 
-    private fun actualiser() {
-        bandeau.visibility = if (simule) View.VISIBLE else View.GONE
-        ecrans.getValue(onglet).actualiser()
+    override fun retour() = aller(if (page == Page.REFERENCES) Page.PARAMETRES else onglet)
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        when {
+            !page.onglet -> retour()
+            (ecrans.getValue(page) as? EcranTraces)?.annuler() == true -> Unit
+            else -> {
+                @Suppress("DEPRECATION")
+                super.onBackPressed()
+            }
+        }
+    }
+
+    override fun actualiser() {
+        bandeauSimule.visibility = if (simule) View.VISIBLE else View.GONE
+        surveiller()
+        ecrans.getValue(page).actualiser()
         if (enCours || (ecranAllume && Trajet.actif)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+    }
+
+    /** Note dans le journal le franchissement d'un seuil. */
+    private fun surveiller() {
+        val s = seuils
+        val depasses = Trajet.mesures.values.mapNotNull { m -> s.depasse(m)?.let { "${m.nom} ${m.lisible} ${m.unite}" } }
+        if (Trajet.actif && depasses.isNotEmpty() && !alarmeAvant) Trajet.ajouter(Genre.ALARME, depasses.joinToString())
+        alarmeAvant = depasses.isNotEmpty()
     }
 
     private fun noter(texte: String) {
@@ -199,7 +261,9 @@ class MainActivity : Activity(), Actions {
 
     override fun cableAutorise() = cable()?.let { usb.hasPermission(it) } == true
 
-    override fun identifiantCable() = cable()?.let { identifiant(it) }.orEmpty()
+    override fun usbHote() = packageManager.hasSystemFeature(PackageManager.FEATURE_USB_HOST)
+
+    override fun version(): String = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
 
     private fun identifiant(d: UsbDevice) = "%04X:%04X".format(d.vendorId, d.productId)
 
@@ -354,17 +418,14 @@ class MainActivity : Activity(), Actions {
             port.configurer()
             if (test) {
                 noter("✓ Port ouvert et réglé à ${PortFtdi.DEBIT_KLINE} bauds")
-                Validation.noter(Etape.PORT)
                 port.debit(PortFtdi.DEBIT_IMPULSION)
                 port.debit(PortFtdi.DEBIT_KLINE)
                 noter("✓ Débit d'impulsion (${PortFtdi.DEBIT_IMPULSION} bauds) accepté")
                 port.breakActif(true)
                 port.breakActif(false)
                 noter("✓ Break accepté")
-                Validation.noter(Etape.IMPULSION)
-                Validation.dureeRequete = "%.1f ms".format(dureeRequete(port))
-                Validation.noter(Etape.REQUETE)
-                noter("Durée d'une requête USB : ${Validation.dureeRequete}")
+                Validation.noter(Etape.PORT)
+                noter("Durée d'une requête USB : %.1f ms".format(dureeRequete(port)))
             }
             if (!cleImportee()) {
                 message("Importez la table des clés pour dialoguer avec le calculateur.")
@@ -428,13 +489,40 @@ class MainActivity : Activity(), Actions {
 
     // --- Trace ---
 
-    override fun traces() = lireTraces(this)
+    override fun traces() = lireTraces(this).filter { !Trajet.actif || it.nom != Trajet.nomTrace }
 
-    override fun partager(trace: FichierTrace) {
-        val envoi = Intent(Intent.ACTION_SEND)
-            .setType("application/octet-stream")
-            .putExtra(Intent.EXTRA_STREAM, trace.uri)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        startActivity(Intent.createChooser(envoi, "Partager la trace"))
+    override fun partager(traces: List<FichierTrace>) {
+        if (traces.isEmpty()) return
+        val envoi = if (traces.size == 1) {
+            Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, traces[0].uri)
+        } else {
+            Intent(Intent.ACTION_SEND_MULTIPLE)
+                .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(traces.map { it.uri }))
+        }
+        envoi.setType("application/octet-stream").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(envoi, "Partager"))
+    }
+
+    override fun renommer(trace: FichierTrace, nom: String) {
+        if (!renommerTrace(this, trace, nom)) message("Renommage impossible.")
+        relireTraces()
+    }
+
+    override fun supprimer(traces: List<FichierTrace>) {
+        val restantes = traces.count { t ->
+            runCatching { contentResolver.delete(t.uri, null, null) }.getOrDefault(0) == 0
+        }
+        if (restantes > 0) message("$restantes trace(s) non supprimée(s).")
+        relireTraces()
+    }
+
+    private fun relireTraces() {
+        (ecrans.getValue(Page.TRACES) as EcranTraces).relire()
+        actualiser()
+    }
+
+    override fun ouvrirDepot() {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(DEPOT))) }
+            .onFailure { message("Aucun navigateur.") }
     }
 }

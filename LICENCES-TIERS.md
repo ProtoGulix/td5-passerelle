@@ -112,7 +112,3 @@ Tout le dépôt est sous BSD-2-Clause, Copyright (c) 2017 paul@discotd5.com. `ke
 | [docs/donnees/mesures-td5.csv](docs/donnees/mesures-td5.csv) | Requêtes, positions et conversions d'après `Ekaitza_Itzali` (`main.py`), `Td5OpenDiag-android` (`ConnectFragment.java`, Apache-2.0), le README de `TD5Tester` (Apache-2.0) et `TD5EcuEmulatorMM` | Des faits de protocole : quelle requête, quel octet, quelle conversion. Noms et réserves rédigés pour le projet. |
 | [docs/donnees/fonctions-nanocom.csv](docs/donnees/fonctions-nanocom.csv), [docs/donnees/reperes-td5.csv](docs/donnees/reperes-td5.csv) | Notices publiques de Blackbox Solutions ; trames d'après `Ekaitza_Itzali` et `discovery2-diag` (code AGPL-3.0, non repris) | Des faits : fonctions, conditions, valeurs numériques, octets. Formulations rédigées pour le projet ; aucun texte de notice ni code recopié. |
 | [traces/exemples/](traces/exemples/) | Simulateur du projet ; profil `emulateur` d'après les réponses de `TD5EcuEmulatorMM` | Des octets de réponse relevés sur un calculateur de banc, cités comme faits de protocole dans [docs/protocole-td5.md](docs/protocole-td5.md). |
-
-## Police de l'application Android
-
-[Barlow](https://github.com/jpt/barlow) et Barlow Semi Condensed, Copyright 2017 The Barlow Project Authors, SIL Open Font License 1.1. Fichiers TTF de Google Fonts, non modifiés, dans `android/app/src/main/res/font/` ; texte de la licence dans `android/app/src/main/assets/OFL-Barlow.txt`, embarqué dans l'APK.

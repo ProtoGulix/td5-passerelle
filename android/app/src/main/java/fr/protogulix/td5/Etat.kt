@@ -6,30 +6,31 @@ import android.os.SystemClock
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
-private const val LIGNES_JOURNAL = 200
+private const val LIGNES_JOURNAL = 1500
+private val HEURE = DateTimeFormatter.ofPattern("HH:mm:ss")
 
-data class Mesure(val id: String, val nom: String, val valeur: String, val unite: String, val reserve: String)
+data class Mesure(val id: String, val nom: String, val valeur: String, val unite: String, val reserve: String) {
+    /** Valeur affichée, avec la virgule. */
+    val lisible get() = valeur.replace('.', ',')
+}
 
 data class Defaut(val code: String, val etat: String, val libelle: String, val reserve: String)
 
 enum class Pas { ATTENTE, OK, ECHEC }
 
 /** Étapes de la validation du câble, dans l'ordre. */
-enum class Etape(val libelle: String) {
-    USB("USB hôte (OTG)"),
-    CABLE("Câble FTDI détecté"),
-    ACCES("Accès USB autorisé"),
-    PORT("Port réglé à 10400 bauds"),
-    IMPULSION("Impulsion 360 bauds et break"),
-    REQUETE("Requête USB"),
-    ECHO("Écho K-line (12 V présent)"),
-    SESSION("Session ouverte, clé acceptée"),
+enum class Etape(val libelle: String, val icone: Int) {
+    USB("USB du téléphone", R.drawable.ic_phone),
+    CABLE("Cordon FTDI détecté", R.drawable.ic_plug),
+    ACCES("Accès USB autorisé", R.drawable.ic_lock),
+    PORT("Port et impulsion", R.drawable.ic_port),
+    ECHO("Écho K-line (12 V)", R.drawable.ic_echo),
+    SESSION("Session et clé", R.drawable.ic_key),
 }
 
 /** Dernier test du câble. */
 object Validation {
     private val pas = java.util.concurrent.ConcurrentHashMap<Etape, Pas>()
-    @Volatile var dureeRequete = ""
     /** Explication donnée par le cœur quand la session ne s'ouvre pas. */
     @Volatile var conseil = ""
 
@@ -40,16 +41,21 @@ object Validation {
 
     fun vider() {
         pas.clear()
-        dureeRequete = ""
         conseil = ""
     }
 }
+
+enum class Genre { EVENEMENT, BON, ERREUR, ALARME, REPERE, VALEURS, TRAME }
+
+/** Une ligne du journal du trajet ; `trame` s'affiche quand on la touche. */
+data class Entree(val heure: String, val genre: Genre, val texte: String, val trame: String = "")
 
 /** Dernières mesures et derniers défauts reçus, et santé de l'enregistrement. */
 object Trajet {
     @Volatile var actif = false
     @Volatile var simule = false
     @Volatile var trace: Uri? = null
+    @Volatile var nomTrace = ""
     @Volatile var traceur: TraceJsonl? = null
 
     @Volatile var mesures: Map<String, Mesure> = emptyMap()
@@ -62,13 +68,21 @@ object Trajet {
     @Volatile var sessions = 0
     @Volatile var reperes = 0
     @Volatile var derniereMesure = 0L
+    @Volatile var version = 0
+        private set
     @Volatile private var debut = 0L
     @Volatile private var fin = 0L
     @Volatile private var cyclesAvant = 0
+    @Volatile private var dernierEnvoi = ""
 
-    private val lignes = ArrayDeque<String>()
+    private val lignes = ArrayDeque<Entree>()
 
     fun dureeS() = if (debut == 0L) 0L else ((if (actif) SystemClock.elapsedRealtime() else fin) - debut) / 1000
+
+    fun duree(): String {
+        val s = dureeS()
+        return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%02d:%02d".format(s / 60, s % 60)
+    }
 
     /** La liaison est bonne si une mesure est arrivée dans les 5 dernières secondes. */
     fun liaison() = actif && derniereMesure > 0 && SystemClock.elapsedRealtime() - derniereMesure < 5000
@@ -79,10 +93,12 @@ object Trajet {
     }
 
     fun commencer(avecSimulateur: Boolean) {
-        synchronized(this) { lignes.clear() }
+        synchronized(this) {
+            lignes.clear()
+            version++
+        }
         simule = avecSimulateur
-        mesures = emptyMap()
-        defauts = null
+        oublier()
         cycles = 0
         cyclesAvant = 0
         erreurs = 0
@@ -90,6 +106,7 @@ object Trajet {
         reperes = 0
         derniereMesure = 0
         traceur = null
+        nomTrace = ""
         debut = SystemClock.elapsedRealtime()
         actif = true
     }
@@ -104,7 +121,7 @@ object Trajet {
         val trace = traceur ?: return
         reperes++
         trace.info("repère $reperes")
-        noter("Repère $reperes")
+        ajouter(Genre.REPERE, "Repère $reperes")
     }
 
     fun recevoirMesures(texte: String) {
@@ -119,6 +136,10 @@ object Trajet {
         if (cycle == 1) cyclesAvant = cycles
         cycles = cyclesAvant + cycle
         derniereMesure = SystemClock.elapsedRealtime()
+        val resume = listOf("regime", "vitesse", "liquide", "batterie")
+            .mapNotNull { recues[it] }
+            .joinToString(" · ") { "${it.lisible} ${it.unite}" }
+        if (resume.isNotEmpty()) ajouter(Genre.VALEURS, resume)
     }
 
     fun recevoirDefauts(texte: String) {
@@ -129,12 +150,49 @@ object Trajet {
         heureDefauts = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
     }
 
-    @Synchronized fun noter(texte: String) {
+    /** Message du cœur ou de l'application. */
+    fun noter(texte: String) {
         if (texte.startsWith("✓ Session ouverte")) sessions++
-        val heure = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"))
-        lignes.addLast("$heure $texte")
-        while (lignes.size > LIGNES_JOURNAL) lignes.removeFirst()
+        // Les échecs de lecture sont déjà notés, en clair, d'après la trace.
+        if (texte.startsWith("02 21 ")) return
+        val genre = when {
+            texte.startsWith("✓") -> Genre.BON
+            texte.startsWith("✗") -> Genre.ERREUR
+            else -> Genre.EVENEMENT
+        }
+        ajouter(genre, texte.removePrefix("✓ ").removePrefix("✗ "))
     }
 
-    @Synchronized fun journal(n: Int): List<String> = lignes.takeLast(n).asReversed()
+    /** Une ligne de la trace : trame brute, et version en clair pour les échecs. */
+    fun recevoirTrame(sens: String, hex: String, etiquette: String, code: String) {
+        if (sens == "tx") dernierEnvoi = hex
+        if (hex.isNotEmpty()) ajouter(Genre.TRAME, "${sens.uppercase().take(3)}  $hex")
+        if (sens == "erreur" || code.isNotEmpty()) {
+            val motif = etiquette.substringBefore(" (")
+            val quoi = etiquette.substringAfter(" (", "").removeSuffix(")").removePrefix("Lecture ")
+                .replaceFirstChar { it.uppercase() }
+            val clair = if (quoi.isEmpty()) motif else "$quoi : $motif"
+            ajouter(Genre.ERREUR, clair, "TX $dernierEnvoi · " + if (hex.isEmpty()) "rien reçu" else "reçu $hex")
+        }
+    }
+
+    @Synchronized fun ajouter(genre: Genre, texte: String, trame: String = "") {
+        lignes.addLast(Entree(LocalTime.now().format(HEURE), genre, texte, trame))
+        while (lignes.size > LIGNES_JOURNAL) lignes.removeFirst()
+        version++
+    }
+
+    @Synchronized fun journal(garder: (Genre) -> Boolean): List<Entree> = lignes.filter { garder(it.genre) }
+}
+
+/** Seuils d'alarme choisis par l'utilisateur ; aucun par défaut. */
+data class Seuils(val liquideMax: Float?, val batterieMin: Float?) {
+    fun depasse(m: Mesure?): String? {
+        val v = m?.valeur?.toFloatOrNull() ?: return null
+        return when {
+            m.id == "liquide" && liquideMax != null && v > liquideMax -> "TROP CHAUD"
+            m.id == "batterie" && batterieMin != null && v < batterieMin -> "BASSE"
+            else -> null
+        }
+    }
 }

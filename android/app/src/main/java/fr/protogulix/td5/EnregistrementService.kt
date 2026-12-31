@@ -104,6 +104,7 @@ class EnregistrementService : Service() {
             )
             trace.use {
                 Trajet.traceur = it
+                Trajet.nomTrace = it.nom
                 Trajet.trace = it.uri
                 Trajet.noter("Trace : Téléchargements/Td5/${it.nom}")
                 boucle(simule, it)
@@ -144,6 +145,7 @@ class EnregistrementService : Service() {
 
             override fun trace(tMs: Long, sens: String, hex: String, etiquette: String, code: String) {
                 if (code.isNotEmpty()) Trajet.erreurs++
+                Trajet.recevoirTrame(sens, hex, etiquette, code)
                 trace.echange(tMs, sens, hex, etiquette, code)
             }
 

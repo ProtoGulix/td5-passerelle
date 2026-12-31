@@ -10,61 +10,77 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 
-/** Couleurs de l'application (les mêmes que res/values/styles.xml). */
+/** Thème clair à fort contraste, lisible en plein soleil. */
 object Teinte {
-    const val FOND = 0xFF0F1214.toInt()
-    const val SURFACE = 0xFF171B1F.toInt()
-    const val TRAIT = 0xFF2A3138.toInt()
-    const val TRAIT_FORT = 0xFF4A545E.toInt()
-    const val TEXTE = 0xFFECEFF1.toInt()
-    const val DISCRET = 0xFF9AA4AD.toInt()
-    const val ACCENT = 0xFFF2A30F.toInt()
-    const val SUR_ACCENT = 0xFF17120A.toInt()
-    const val BON = 0xFF4CC38A.toInt()
-    const val ERREUR = 0xFFF2705F.toInt()
-    const val INFO = 0xFF7FB2F0.toInt()
+    const val FOND = 0xFFFFFFFF.toInt()
+    const val CASE = 0xFFF1F3F4.toInt()
+    const val BOUTON = 0xFFEDEFF1.toInt()
+    const val TRAIT = 0xFFB4BBC2.toInt()
+    const val TRAIT_FORT = 0xFF4A535C.toInt()
+    const val TEXTE = 0xFF0A0C0E.toInt()
+    const val DISCRET = 0xFF3A4148.toInt()
+    const val BON = 0xFF0A6B2D.toInt()
+    const val ERREUR = 0xFFB3140C.toInt()
+    const val ATTENTION = 0xFF8A5000.toInt()
+    const val REPERE = 0xFF1D5FA8.toInt()
+    const val SOMBRE = 0xFF20262C.toInt()
+    const val INACTIF = 0xFF8B9298.toInt()
+    const val SIMULE = 0xFFFFC233.toInt()
+    const val FOND_ERREUR = 0xFFFDE7E5.toInt()
+    const val FOND_BON = 0xFFE4F4EA.toInt()
+    const val FOND_ATTENTION = 0xFFFFE2A8.toInt()
+    const val FOND_REPERE = 0xFFE3EEFA.toInt()
 }
 
-/** Briques d'écran : une police (Barlow), des angles vifs, des filets. */
+/** Briques d'écran : gros caractères, icônes, couleurs réservées aux états. */
 class Ui(val context: Context) {
     private val densite = context.resources.displayMetrics.density
 
-    val normal: Typeface = context.resources.getFont(R.font.barlow_400)
-    val moyen: Typeface = context.resources.getFont(R.font.barlow_500)
-    val gras: Typeface = context.resources.getFont(R.font.barlow_600)
-    val titre: Typeface = context.resources.getFont(R.font.barlow_700)
-    val chiffres: Typeface = context.resources.getFont(R.font.barlow_etroit_600)
-    val grandsChiffres: Typeface = context.resources.getFont(R.font.barlow_etroit_700)
+    val normal: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    val moyen: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    val gras: Typeface = Typeface.create("sans-serif", Typeface.BOLD)
+    val chiffres: Typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+    val console: Typeface = Typeface.MONOSPACE
 
     fun dp(v: Int) = (v * densite + 0.5f).toInt()
 
-    fun fond(couleur: Int, bord: Int = 0, rayon: Int = 4) = GradientDrawable().apply {
+    fun fond(couleur: Int, bord: Int = 0, rayon: Int = 6, epaisseur: Int = 2) = GradientDrawable().apply {
         setColor(couleur)
         cornerRadius = dp(rayon).toFloat()
-        if (bord != 0) setStroke(dp(1), bord)
+        if (bord != 0) setStroke(dp(epaisseur), bord)
     }
 
-    fun texte(
-        contenu: CharSequence,
-        taille: Float = 15f,
-        couleur: Int = Teinte.TEXTE,
-        police: Typeface = normal,
-    ) = TextView(context).apply {
-        text = contenu
-        textSize = taille
-        setTextColor(couleur)
-        typeface = police
-        includeFontPadding = false
-        fontFeatureSettings = "tnum"
+    fun texte(contenu: CharSequence, taille: Float = 17f, couleur: Int = Teinte.TEXTE, police: Typeface = moyen) =
+        TextView(context).apply {
+            text = contenu
+            textSize = taille
+            setTextColor(couleur)
+            typeface = police
+            includeFontPadding = false
+            fontFeatureSettings = "tnum"
+        }
+
+    fun icone(ressource: Int, couleur: Int = Teinte.TEXTE) = ImageView(context).apply {
+        setImageResource(ressource)
+        imageTintList = ColorStateList.valueOf(couleur)
+        scaleType = ImageView.ScaleType.FIT_CENTER
     }
 
-    /** Intertitre en capitales. */
-    fun rubrique(contenu: String, couleur: Int = Teinte.DISCRET) =
-        texte(contenu.uppercase(), 12f, couleur, gras).apply { letterSpacing = 0.08f }
+    /** Icône blanche dans un disque de couleur. */
+    fun pastille(ressource: Int, couleur: Int, taille: Int = 34) = FrameLayout(context).apply {
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(couleur)
+        }
+        val cote = dp(taille - 12)
+        addView(icone(ressource, Teinte.FOND), FrameLayout.LayoutParams(cote, cote, Gravity.CENTER))
+    }.place(dp(taille), dp(taille))
 
     fun colonne(vararg vues: View) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -77,6 +93,7 @@ class Ui(val context: Context) {
         vues.forEach { addView(it) }
     }
 
+    /** Dimensions en pixels, marges en dp. */
     fun <T : View> T.place(
         largeur: Int = MATCH_PARENT,
         hauteur: Int = WRAP_CONTENT,
@@ -96,48 +113,121 @@ class Ui(val context: Context) {
         return this
     }
 
-    fun filet(couleur: Int = Teinte.TRAIT) = View(context).apply { setBackgroundColor(couleur) }
-        .place(hauteur = dp(1).coerceAtLeast(1))
+    fun filet(couleur: Int = Teinte.TRAIT, epaisseur: Int = 1) = View(context).apply { setBackgroundColor(couleur) }
+        .place(hauteur = dp(epaisseur).coerceAtLeast(1))
 
-    fun panneau(vararg vues: View, bord: Int = Teinte.TRAIT) = colonne(*vues).apply {
-        background = fond(Teinte.SURFACE, bord)
-    }.marges(14, 10)
-
-    /** Voyant carré suivi d'un libellé. */
-    fun etat(libelle: String, couleur: Int) = ligne(
-        View(context).apply { setBackgroundColor(couleur) }.place(dp(9), dp(9)),
-        texte(libelle.uppercase(), 12f, couleur, gras).apply { letterSpacing = 0.08f }
-            .place(WRAP_CONTENT, gauche = 8),
+    fun rubrique(contenu: String, couleur: Int = Teinte.TEXTE) = colonne(
+        texte(contenu.uppercase(), 15f, couleur, gras).apply { setPadding(0, dp(14), 0, dp(6)) },
+        filet(Teinte.TRAIT_FORT, 2),
     )
 
-    fun bouton(libelle: String, principal: Boolean = false, hauteur: Int = 52, action: () -> Unit) =
-        texte(libelle, 16f, if (principal) Teinte.SUR_ACCENT else Teinte.TEXTE, gras).apply {
-            gravity = Gravity.CENTER
-            minHeight = dp(hauteur)
-            val forme = if (principal) fond(Teinte.ACCENT) else fond(Teinte.FOND, Teinte.TRAIT_FORT)
-            background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), forme, null)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { action() }
-        }.marges(12, 8).place(haut = 8)
+    /** Ligne de liste : icône, libellé, valeur et chevron, avec un filet dessous. */
+    fun rang(
+        ressource: Int,
+        libelle: String,
+        valeur: String = "",
+        couleur: Int = Teinte.DISCRET,
+        action: (() -> Unit)? = null,
+    ): View {
+        val contenu = ligne(
+            icone(ressource).place(dp(24), dp(24)),
+            texte(libelle).place(0, poids = 1f, gauche = 12),
+        ).apply { minimumHeight = dp(52) }
+        if (valeur.isNotEmpty()) contenu.addView(texte(valeur, 16f, couleur, gras).place(WRAP_CONTENT, gauche = 8))
+        if (action != null) {
+            contenu.addView(texte("›", 22f, Teinte.DISCRET).place(WRAP_CONTENT, gauche = 10))
+            contenu.setOnClickListener { action() }
+        }
+        return colonne(contenu.marges(0, 4), filet())
+    }
 
-    fun actif(vue: View, oui: Boolean) {
+    fun interrupteur(ressource: Int, libelle: String, coche: Boolean, action: (Boolean) -> Unit): View {
+        val bouton = Switch(context).apply {
+            text = libelle
+            textSize = 17f
+            setTextColor(Teinte.TEXTE)
+            typeface = moyen
+            isChecked = coche
+            minHeight = dp(56)
+            thumbTintList = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(Teinte.BON, Teinte.INACTIF),
+            )
+            setOnCheckedChangeListener { _, v -> action(v) }
+        }
+        return colonne(
+            ligne(icone(ressource).place(dp(24), dp(24)), bouton.place(0, poids = 1f, gauche = 12)),
+            filet(),
+        )
+    }
+
+    fun bouton(
+        libelle: String,
+        ressource: Int = 0,
+        principal: Boolean = false,
+        couleur: Int = Teinte.TEXTE,
+        taille: Float = 18f,
+        action: () -> Unit,
+    ) = Bouton(this, libelle, ressource, principal, couleur, taille, action)
+}
+
+/** Grand bouton avec icône, pour un doigt dans un 4x4. */
+class Bouton(
+    private val ui: Ui,
+    libelle: String,
+    ressource: Int,
+    private var principal: Boolean,
+    private val couleur: Int,
+    taille: Float,
+    action: () -> Unit,
+) {
+    private val image = ui.icone(if (ressource != 0) ressource else R.drawable.ic_ok, couleur)
+    private val libelleVue = ui.texte(libelle, taille, couleur, ui.gras)
+    val vue: LinearLayout = with(ui) {
+        ligne(
+            image.place(dp(24), dp(24)),
+            libelleVue.place(WRAP_CONTENT, gauche = if (ressource != 0) 8 else 0),
+        ).apply {
+            gravity = Gravity.CENTER
+            minimumHeight = dp(64)
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setOnClickListener { action() }
+        }
+    }
+
+    init {
+        image.visibility = if (ressource != 0) View.VISIBLE else View.GONE
+        peindre()
+    }
+
+    private fun peindre() = with(ui) {
+        val texte = if (principal) Teinte.FOND else couleur
+        val bord = when {
+            principal -> Teinte.TEXTE
+            couleur != Teinte.TEXTE -> couleur
+            else -> Teinte.TRAIT_FORT
+        }
+        val forme = fond(if (principal) Teinte.TEXTE else Teinte.BOUTON, bord)
+        vue.background = RippleDrawable(ColorStateList.valueOf(0x33808080), forme, null)
+        libelleVue.setTextColor(texte)
+        image.imageTintList = ColorStateList.valueOf(texte)
+    }
+
+    fun montrer(libelle: String, ressource: Int, fort: Boolean = principal) {
+        libelleVue.text = libelle
+        image.setImageResource(ressource)
+        if (fort != principal) {
+            principal = fort
+            peindre()
+        }
+    }
+
+    fun actif(oui: Boolean) {
         vue.isEnabled = oui
         vue.alpha = if (oui) 1f else 0.4f
     }
 
-    fun interrupteur(libelle: String, coche: Boolean, action: (Boolean) -> Unit) = Switch(context).apply {
-        text = libelle
-        textSize = 15f
-        setTextColor(Teinte.TEXTE)
-        typeface = moyen
-        isChecked = coche
-        minHeight = dp(52)
-        background = fond(Teinte.SURFACE, Teinte.TRAIT)
-        thumbTintList = ColorStateList(
-            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(Teinte.ACCENT, Teinte.DISCRET),
-        )
-        setOnCheckedChangeListener { _, v -> action(v) }
-    }.marges(14, 0).place(haut = 8)
+    fun visible(oui: Boolean) {
+        vue.visibility = if (oui) View.VISIBLE else View.GONE
+    }
 }
