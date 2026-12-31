@@ -242,8 +242,8 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_executer<'l>(
 }
 
 /// `Coeur.comparer(lecture, map)` : `ok⇥écarts programme⇥écarts carburant⇥nom lu⇥somme`,
-/// écarts programme vides si seule la partie carburant a été lue ; sinon
-/// `erreur⇥message`.
+/// écarts programme vides si seule la partie carburant a été lue, les deux écarts
+/// vides si `map` est vide ; sinon `erreur⇥message`.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_fr_protogulix_td5_Coeur_comparer<'l>(
     env: JNIEnv<'l>,
@@ -254,19 +254,26 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_comparer<'l>(
     catch_unwind(AssertUnwindSafe(|| {
         let image = env.convert_byte_array(&lecture).unwrap_or_default();
         let map = env.convert_byte_array(&map).unwrap_or_default();
-        let texte = match carto::comparer(&image, &map) {
-            Ok(e) => format!(
-                "ok\t{}\t{}\t{}\t{}",
-                e.programme.map_or(String::new(), |n| n.to_string()),
-                e.carburant,
-                carto::nom_carburant(&image),
-                if carto::somme_carburant_juste(&image) {
-                    "juste"
-                } else {
-                    "fausse"
-                },
-            ),
-            Err(m) => format!("erreur\t{m}"),
+        let controle = format!(
+            "{}\t{}",
+            carto::nom_carburant(&image),
+            if carto::somme_carburant_juste(&image) {
+                "juste"
+            } else {
+                "fausse"
+            },
+        );
+        let texte = if map.is_empty() {
+            format!("ok\t\t\t{controle}")
+        } else {
+            match carto::comparer(&image, &map) {
+                Ok(e) => format!(
+                    "ok\t{}\t{}\t{controle}",
+                    e.programme.map_or(String::new(), |n| n.to_string()),
+                    e.carburant,
+                ),
+                Err(m) => format!("erreur\t{m}"),
+            }
         };
         env.new_string(texte)
             .map_or(std::ptr::null_mut(), |s| s.into_raw())
