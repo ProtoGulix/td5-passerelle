@@ -44,7 +44,7 @@ Puis, dans l'application : « Importer la table des clés ».
 
 Cinq écrans, par la barre du bas : **Câble** (validation étape par étape), **Valeurs**, **Trajet** (enregistrement et repères, journal), **Défauts** et **Traces** (partage, renommage, suppression, purge).
 
-1. Sans câble : activer « Mode simulé » dans les paramètres, puis « Démarrer l'enregistrement » dans **Valeurs** : vérifie l'application et le cœur.
+1. Sans câble : activer « Mode simulé » dans les paramètres, puis « Démarrer l'enregistrement » dans **Valeurs** : vérifie l'application et le cœur. Les mesures rejouent en boucle un vrai trajet de 13 min, à partir d'un peu avant le premier départ (le débitmètre figé et l'air extérieur à -50 °C viennent du véhicule relevé).
 2. Désactiver le mode simulé, brancher le câble sur le téléphone et sur la prise OBD, contact mis.
 3. Dans **Câble** : « Autoriser le câble », puis « Tester le câble ».
 4. Dans **Défauts** : « Lire les défauts », à comparer avec `python -m td5 defauts` sur PC.

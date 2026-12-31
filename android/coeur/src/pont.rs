@@ -13,10 +13,11 @@ use jni::JNIEnv;
 use jni::objects::{JByteArray, JClass, JObject, JValue};
 use jni::sys::{jboolean, jint};
 use td5_protocole::PortK;
-use td5_protocole::simulateur::{CLE, PortSimule, SEED};
+use td5_protocole::simulateur::{CLE, SEED};
 
 use crate::carto;
 use crate::essai::{self, Echange, Impulsion, Mode, PortEssai, Sortie};
+use crate::scenario::Rejeu;
 
 type Env<'a, 'l> = &'a RefCell<JNIEnv<'l>>;
 
@@ -86,28 +87,7 @@ impl PortEssai for PortJava<'_, '_> {
     }
 }
 
-/// Calculateur simulé, ralenti pour l'affichage.
-struct Simule(PortSimule);
-
-impl PortK for Simule {
-    fn ecrire(&mut self, octets: &[u8]) {
-        self.0.ecrire(octets);
-    }
-    fn lire(&mut self, tampon: &mut [u8]) -> usize {
-        self.0.lire(tampon)
-    }
-    fn vider_entree(&mut self) {
-        self.0.vider_entree();
-    }
-    fn ligne_basse(&mut self, basse: bool) {
-        self.0.ligne_basse(basse);
-    }
-    fn attendre_ms(&mut self, ms: u32) {
-        sleep(Duration::from_millis(ms.min(300).into()));
-    }
-}
-
-impl PortEssai for Simule {}
+impl PortEssai for Rejeu {}
 
 struct SortieJava<'a, 'l> {
     env: Env<'a, 'l>,
@@ -228,7 +208,7 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_executer<'l>(
         };
         if simule {
             let cle = |seed| if seed == SEED { CLE } else { 0 };
-            essai::executer(Simule(PortSimule::new()), mode, cle, &mut sortie)
+            essai::executer(Rejeu::new(), mode, cle, &mut sortie)
         } else {
             let port = PortJava {
                 env: &env,
