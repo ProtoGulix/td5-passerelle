@@ -157,7 +157,7 @@ abstract class Ecran(protected val a: Actions) {
         titre.addView(texte(libelle, 16f, fg).place(0, poids = 1f, gauche = if (icone != 0) 6 else 0))
         if (reserve) titre.addView(texte("?", 16f, if (alarme != null) fg else Teinte.ATTENTION, gras).place(WRAP_CONTENT))
         // Les valeurs longues sont réduites pour tenir avec leur unité.
-        val corpsChiffre = if (valeur.length >= 5) taille * 0.78f else taille
+        val corpsChiffre = if (valeur.length >= 5) taille * 0.68f else taille
         val chiffre = ligne(
             texte(valeur, corpsChiffre, fg, chiffres).apply { maxLines = 1 }.place(WRAP_CONTENT),
             texte(unite.replace("mg/coup", "mg/cp"), 14f, if (alarme != null) fg else Teinte.DISCRET)

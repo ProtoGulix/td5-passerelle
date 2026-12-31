@@ -15,9 +15,9 @@ const PAUSE_ENTRE_ESSAIS_MS: u32 = 2000;
 /// Silence après un refus d'ouverture, au-delà des 5 s d'expiration d'une session
 /// inactive (docs/protocole-td5.md).
 const PAUSE_APRES_REFUS_MS: u32 = 6000;
-/// Attente supplémentaire avant la lecture de la vitesse, souvent sans réponse à
-/// 10 ms : Td5-Diagnostic-App espace ses requêtes d'au moins 55 ms.
-const ATTENTE_VITESSE_MS: u32 = 45;
+/// Attente supplémentaire avant les lectures souvent sans réponse à 10 ms (vitesse,
+/// injection, erreur de régime) : Td5-Diagnostic-App espace ses requêtes d'au moins 55 ms.
+const ATTENTE_LECTURE_FRAGILE_MS: u32 = 45;
 const PAUSE_ENTRE_CYCLES_MS: u32 = 50;
 /// Les défauts sont lus au premier cycle puis à cette période.
 const CYCLES_ENTRE_DEFAUTS: u32 = 60;
@@ -335,8 +335,14 @@ fn mesures<P: PortK, S: Sortie>(
             if refus[i] >= MAX_REFUS || !sortie.continuer() {
                 continue;
             }
-            if *requete == liste_blanche::LECTURE_VITESSE {
-                session.ligne.port.attendre_ms(ATTENTE_VITESSE_MS);
+            if [
+                liste_blanche::LECTURE_VITESSE,
+                liste_blanche::LECTURE_INJECTION,
+                liste_blanche::LECTURE_ERREUR_REGIME,
+            ]
+            .contains(requete)
+            {
+                session.ligne.port.attendre_ms(ATTENTE_LECTURE_FRAGILE_MS);
             }
             let resultat = session.lire(requete);
             tampon.vider(sortie);
