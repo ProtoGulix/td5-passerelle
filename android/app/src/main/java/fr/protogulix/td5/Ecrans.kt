@@ -231,7 +231,9 @@ class EcranCable(a: Actions) : Ecran(a) {
             echec() -> principal.montrer("Relancer le test", R.drawable.ic_redo)
             else -> principal.montrer("Tester le câble", R.drawable.ic_redo)
         }
-        refaire.visible(testReussi)
+        // En mode simulé, le test reste possible : il donne la carto, donc l'accès au Calculateur.
+        refaire.montrer(if (a.simule) "Tester" else "Refaire", R.drawable.ic_redo)
+        refaire.visible(testReussi || a.simule)
         val libre = !a.enEssai() && !Trajet.actif
         principal.actif(libre || pret())
         refaire.actif(libre)
