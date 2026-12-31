@@ -17,8 +17,8 @@ android {
         applicationId = "fr.protogulix.td5"
         minSdk = apiMin
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.4.0"
+        versionCode = 7
+        versionName = "0.5.0"
     }
     sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("rust"))
     compileOptions {
@@ -26,6 +26,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
 }
 
 // Compilation du cœur Rust avec le clang du NDK, sans outil supplémentaire.

@@ -61,4 +61,5 @@ Les valeurs ci-dessous illustrent le format et ne proviennent pas d'un véhicule
 ## Règles
 
 * L'écho de la requête relu sur la K-line n'est pas enregistré comme `rx`. S'il diffère de la requête envoyée, l'outil écrit une ligne `erreur`.
+* Dans un rapport de problème de l'application Android, les octets des seeds et des clés sont remplacés par `xx` : un tel extrait ne peut pas être rejoué tel quel.
 * Une trace ne contient aucune donnée personnelle. Le VIN éventuellement lu est masqué, sauf les 3 premiers caractères.

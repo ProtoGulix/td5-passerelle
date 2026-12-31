@@ -27,7 +27,7 @@ cd android
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Gradle compile lui-même le cœur Rust avec le clang du NDK. Les tests du cœur tournent sur PC : `cargo test` dans `android/coeur`.
+Gradle compile lui-même le cœur Rust avec le clang du NDK. Les tests du cœur tournent sur PC : `cargo test` dans `android/coeur` ; ceux du masquage du rapport avec `./gradlew testDebugUnitTest`.
 
 ## Table des clés
 
@@ -66,6 +66,14 @@ Après un test du câble, toucher la carte « Carto en place » ouvre l'écran *
 5. À l'arrivée : « Terminer ».
 
 L'enregistrement continue écran éteint, lit toutes les requêtes de la liste blanche et reprend après une perte de session ou de cordon. La trace est écrite au fil de l'eau dans `Téléchargements/Td5/`. Elle contient les seeds et clés échangés : ne pas la publier telle quelle.
+
+## Signaler un problème
+
+Depuis l'écran **Câble** ou les paramètres. L'utilisateur décrit ce qui s'est passé, indique son calculateur (NNN ou MSB, référence, année, modèle), relit le rapport en entier puis choisit comment l'envoyer. Rien ne part tout seul.
+
+Le rapport est un seul fichier texte, écrit dans `Téléchargements/Td5/` : version de l'application, téléphone, périphériques USB, table des clés présente ou non, étapes du dernier test, journal des étapes (gardé d'un lancement à l'autre, échecs avant le dialogue compris), dernier plantage et traces choisies. Les seeds, les clés (somme de contrôle comprise) et les VIN y sont remplacés ; au-delà de 2000 lignes, seuls le début et la fin d'une trace sont joints. Le texte libre n'est filtré que pour les VIN.
+
+Après un plantage, l'erreur est gardée et l'application propose au lancement suivant de préparer un rapport. Un plantage du code natif hors panique Rust n'est pas intercepté.
 
 ## Limites
 

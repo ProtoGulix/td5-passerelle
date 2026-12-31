@@ -46,8 +46,8 @@ class TraceJsonl(context: Context, suffixe: String, port: String, puce: String) 
             ?: throw IOException("impossible d'écrire la trace")
         ecrire(
             JSONObject().put("meta", true).put("format", "1").put("outil", "td5-android")
-                .put("version_outil", "0.3.1").put("port", port).put("puce_usb", puce)
-                .put("ecu", JSONObject.NULL),
+                .put("version_outil", versionApplication(context)).put("port", port).put("puce_usb", puce)
+                .put("ecu", Saisie.lire(context).ecu ?: JSONObject.NULL),
         )
     }
 

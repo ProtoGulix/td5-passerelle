@@ -3,6 +3,8 @@ package fr.protogulix.td5
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.ClipData
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -74,6 +76,8 @@ class MainActivity : Activity(), Actions {
     private var page = Page.CABLE
     private var onglet = Page.CABLE
     private var alarmeAvant = false
+    /** Page d'où « Signaler un problème » a été ouvert. */
+    private var origine = Page.CABLE
 
     private val arret = AtomicBoolean(false)
     private var enCours = false
@@ -121,6 +125,16 @@ class MainActivity : Activity(), Actions {
     private val recepteur = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == UsbManager.ACTION_USB_DEVICE_DETACHED) Validation.vider()
+            JournalApp.noter(
+                when (intent.action) {
+                    UsbManager.ACTION_USB_DEVICE_ATTACHED -> "Périphérique USB branché"
+                    UsbManager.ACTION_USB_DEVICE_DETACHED -> "Périphérique USB débranché"
+                    else -> {
+                        val accorde = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
+                        if (accorde) "✓ Accès USB accordé" else "✗ Accès USB refusé"
+                    }
+                },
+            )
             actualiser()
         }
     }
@@ -141,6 +155,21 @@ class MainActivity : Activity(), Actions {
             registerReceiver(recepteur, filtre)
         }
         aller(if (Trajet.actif) Page.TRAJET else Page.CABLE)
+        if (savedInstanceState == null) proposerRapportApresPlantage()
+    }
+
+    /** Après un plantage, propose une fois de préparer le rapport. */
+    private fun proposerRapportApresPlantage() {
+        val date = JournalApp.datePlantage()
+        if (date == 0L || date == preferences.getLong("plantage_propose", 0)) return
+        preferences.edit().putLong("plantage_propose", date).apply()
+        AlertDialog.Builder(this)
+            .setTitle("L'application s'est arrêtée")
+            .setMessage("L'erreur a été gardée. Voulez-vous préparer un rapport ? Rien ne part sans votre accord.")
+            .setPositiveButton("Préparer") { _, _ -> aller(Page.RAPPORT) }
+            .setNegativeButton("Plus tard", null)
+            .setNeutralButton("Effacer l'erreur") { _, _ -> JournalApp.effacerPlantage() }
+            .show()
     }
 
     override fun onResume() {
@@ -171,6 +200,7 @@ class MainActivity : Activity(), Actions {
             Page.PARAMETRES to EcranParametres(this@MainActivity),
             Page.REFERENCES to EcranReferences(this@MainActivity),
             Page.CALCULATEUR to EcranCalculateur(this@MainActivity),
+            Page.RAPPORT to EcranRapport(this@MainActivity),
         )
         bandeauSimule = texte("MODE SIMULÉ · aucune donnée de la voiture", 16f, police = gras).apply {
             gravity = android.view.Gravity.CENTER
@@ -210,17 +240,28 @@ class MainActivity : Activity(), Actions {
     }
 
     override fun aller(page: Page) {
+        if (page == Page.RAPPORT && this.page != Page.RAPPORT) origine = this.page
         this.page = page
         if (page.onglet) onglet = page
         val ecran = ecrans.getValue(page)
         (ecran as? EcranTraces)?.relire()
+        (ecran as? EcranRapport)?.ouvrir()
         contenu.removeAllViews()
         contenu.addView(ecran.vue, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         dessinerBarre()
         actualiser()
     }
 
-    override fun retour() = aller(if (page == Page.REFERENCES) Page.PARAMETRES else onglet)
+    override fun retour() {
+        if ((ecrans.getValue(page) as? EcranRapport)?.fermerApercu() == true) return
+        aller(
+            when (page) {
+                Page.REFERENCES -> Page.PARAMETRES
+                Page.RAPPORT -> origine
+                else -> onglet
+            },
+        )
+    }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
@@ -257,7 +298,10 @@ class MainActivity : Activity(), Actions {
         Trajet.noter(texte)
     }
 
-    private fun message(texte: String) = runOnUiThread { Toast.makeText(this, texte, Toast.LENGTH_LONG).show() }
+    private fun message(texte: String) = runOnUiThread {
+        JournalApp.noter("Message affiché : $texte")
+        Toast.makeText(this, texte, Toast.LENGTH_LONG).show()
+    }
 
     // --- Câble ---
 
@@ -269,7 +313,7 @@ class MainActivity : Activity(), Actions {
 
     override fun usbHote() = packageManager.hasSystemFeature(PackageManager.FEATURE_USB_HOST)
 
-    override fun version(): String = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+    override fun version(): String = versionApplication(this)
 
     private fun identifiant(d: UsbDevice) = "%04X:%04X".format(d.vendorId, d.productId)
 
@@ -463,6 +507,7 @@ class MainActivity : Activity(), Actions {
                 essai(mode, simule)
             } catch (e: Exception) {
                 noter("✗ ${e.message ?: e.javaClass.simpleName}")
+                JournalApp.noter(e.stackTraceToString().take(1500))
                 message(e.message ?: e.javaClass.simpleName)
             } finally {
                 // Essai interrompu avant le dialogue : cordon absent, clé manquante…
@@ -632,6 +677,17 @@ class MainActivity : Activity(), Actions {
     private fun relireTraces() {
         (ecrans.getValue(Page.TRACES) as EcranTraces).relire()
         actualiser()
+    }
+
+    override fun envoyerRapport(texte: String) {
+        val uri = Rapport.enregistrer(this, texte) ?: return message("Impossible d'enregistrer le rapport.")
+        val envoi = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_SUBJECT, "Rapport de problème Td5 Passerelle ${version()}")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        envoi.clipData = ClipData.newRawUri("", uri)
+        startActivity(Intent.createChooser(envoi, "Envoyer le rapport (GitHub est public)"))
     }
 
     override fun ouvrirDepot() {
