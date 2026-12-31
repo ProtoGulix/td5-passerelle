@@ -55,7 +55,7 @@ Cinq onglets (Câble, Valeurs, Trajet, Défauts, Traces), parcourus aussi d'un b
 
 ## Mode route
 
-Bouton « Route » de l'écran **Trajet** : trois ou quatre valeurs sur tout l'écran, choisies par l'engrenage (avec l'orientation et la correction de distance). L'écran reste allumé tant qu'il est affiché. Toucher une case, ici ou dans **Valeurs** et **Trajet**, ouvre la valeur en plein écran avec sa courbe.
+Icône route du bandeau, à côté de l'engrenage, sur les cinq onglets : trois ou quatre valeurs sur tout l'écran, choisies par l'engrenage (avec l'orientation et la correction de distance). L'écran reste allumé tant qu'il est affiché. Toucher une case, ici ou dans **Valeurs** et **Trajet**, ouvre la valeur en plein écran avec sa courbe.
 
 La consommation est une **estimation** : débit injecté commandé (`02 21 1D`, mg par coup) × régime × 2,5 injections par tour, à 0,835 kg/L. La distance est intégrée d'après la vitesse du calculateur. Aucune des deux n'a été comparée à un plein. À l'arrêt, la conso instantanée s'affiche en L/h.
 

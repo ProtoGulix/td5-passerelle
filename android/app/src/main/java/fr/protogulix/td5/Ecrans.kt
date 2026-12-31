@@ -63,7 +63,7 @@ enum class Page(val libelle: String, val icone: Int) {
     REFERENCES("Références", R.drawable.ic_book),
     CALCULATEUR("Calculateur", R.drawable.ic_chip),
     RAPPORT("Signaler un problème", R.drawable.ic_warn),
-    ROUTE("Route", R.drawable.ic_trip),
+    ROUTE("Route", R.drawable.ic_road),
     ROUTE_REGLAGE("Mode route", R.drawable.ic_gear),
     ROUTE_CHOIX("Valeur", R.drawable.ic_rpm),
     VALEUR("Valeur", R.drawable.ic_rpm);
@@ -132,6 +132,7 @@ abstract class Ecran(protected val a: Actions) {
         val titres = colonne(texte(b.titre.uppercase(), 22f, Teinte.FOND, gras))
         if (b.detail.isNotEmpty()) titres.addView(texte(b.detail, 15f, Teinte.FOND).place(haut = 4))
         tete.addView(titres.place(0, poids = 1f))
+        if (!retour) tete.addView(touche(R.drawable.ic_road, "Mode route") { a.aller(Page.ROUTE) })
         val cible = if (retour) reglage else Page.PARAMETRES
         if (cible != null) tete.addView(touche(R.drawable.ic_gear, cible.libelle) { a.aller(cible) })
     }
@@ -468,7 +469,7 @@ class EcranTrajet(a: Actions) : Ecran(a) {
     private var vuJournal: Any? = null
 
     init {
-        commander(ui.bouton("Route", taille = 18f) { a.aller(Page.ROUTE) }, repere, commande)
+        commander(repere, commande)
     }
 
     override fun contenu(): View = with(ui) {

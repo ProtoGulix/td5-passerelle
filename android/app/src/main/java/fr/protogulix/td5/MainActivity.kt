@@ -140,6 +140,8 @@ class MainActivity : Activity(), Actions {
     override var caseChoisie = 0
     /** Page d'où la valeur en plein écran a été ouverte. */
     private var avantValeur = Page.VALEURS
+    /** Onglet d'où le mode route a été ouvert. */
+    private var avantRoute = Page.TRAJET
 
     override fun voir(id: String) {
         valeurChoisie = id
@@ -282,6 +284,7 @@ class MainActivity : Activity(), Actions {
 
     override fun aller(page: Page) {
         if (page == Page.RAPPORT && this.page != Page.RAPPORT) origine = this.page
+        if (page == Page.ROUTE && this.page.onglet) avantRoute = this.page
         this.page = page
         if (page.onglet) onglet = page
         val ecran = ecrans.getValue(page)
@@ -313,7 +316,7 @@ class MainActivity : Activity(), Actions {
             when (page) {
                 Page.REFERENCES -> Page.PARAMETRES
                 Page.RAPPORT -> origine
-                Page.ROUTE -> Page.TRAJET
+                Page.ROUTE -> avantRoute
                 Page.ROUTE_REGLAGE -> Page.ROUTE
                 Page.ROUTE_CHOIX -> Page.ROUTE_REGLAGE
                 Page.VALEUR -> avantValeur
