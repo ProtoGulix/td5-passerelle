@@ -6,7 +6,9 @@ use std::fmt::Write as _;
 use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::carto;
 use td5_protocole::defauts::{CarteDefauts, Etat};
+use td5_protocole::liste_blanche::MEMOIRE_DEBUT;
 use td5_protocole::{Erreur, Journal, LigneK, PortK, Session, donnees, liste_blanche};
 
 /// Essais d'ouverture, en alternant les deux méthodes d'impulsion.
@@ -34,6 +36,10 @@ pub enum Mode {
     Defauts,
     /// Toutes les lectures autorisées, en boucle jusqu'à l'arrêt demandé.
     Mesures,
+    /// Partie carburant de la mémoire : de quoi la comparer à un fichier.
+    Carburant,
+    /// Toute la mémoire lisible, pour la sauvegarde.
+    Sauvegarde,
 }
 
 /// Méthode de l'impulsion basse d'initialisation.
@@ -72,6 +78,10 @@ pub trait Sortie {
     /// les deux derniers vides si le code est inconnu.
     fn carto(&mut self, texte: &str);
     fn trace(&mut self, echange: &Echange);
+    /// Avancement d'une lecture de la mémoire, en octets.
+    fn progres(&mut self, lus: usize, total: usize);
+    /// Mémoire lue en entier. Elle contient le VIN et le codage antidémarrage.
+    fn memoire(&mut self, octets: &[u8]);
     fn continuer(&mut self) -> bool;
 }
 
@@ -214,6 +224,14 @@ pub fn executer<P: PortEssai, S: Sortie>(
         }
         Mode::Defauts => defauts(&mut session, &tampon, sortie),
         Mode::Mesures => mesures(&mut session, &tampon, sortie),
+        Mode::Carburant => memoire(
+            &mut session,
+            carto::CARBURANT,
+            &generer_cle,
+            &tampon,
+            sortie,
+        ),
+        Mode::Sauvegarde => memoire(&mut session, MEMOIRE_DEBUT, &generer_cle, &tampon, sortie),
     };
     // Sans cela, le calculateur refuse l'ouverture suivante.
     session.fermer();
@@ -237,6 +255,44 @@ fn conseil(erreur: Erreur, seed_recu: bool) -> &'static str {
         _ if seed_recu => "✗ Le calculateur répond mais la session échoue après le seed.",
         _ => {
             "✗ Écho correct mais pas de session : contact mis ? Sinon, coupez-le 10 s et recommencez."
+        }
+    }
+}
+
+fn memoire<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    debut: u32,
+    generer_cle: &impl Fn(u16) -> u16,
+    tampon: &Tampon,
+    sortie: &mut S,
+) -> bool {
+    let resultat = carto::lire(
+        session,
+        debut,
+        |s| {
+            s.fermer();
+            s.ouvrir(generer_cle)
+        },
+        |_, lus, total| {
+            tampon.vider(sortie);
+            sortie.progres(lus, total);
+            sortie.continuer()
+        },
+    );
+    tampon.vider(sortie);
+    match resultat {
+        Ok(image) => {
+            sortie.ligne(if carto::somme_carburant_juste(&image) {
+                "✓ Lecture terminée, somme de la partie carburant juste"
+            } else {
+                "Lecture terminée, somme de la partie carburant fausse"
+            });
+            sortie.memoire(&image);
+            true
+        }
+        Err(e) => {
+            sortie.ligne(&format!("✗ Lecture de la carto : {e}"));
+            false
         }
     }
 }
@@ -442,6 +498,8 @@ mod tests {
         lignes: Vec<String>,
         tableaux: Vec<String>,
         cartos: Vec<String>,
+        image: Vec<u8>,
+        sans_limite: bool,
         trace: Vec<Echange>,
         appels: u32,
     }
@@ -457,12 +515,16 @@ mod tests {
             self.trace.push(echange.clone());
         }
         fn defauts(&mut self, _: &str) {}
+        fn progres(&mut self, _: usize, _: usize) {}
+        fn memoire(&mut self, octets: &[u8]) {
+            self.image = octets.to_vec();
+        }
         fn carto(&mut self, texte: &str) {
             self.cartos.push(texte.into());
         }
         fn continuer(&mut self) -> bool {
             self.appels += 1;
-            self.appels < 200
+            self.sans_limite || self.appels < 200
         }
     }
 
@@ -624,6 +686,31 @@ mod tests {
         assert!(r.lignes[0].contains("code 10"), "{:?}", r.lignes);
         // La session est refermée à la fin.
         assert_eq!(r.trace.iter().filter(|e| e.hex == "01 82 83").count(), 2);
+    }
+
+    /// La mémoire lue est remise à l'application, jamais à la trace.
+    #[test]
+    fn lecture_sans_contenu_dans_la_trace() {
+        let mut r = Recueil {
+            sans_limite: true,
+            ..Recueil::default()
+        };
+        assert!(
+            executer(PortSimule::new(), Mode::Carburant, cle, &mut r),
+            "{:?}",
+            r.lignes
+        );
+        assert_eq!(r.image.len(), carto::TAILLE_CARBURANT);
+        assert!(
+            r.trace
+                .iter()
+                .any(|e| e.hex.starts_with("05 23 13 C0 00 40"))
+        );
+        assert!(
+            !r.trace
+                .iter()
+                .any(|e| e.sens == "rx" && e.hex.starts_with("00 "))
+        );
     }
 
     #[test]

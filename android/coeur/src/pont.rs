@@ -15,6 +15,7 @@ use jni::sys::{jboolean, jint};
 use td5_protocole::PortK;
 use td5_protocole::simulateur::{CLE, PortSimule, SEED};
 
+use crate::carto;
 use crate::essai::{self, Echange, Impulsion, Mode, PortEssai, Sortie};
 
 type Env<'a, 'l> = &'a RefCell<JNIEnv<'l>>;
@@ -142,6 +143,24 @@ impl Sortie for SortieJava<'_, '_> {
         self.texte("defauts", texte);
     }
 
+    fn progres(&mut self, lus: usize, total: usize) {
+        let _ = self.env.borrow_mut().call_method(
+            self.objet,
+            "progres",
+            "(II)V",
+            &[JValue::Int(lus as jint), JValue::Int(total as jint)],
+        );
+    }
+
+    fn memoire(&mut self, octets: &[u8]) {
+        let mut env = self.env.borrow_mut();
+        let _ = env.with_local_frame(4, |env| -> jni::errors::Result<()> {
+            let tableau = env.byte_array_from_slice(octets)?;
+            env.call_method(self.objet, "memoire", "([B)V", &[JValue::Object(&tableau)])?;
+            Ok(())
+        });
+    }
+
     fn carto(&mut self, texte: &str) {
         self.texte("carto", texte);
     }
@@ -192,6 +211,8 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_executer<'l>(
         let mode = match mode {
             0 => Mode::Compatibilite,
             1 => Mode::Defauts,
+            3 => Mode::Carburant,
+            4 => Mode::Sauvegarde,
             _ => Mode::Mesures,
         };
         let simule = port.is_null();
@@ -218,4 +239,37 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_executer<'l>(
     }))
     .unwrap_or(false)
     .into()
+}
+
+/// `Coeur.comparer(lecture, map)` : `ok⇥écarts programme⇥écarts carburant⇥nom lu⇥somme`,
+/// écarts programme vides si seule la partie carburant a été lue ; sinon
+/// `erreur⇥message`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_fr_protogulix_td5_Coeur_comparer<'l>(
+    env: JNIEnv<'l>,
+    _classe: JClass<'l>,
+    lecture: JByteArray<'l>,
+    map: JByteArray<'l>,
+) -> jni::sys::jstring {
+    catch_unwind(AssertUnwindSafe(|| {
+        let image = env.convert_byte_array(&lecture).unwrap_or_default();
+        let map = env.convert_byte_array(&map).unwrap_or_default();
+        let texte = match carto::comparer(&image, &map) {
+            Ok(e) => format!(
+                "ok\t{}\t{}\t{}\t{}",
+                e.programme.map_or(String::new(), |n| n.to_string()),
+                e.carburant,
+                carto::nom_carburant(&image),
+                if carto::somme_carburant_juste(&image) {
+                    "juste"
+                } else {
+                    "fausse"
+                },
+            ),
+            Err(m) => format!("erreur\t{m}"),
+        };
+        env.new_string(texte)
+            .map_or(std::ptr::null_mut(), |s| s.into_raw())
+    }))
+    .unwrap_or(std::ptr::null_mut())
 }

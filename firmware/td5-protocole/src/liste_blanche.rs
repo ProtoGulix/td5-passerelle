@@ -31,6 +31,41 @@ pub const LECTURE_DEFAUTS: &[u8] = &[0x02, 0x21, 0x3B];
 /// Nom de la cartographie : ajoutée le 31/12/2026, lecture seule (docs/securite.md).
 pub const LECTURE_CARTO: &[u8] = &[0x02, 0x21, 0x32];
 
+/// Lecture de la mémoire flash (`05 23`, adresse sur 3 octets, nombre d'octets),
+/// lecture seule (docs/securite.md). Plages de `read_NNN_Flash.py` (Ekaitza_Itzali).
+pub const PREFIXE_LECTURE_MEMOIRE: [u8; 2] = [0x05, 0x23];
+pub const MEMOIRE_DEBUT: u32 = 0x11_0000;
+/// Exclue.
+pub const MEMOIRE_FIN: u32 = 0x13_FFF0;
+pub const BLOCS_MEMOIRE: [u8; 2] = [0x40, 0x10];
+
+fn plage_admise(adresse: u32, taille: u8) -> bool {
+    BLOCS_MEMOIRE.contains(&taille)
+        && adresse >= MEMOIRE_DEBUT
+        && adresse <= MEMOIRE_FIN - u32::from(taille)
+}
+
+/// Trame de lecture mémoire, sans somme de contrôle ; `None` hors plage.
+pub fn trame_lecture_memoire(adresse: u32, taille: u8) -> Option<[u8; 6]> {
+    let [_, a, b, c] = adresse.to_be_bytes();
+    plage_admise(adresse, taille).then_some([
+        PREFIXE_LECTURE_MEMOIRE[0],
+        PREFIXE_LECTURE_MEMOIRE[1],
+        a,
+        b,
+        c,
+        taille,
+    ])
+}
+
+/// Vrai pour une trame de lecture mémoire admise.
+pub fn est_lecture_memoire(trame: &[u8]) -> bool {
+    matches!(
+        *trame,
+        [0x05, 0x23, a, b, c, taille] if plage_admise(u32::from_be_bytes([0, a, b, c]), taille)
+    )
+}
+
 /// Trames fixes autorisées et leur étiquette.
 pub const TRAMES_FIXES: &[(&[u8], &str)] = &[
     (START_COMMUNICATION, "StartCommunication"),
@@ -84,6 +119,9 @@ pub fn verifier(trame: &[u8]) -> Option<&'static str> {
     if trame.len() == 5 && trame.starts_with(&PREFIXE_ENVOI_CLE) {
         return Some("Envoi de la clé");
     }
+    if est_lecture_memoire(trame) {
+        return Some("Lecture mémoire");
+    }
     None
 }
 
@@ -97,6 +135,24 @@ mod tests {
             assert!(verifier(trame).is_some());
         }
         assert_eq!(verifier(&trame_envoi_cle(0xABCD)), Some("Envoi de la clé"));
+    }
+
+    #[test]
+    fn lecture_memoire_bornee() {
+        let trame = trame_lecture_memoire(0x13_C000, 0x40).unwrap();
+        assert_eq!(trame, [0x05, 0x23, 0x13, 0xC0, 0x00, 0x40]);
+        assert_eq!(verifier(&trame), Some("Lecture mémoire"));
+        assert!(trame_lecture_memoire(0x13_FFE0, 0x10).is_some());
+        for (adresse, taille) in [(0x10_FFC0, 0x40), (0x13_FFC0, 0x40), (0x11_0000, 0x41)] {
+            assert_eq!(trame_lecture_memoire(adresse, taille), None);
+        }
+        // Une écriture mémoire (3D) ou un téléchargement (34) restent interdits.
+        for trame in [
+            [0x05, 0x3D, 0x13, 0xC0, 0x00, 0x40],
+            [0x05, 0x34, 0x13, 0xC0, 0x00, 0x40],
+        ] {
+            assert_eq!(verifier(&trame), None);
+        }
     }
 
     #[test]

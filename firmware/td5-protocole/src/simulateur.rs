@@ -50,6 +50,59 @@ const REPONSES: &[(&[u8], &[u8])] = &[
     (&[0x21, 0x32], b"\x61\x32sttlp009sthle0220000"),
 ];
 
+const CARBURANT: u32 = 0x13_C000;
+const LONGUEUR_CARBURANT: u32 = 0x3000;
+/// En-tête inventé de la partie carburant simulée.
+const NOM_SIMULE: &[u8; 16] = b"simulation\0\0\0\0\0\0";
+
+/// Octet de la mémoire simulée, hors mot de correction : contenu inventé.
+const fn octet_brut(adresse: u32) -> u8 {
+    if adresse < CARBURANT {
+        let i = adresse - 0x11_0000;
+        return (i * 7 + (i >> 8)) as u8;
+    }
+    let i = adresse - CARBURANT;
+    match i {
+        0 => (LONGUEUR_CARBURANT >> 8) as u8,
+        1 => LONGUEUR_CARBURANT as u8,
+        2..=17 => NOM_SIMULE[(i - 2) as usize],
+        18 => 0x5A,
+        19 => 0xA5,
+        _ if i < LONGUEUR_CARBURANT => (i * 13) as u8,
+        _ => 0xFF,
+    }
+}
+
+/// Mot de correction qui rend juste la somme de la partie carburant simulée.
+const fn correction_simulee() -> u16 {
+    let mut total: u16 = 0;
+    let mut i = 0;
+    while i < 0x4000 {
+        // Le mot de vérification et le mot de correction comptent ici pour FFFF.
+        let mot = if i == 0x12 || i == LONGUEUR_CARBURANT - 2 {
+            0xFFFF
+        } else {
+            u16::from_be_bytes([octet_brut(CARBURANT + i), octet_brut(CARBURANT + i + 1)])
+        };
+        total = total.wrapping_add(mot);
+        i += 2;
+    }
+    0xA5A5u16.wrapping_sub(total).wrapping_add(0xFFFF)
+}
+
+/// Mémoire du calculateur simulé.
+pub const fn octet_simule(adresse: u32) -> u8 {
+    const CORRECTION: [u8; 2] = correction_simulee().to_be_bytes();
+    let fin = CARBURANT + LONGUEUR_CARBURANT;
+    if adresse == fin - 2 {
+        CORRECTION[0]
+    } else if adresse == fin - 1 {
+        CORRECTION[1]
+    } else {
+        octet_brut(adresse)
+    }
+}
+
 const TAILLE_ENTREE: usize = 2 * TAILLE_MAX;
 
 pub struct PortSimule {
@@ -112,6 +165,20 @@ impl PortSimule {
             }
             self.en_session = true;
         } else if !self.en_session {
+            return;
+        }
+        if let [0x23, a, b, c, taille] = *utile {
+            // Réponse au format long du calculateur : 00, longueur, 63, données.
+            let debut = u32::from_be_bytes([0, a, b, c]);
+            let n = usize::from(taille).min(0x40);
+            let mut trame = [0u8; TAILLE_MAX];
+            trame[1] = n as u8 + 1;
+            trame[2] = 0x63;
+            for (i, o) in trame[3..3 + n].iter_mut().enumerate() {
+                *o = octet_simule(debut + i as u32);
+            }
+            trame[3 + n] = somme_controle(&trame[..3 + n]);
+            self.pousser(&trame[..4 + n]);
             return;
         }
         match REPONSES.iter().find(|(requete, _)| *requete == utile) {
