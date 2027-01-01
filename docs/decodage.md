@@ -211,20 +211,27 @@ Lu dans le programme (probable), aucune n'a été envoyée. **Plusieurs écriven
 | `DC` | Écrit deux valeurs internes (`0x0648`, `0x064A`), rôle inconnu |
 | `C0`, `D0`, `D1`, `D7` | Antidémarrage, non étudiées |
 
-## Liste de tous les services acceptés
+## Table des services
 
-Exécuté à l'émulateur, tous les codes de 0x00 à 0x3E en premier octet, jamais envoyé à la voiture.
+La table `0x125A9C` contient : `10`, `11`, `14`, `17`, `18`, `1A`, `20`, `21`, `23`, `27`, `2C`, `30`, `31`, `32`, `33`, `34`, `36`, `37`, `3B`, `3D`, `3E`, `82`, `83`, `A0`. Les droits de session se lisent dans cette table ; le balayage à l'émulateur ne permet pas de les vérifier (le banc fabrique une réponse positive même quand la demande est ignorée).
 
-Le programme répond à tout code non dans la table des services (reçu tel quel, `+0x40`), ce qui n'a aucun sens réel : une vraie K-line a son propre filtre. Seuls les codes ci-après ont un comportement particulier :
+Lu dans le code, non exécuté : un sous-code de `10` (`0x85`) fait sauter le programme dans le code de base (`0x100000`), probablement l'entrée en reprogrammation. À ne jamais envoyer.
 
-* `21` et `1A` (identification) : refusés tant que l'accès sécurisé n'a pas été fait, comme `21 43` (confirmé).
-* `30`, `31`, `32` (actionneurs et routines) : une combinaison d'états internes les refuse selon le type de session en cours ; le détail de ces états n'est pas éclairci (probable : incompatible avec un certain niveau de sécurité).
-* `33` : toujours refusé dans mes essais ; il demande un format de requête particulier (une routine déjà lancée), pas testé.
-* `3B`, `3D` : refusés avec une requête générique ; ils exigent un sous-code précis, déjà documenté plus haut pour `3D`.
+## Sorties et voyants
 
-**Point sensible repéré, non creusé** : une valeur particulière du sous-code de `10` (changement de session) fait sauter le programme à une adresse lue dans le code de base (`0x100004`), avant de lire la mémoire à cette adresse et d'y exécuter ce qu'elle contient. C'est très probablement l'entrée d'un mode de reprogrammation ou d'un bootloader. Cela confirme qu'il existe un chemin de reprogrammation derrière la session `34/36/37/A0` déjà écartée ; je n'ai pas exploré plus loin, ce terrain est hors de ce qui a été demandé.
+Le programme construit le masque des sorties actives (`0x119320`) dans l'ordre des octets de défaut de sortie, dont les noms sont [publiés](https://github.com/Leijoma/discovery2-diag). L'attribution concorde sur les six sorties déjà connues (ventilateur de clim, pompe, compresseur, MIL, voyant et relais de préchauffage) ; les autres en sont déduites.
 
-Rien de nouveau côté options, organes ou capteurs dans cette liste : elle recoupe surtout ce qui était déjà noté sur les sessions et l'accès sécurisé.
+| Sortie | Commande | `21 36` | État |
+| --- | --- | --- | --- |
+| Voyant de préchauffage | `30 AB` | 1.5 | broche activée à l'émulateur, jamais essayé sur véhicule |
+| Voyant de régulateur de vitesse | aucune trouvée | 0.0 | déduit ; piloté par la logique du régulateur |
+| Ventilateur de radiateur | `30 A5` | 1.1 | déduit ; jamais activé par le programme |
+| Support moteur actif | `30 AC` | 0.2 | déduit ; jamais activé par le programme |
+| Consommation de carburant (impulsions) | aucune trouvée | 1.7 | déduit |
+| Compte-tours, boîte de vitesses / ABS | `30 B7`, inconnue | — | sorties à impulsions |
+| Inconnue, liée à la température du liquide | `30 AE` | — | broche activée à l'émulateur ; rôle inconnu |
+
+La pression d'huile ne passe pas par le calculateur : sur le schéma Defender 2002, le manocontact `C0187` allume directement le témoin du combiné (fil WN). Le témoin de charge vient de l'alternateur.
 
 ## Conditions des défauts
 
@@ -326,8 +333,6 @@ Valeurs sans lecture `21`, accessibles ainsi (rôle probable) :
 
 Déduit du code.
 
-* `30 A5` et `30 AC` forcent des sorties que le programme n'active jamais sur cette variante (bits 1.1 et 0.2 de `21 36` toujours à 0).
-* `30 AE` : sortie activée par le programme sur seuil de température de liquide (probablement le ventilateur de radiateur).
 * `30 BB` et `30 BE` remplacent les 3e et 4e sorties d'un groupe de quatre sorties modulées ; `21 3C` donne les réglages des deux premières, non identifiées. `30 BC` : modulateur EGR (probable).
 * `21 3F` : deux compteurs d'événements saturant à `0x8000` ; le second est lié au bus CAN (probable).
 * `21 42` : rend la période mesurée `0x09C8`. La table a une seconde entrée `42` (temps d'injecteurs), jamais atteinte.
