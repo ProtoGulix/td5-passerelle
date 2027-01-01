@@ -240,7 +240,11 @@ Lu dans le programme (probable), seuils en carto, voir [donnees/reglages-a5.csv]
 
 [donnees/reglages-a5.csv](donnees/reglages-a5.csv) : les 77 tables de l'index (`0x13E8E2`, numéros identiques à ceux de [Td5MapEditor](https://github.com/Luca72/Td5MapEditor)) avec taille et entrées, et les scalaires lus à travers a5. Adresses et rôles seulement, aucune valeur. Tables : 19 prouvées (rôle connu de Td5MapEditor ou linéarisation de capteur, entrées concordantes), 42 probables, 16 inconnues.
 
-Les rôles « probables » viennent du seul suivi des sorties dans le programme, jusqu'à une lecture du service 21 ou un bloc de fonctions reconnu. Aucun n'a été vérifié au simulateur ni sur véhicule, et les unités ne sont pas établies. Les tables 40, 43 et 44 sont lues mais aucun effet n'a été trouvé.
+Les rôles « probables » viennent du seul suivi des sorties dans le programme, jusqu'à une lecture du service 21 ou un bloc de fonctions reconnu. Les rôles n'ont pas été vérifiés sur véhicule.
+
+**À l'émulateur** (colonne `emulateur`) : chaque table remplie de valeurs témoins, entrées posées sur les points des axes, puis recherche de la valeur en sortie. Entrées et sortie établies pour 75 tables sur 77 (`fonction` : la fonction d'origine, sur des états tirés au hasard ; `appel isolé` : à partir de l'appel seul, sans les conditions qui y mènent). Les tables 36 et 42 sont pondérées avant d'être écrites.
+
+Unités des axes, d'après l'entrée : régime en tr/min, vitesse en km/h, températures en 0,1 K, tension batterie et tensions de sonde en mV, pressions en 0,01 kPa ; débit en 0,01 mg/coup et masse d'air en 0,1 mg (probable). Les unités des valeurs de sortie restent à établir. Les tables 40, 43 et 44 sont lues mais aucun effet n'a été trouvé.
 
 ## Test du compte-tours
 
