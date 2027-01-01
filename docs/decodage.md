@@ -36,7 +36,7 @@ Longueur en octets de données. « — » : rôle inconnu.
 | `21 1B` | 10 | Pédale d'accélérateur (8 octets notés auparavant sur NNN : à recontrôler) | prouvé |
 | `21 1C` | 8 | Pression collecteur, débit d'air | prouvé |
 | `21 1D` | 18 | Injection | prouvé |
-| `21 20` | 4 | Options du calculateur, champ de bits | prouvé (noms des bits presque tous inconnus) |
+| `21 20` | 4 | Options du calculateur, champ de bits | prouvé (détail plus bas) |
 | `21 21` | 2 | Écart de régime au ralenti | prouvé |
 | `21 23` | 4 | Pression atmosphérique | prouvé |
 | `21 32` | 24 | Nom de la carto | prouvé |
@@ -44,9 +44,9 @@ Longueur en octets de données. « — » : rôle inconnu.
 | `21 3B` | 35 | Défauts | prouvé |
 | `21 3D` | 18 | Codage des injecteurs | prouvé |
 | `21 40` | 10 | Irrégularité des cylindres | prouvé |
-| `21 1E`, `21 36` | 2 | Contacteurs et relais (sources, non lus ici) | probable |
+| `21 1E`, `21 36` | 2 | Contacteurs et relais (détail plus bas) | probable |
 | `21 0E`, `21 24` | 16, 1 | Lus par d'autres outils avec les réglages | inconnu |
-| `21 01`, `03`, `04`, `05`, `07`, `18`, `1F`, `23`, `33`, `39`, `3C`, `3E`, `3F`, `42`, `43`, `44`, `46`, `61` | voir le script | — | inconnu |
+| autres | voir le script | Voir « Autres identifiants » | |
 
 Les droits (`04`, `06`, `07`, `0E`) ne sont pas décodés.
 
@@ -54,7 +54,7 @@ Les droits (`04`, `06`, `07`, `0E`) ne sont pas décodés.
 
 Application : Connexion → « Série de tests ». Chaque étape ouvre une session et lit tous les identifiants de la table ci-dessus (`LIDS_SERIE` dans `liste_blanche.rs`). Le rapport donne la première étape en entier, puis les seuls identifiants qui changent ; ceux qui bougent déjà au repos sont signalés.
 
-Questions visées (noms des bits inconnus à ce jour) :
+Questions visées :
 
 | Étape | Ce qu'elle doit trancher |
 |---|---|
@@ -78,33 +78,51 @@ Trois blocs de 6 octets en RAM, un octet par cylindre, le sixième à 0 :
 
 Preuves : les trois blocs entrent cylindre par cylindre dans le calcul d'injection (`0x11EBD0`, `0x11ED74`, `0x11EF3A`) ; ils sont écrits et relus en plusieurs copies avec vote (`0x116FDE`, `0x1170E4`, EEPROM déduite), avec des valeurs de secours depuis a5 (`0x116E42`). La structure correspond aux 5 caractères par injecteur de la [notice Blackbox](https://www.blackbox-solutions.com/site/support/download?id=23).
 
-Inconnu : correspondance octet ↔ lettres des codes, et ordre des places par rapport aux cylindres.
+Écriture : routine `31 DF`, voir plus bas. Inconnu : correspondance octet ↔ lettres des codes, et ordre des places par rapport aux cylindres.
 
 ## `21 20` : options du calculateur
 
-Champ de 32 bits en RAM (`0x09BC`), **recalculé** vers `0x123006`–`0x1230D0` et écrit nulle part ailleurs ; aucune autre lecture dans la partie du programme analysée. C'est un compte rendu, pas un réglage : les réglages sont les mots de la carto et les drapeaux qu'il reflète. Lu sur un NNN ; les bits fixes correspondent au désassemblage (prouvé).
+Champ de 32 bits (`0x09BC`), recalculé vers `0x123006`-`0x1230D0`. C'est un compte rendu, pas un réglage.
 
-| Bit | Source | Nom |
-| --- | --- | --- |
-| 2, 7, 10, 11, 17, 21, 23 | toujours à 1 | inconnu |
-| 18, 22, 29, 30 | toujours à 0 | inconnu |
-| 0 | RAM `0x9A8` bit 6 | inconnu |
-| 1 | carto a5+`0x43A` > 0 | inconnu |
-| 3 | RAM `0xF57` bit 4 | inconnu |
-| 16, 19, 27, 28 | RAM `0xF72` bits 6, 7, 2, 1 | inconnu |
-| 31 | RAM `0xF72` bit 4 à 0 | inconnu |
-| 20 | carto a5+`0x48A` > 0 | inconnu |
-| 24 | carto a5+`0x58E` > 0 | compte-tours (probable) |
-| 25 | carto a5+`0x60C` > 0 | inconnu |
-| 26 | carto a5+`0x4A6` > 0 | inconnu |
+Les noms viennent du tableau « Feature flags » de la [référence Td5-Diagnostic-App](https://github.com/SimonRafferty/Td5-Diagnostic-App/blob/main/TD5_PROTOCOL_REFERENCE.md) (relevé dans l'outil MEMS Tools), noté `octet.bit`, octet 0 en tête de réponse. **Confirmé** : la source trouvée dans le programme colle au nom. **Publié** : nom seul, le programme met une constante. Bit 0 = poids faible du mot de 32 bits.
 
-Bit 0 = poids faible du mot de 32 bits (dernier octet de la réponse). Les drapeaux `0xF72` sont eux-mêmes posés à partir d'autres drapeaux en RAM : origine non remontée.
+| Bit | `octet.bit` | Nom | Source dans le programme (`sttlp`) | État |
+| --- | --- | --- | --- | --- |
+| 24 | 0.0 | Compte-tours | carto a5+`0x58E` > 0 ; règle la fréquence de sortie | confirmé |
+| 25 | 0.1 | Wastegate pilotée | a5+`0x60C` > 0 ; mis sur Discovery seulement | confirmé |
+| 26 | 0.2 | Volet d'admission EGR | a5+`0x4A6` > 0 ; EU3 seulement | confirmé |
+| 27 | 0.3 | Contacteur d'embrayage | embrayage vu actif (`0x9AD` bit 6), ou boîte auto | confirmé |
+| 28 | 0.4 | Régulateur de vitesse | une entrée du régulateur vue active | confirmé |
+| 29 | 0.5 | Voyant du régulateur | toujours 0 | publié |
+| 30 | 0.6 | Support moteur actif | toujours 0 | publié |
+| 31 | 0.7 | Pédale 3 pistes (0 = 2 pistes) | drapeau posé par la commande `30 C1` (`0x123768`) ; sa mémorisation n'est pas retrouvée | probable |
+| 16 | 1.0 | Climatisation | interrupteur de clim vu actif (`0x9AD` bit 1) | confirmé |
+| 17 | 1.1 | Ventilateur de radiateur | toujours 1 | publié |
+| 18 | 1.2 | Ventilateur auxiliaire | toujours 0 | publié |
+| 19 | 1.3 | Vitesse véhicule | mot a5+`0x434` nul | probable |
+| 20 | 1.4 | Modulateur EGR | a5+`0x48A` > 0 | probable |
+| 21 | 1.5 | Sonde d'air extérieur | toujours 1 | publié |
+| 22 | 1.6 | « Fuel used » | toujours 0 | publié |
+| 23 | 1.7 | Jauge de température | toujours 1 | publié |
+| 11 | 2.3 | Sonde de carburant | toujours 1 | publié |
+| 0 | 3.0 | Bus CAN | contrôleur CAN présent, testé à `0x110B16` | confirmé |
+| 1 | 3.1 | SLABS | a5+`0x43A` > 0 ; Discovery seulement | confirmé |
+| 2 | 3.2 | Voyant MIL | toujours 1 | publié |
+| 3 | 3.3 | Boîte automatique | a5+`0x59A` = 1 (`0x123732`) | confirmé |
+| 7, 10 | 3.7, 2.2 | absents du tableau | toujours 1 | inconnu |
+
+Vérifications sur les [49 cartos de base](https://github.com/Luca72/Td5MapEditor), rangées d'après ses libellés :
+
+* bits 1 et 25 : tous les Discovery, aucun Defender ; bit 26 : toutes les EU3 et elles seules ; bits 20 et 24 : les 49. Avec l'émulateur (PR 28), changer le mot de carto ne change que son bit.
+* a5+`0x59A` (`0x59C` sur les autres EU2) : 1 sur les 6 EU2 automatiques, 0 sur les 6 manuelles. Non vérifié en EU3.
+
+**Les bits 16, 27 et 28 ne sont pas des réglages** (probable) : le drapeau (`0xF72`) est posé à la première fois que l'entrée est vue active, et rien ne l'efface avant la réinitialisation de la mémoire vive. Juste après la mise du contact il peut valoir 0, puis passer à 1 en actionnant l'organe.
+
+Les autres bits « confirmés » ou « publiés » sont fixés par le programme ou sa carto : les changer revient à modifier la carto. Ce que fait l'écriture « options montées » d'un Nanocom reste inconnu.
 
 ### Vérifié en exécutant le programme
 
 `python -m td5.emulation sauvegarde.bin` (tools/python) exécute le traitement du service 21 sur PC, à partir d'un `.bin` ou d'un `.map`. Avec la mémoire vive à zéro, 25 bits de `21 20` sur 32 sortent identiques à la réponse réelle : les 11 fixes, les 5 bits de carto (1, 20, 24, 25, 26) et 9 bits jamais posés. Les 7 autres (0, 3, 16, 19, 27, 28, 31) dépendent de drapeaux en RAM, qu'on ne peut que déduire d'une réponse.
-
-Pistes pour ces drapeaux, lues au désassemblage sans exécution (probable) : bit 19 (`0xF72` bit 7) posé si le mot a5+`0x434` est nul (`0x114164`) ; bit 16 suit `0x9AD` bit 1 (`0x1137A8`) ; bit 27 suit `0xF57` bit 4 ou `0x9AD` bit 6 (`0x11389C`) ; bit 28 suit `0x9A7` bits 2-3 ou `0x9AC` bit 1 (`0x113666`).
 
 ### Autres programmes
 
@@ -112,9 +130,99 @@ Essayé sur les 49 cartos de base de [Td5MapEditor](https://github.com/Luca72/Td
 
 Les codes injecteurs (`21 3D`) viennent d'une mémoire absente de la sauvegarde. `21 33` lit le code de base, absent aussi.
 
-### Compte-tours
+## Contacteurs (`21 1E`) et sorties (`21 36`)
 
-* **Réglage** (probable) : a5+`0x58E`, dans la partie carburant de la carto. La fréquence de sortie vaut régime × cette valeur / 600 Hz (`0x117C5C`), remplacée par 3000 tr/min en test d'actionneur, d'où l'identification. Nul : pas de signal.
-* **Défaut présent 14-3 / 14-4** (prouvé pour la mécanique) : bits 2 et 3 du mot RAM `0x622`, rempli par la lecture QSPI des étages de sortie (`0x117E14`). C'est une **mesure en direct** du circuit. La carto ne la masque pas à cet endroit.
-* **Défaut mémorisé 10-3 / 10-4** : mot `0xF6A`, copie du précédent après confirmation (`0x118414`). L'effacement le remet à zéro ; il revient tant que le présent reste.
-* **Inconnu** : mettre a5+`0x58E` à zéro ferait-il disparaître 14-3 ? Quel bit de `21 20` commande la sortie boîte / ABS ?
+Le programme recopie des entrées anti-rebond dans `0x0C38`-`0x0C39` ; les noms publiés (même référence) suivent les mêmes groupes. Octet 0 = premier octet de données.
+
+| `21 1E` | Nom | État |
+| --- | --- | --- |
+| 0.0 | Second contact de frein | probable |
+| 0.1 | Embrayage (0 = enfoncé) | confirmé : entrée à polarité réglée par la carto, et relevé publié sur Defender 1999 |
+| 0.2, 0.3, 0.4 | Régulateur : marche, réglage, reprise | confirmé : ce sont les entrées du bit 28 de `21 20` |
+| 1.1 | Contact | probable |
+| 1.2 | Demande de ventilateur de clim | probable |
+| 1.3 | Interrupteur de clim | confirmé : entrée du bit 16 |
+| 1.5 | Liaison antidémarrage | probable |
+| 1.6 | Boîte de transfert en gamme courte | probable |
+| 1.7 | Frein (0 = enfoncé) | probable (relevé publié) |
+| 1.0, 1.4 | — | inconnu |
+
+### Régulateur : ce qui coche le bit 28
+
+Trois entrées, chacune vue active à l'état bas, après anti-rebond : marche (port `$FA19` bit 2, ECM C0658 broche 15), réglage (`$FA19` bit 5, broche 11), reprise (`$FA19` bit 6, broche 17). Broches : [relevé Ekaitza_Itzali](https://github.com/EA2EGA/Ekaitza_Itzali/tree/master/Sniffing) sur un calculateur MSB, concordant avec les bits du programme. Une seule suffit (`0x113666`), et rien n'efface le drapeau avant la réinitialisation de la mémoire vive (probablement à la coupure du contact, non vérifié). Sur le schéma Defender 2002, les broches 11, 15 et 17 du C0658 ne sont pas câblées : sur un Defender sans régulateur, un bit 28 à 1 indique une activation parasite, par exemple à la mise sous tension (hypothèse). `21 1E` au repos départage : bits 0.2 à 0.4 tous à 0, activation passée ; un bit à 1, entrée active en permanence.
+
+`21 36` (publié, non vérifié) : 0.1 ventilateur ; 1.0 relais principal, 1.2 pompe, 1.3 compresseur de clim, 1.4 voyant MIL, 1.5 voyant de préchauffage, 1.6 relais de préchauffage.
+
+## Défauts et options
+
+* **Sorties (octets 9, 10, 13, 14 : ventilateur, pompe, compte-tours, boîte / ABS, clim, MIL, préchauffage)** : le mot présent `0x0622` vient directement de la lecture des étages (`0x117E14`), le mot mémorisé `0x0F6A` en est la copie confirmée. **Aucun mot de carto ni bit d'option n'est lu sur ce chemin** (probable : un filtrage ailleurs n'est pas exclu). Mettre une option à zéro ne ferait donc pas taire le défaut.
+* **`0x1267B6`** est le masque de l'effacement des défauts, pas un réglage.
+* **Octet 26 (régulateur)**, mot `0x0C35` : 26-1 vitesse absente, 26-2 défaut système, 26-3 accélération, 26-7 et 26-8 boutons (libellés connus, emplacements concordants).
+* **26-4 et 26-6**, non décrits ailleurs (probable) : régime hors de la plage du régulateur (a5+`0x300`-`0x302`) et vitesse hors de sa plage (a5+`0x312`-`0x314`), `0x11B38E`. À l'arrêt ce sont des états normaux, pas des pannes ; ils ne sont mémorisés que régulateur engagé.
+
+## Autres identifiants du service 21
+
+Octet 0 = premier octet de données. « Calculé » : établi par la formule ou la copie lue dans le programme ; « publié » : [référence Td5-Diagnostic-App](https://github.com/SimonRafferty/Td5-Diagnostic-App/blob/main/TD5_PROTOCOL_REFERENCE.md) ou [donnees/mesures-td5.csv](donnees/mesures-td5.csv).
+
+| Commande | Contenu | État |
+| --- | --- | --- |
+| `21 01`, `03`, `04`, `05` | Températures seules, mêmes variables que `21 1A` : liquide, air d'admission, air extérieur, carburant (K × 10) | calculé |
+| `21 07` | Pression collecteur seule, comme `21 1C` (0,01 kPa) | calculé |
+| `21 23` | Pression atmosphérique (0,01 kPa), puis valeur brute du capteur | publié |
+| `21 1D` @2 | Masse d'air par coup mesurée au débitmètre : débit / (régime × 5), en 0,1 mg (`0x11A5C8`) | calculé |
+| `21 1D` @4 | Masse d'air par coup calculée par pression et température d'admission (gaz parfaits, 2 490 cm³, 5 cylindres), 0,1 mg (`0x11CC8A`) | calculé |
+| `21 1D` @0, 6, 10, 12, 14 | Demande conducteur, débit injecté, limite de fumée, limite de couple, ralenti | publié |
+| `21 1D` @8, 16 | — | inconnu |
+| `21 21` | Régime moins consigne de ralenti | calculé (signe opposé dans une autre source) |
+| `21 37`, `38`, `45` | Rapports cycliques EGR, wastegate, volet (0,01 %) | publié |
+| `21 3C` | Quatre valeurs internes, défauts en carto a5+`0x55A`-`0x560` ; deux sont écrites par la routine `31 DE` | rôle inconnu |
+| `21 3F`, `42` | Compteurs liés à la synchronisation vilebrequin | probable |
+| `21 46` | Période d'un signal à impulsions (bit 1 de `21 20`, SLABS) | probable |
+| `21 61` | Résultat de la vérification lancée par `31 02` | probable |
+| `21 0E`, `33`, `3E`, `44` | Chaînes d'identification du programme et de la carto | calculé (adresses en mémoire programme) |
+| `21 18`, `1F`, `24`, `39`, `43` | États internes ; `18` et `24` touchent sans doute à l'antidémarrage, non étudiés | inconnu |
+
+## Autres services acceptés par le programme
+
+Lu dans le programme, **jamais envoyé à un véhicule et absent de la liste blanche**. La table `0x125A9C` donne, par service, les sessions qui l'acceptent.
+
+| Service | Rôle |
+| --- | --- |
+| `10`, `20`, `82`, `3E`, `83` | Session, arrêt, maintien, cadences |
+| `27` | Accès sécurisé (graine / clé) |
+| `1A`, `21` | Identification, lecture |
+| `17`, `18`, `14` | Lecture et effacement de défauts normalisés ; leur table est vide sur ce programme |
+| `30` | Commande d'un actionneur (`FF` : actionner) |
+| `31`, `32`, `33` | Lancer, arrêter, lire une routine |
+| `3B` | Écriture d'identification (`87`, `8A`) |
+| `23`, `3D`, `2C` | Lecture, écriture, définition d'identifiants en mémoire |
+| `34`, `36`, `37`, `A0` | Reprogrammation (session dédiée) |
+
+**`30 xx`** (noms publiés : [Ekaitza_Itzali](https://github.com/EA2EGA/Ekaitza_Itzali), [discovery2-diag](https://github.com/Leijoma/discovery2-diag)) : `A1` pompe, `A2` voyant MIL, `A3` compresseur de clim, `A4` ventilateur, `B3` préchauffage, `B7` compte-tours (vérifié : le programme envoie alors 3 000 tr/min), `BA` jauge de température, `BD` volet EGR, `BE` wastegate. `C1` : type de pédale. Non nommés : `A0`, `A5`, `AB`, `AC`, `AE`, `B4`, `B9`, `BB`, `BC`, `BF`, `C0`.
+
+**`31 xx`** (table `0x125B64`) :
+
+| Routine | Rôle | Condition | État |
+| --- | --- | --- | --- |
+| `DD` + 18 octets | Effacement des défauts (les octets sont un masque) | | prouvé (véhicule) |
+| `C2 n` | Impulsion sur l'injecteur n | moteur arrêté | publié, programme concordant |
+| `DF` + 18 octets | **Écriture des codes injecteurs**, même disposition que `21 3D` : 6 début, 6 fin, 6 ralenti (`0x1268DE`) | un drapeau d'état non identifié | probable |
+| `DE` + 4 octets | Deux valeurs de 0 à 10 000 (`7FFF` : valeur de la carto), relues par `21 3C` | | rôle inconnu |
+| `02` | Vérification interne, résultat en `21 61` | | probable |
+| `00 08`, `01 08`, `E0`, `E1`, `E6` | Effacement et écriture du flash | session de reprogrammation | non détaillé |
+| autres (`04`, `C0`, `C3`, `C8`-`DC`, `E2`, `E3`) | Essais et réglages non identifiés ; `C0` et `D7` touchent à l'antidémarrage | | inconnu |
+
+L'écriture des « options montées » n'apparaît sous aucun nom. Les bits de `21 20` fixés par la carto ne changent qu'avec elle.
+
+## Lettres du codage injecteurs
+
+Le calculateur reçoit et rend des **nombres** (`31 DF`, `21 3D`) : la conversion depuis les 5 caractères gravés est faite par l'outil de diagnostic et n'est donc pas dans le programme (probable). Aucune table publiée vérifiée n'a été trouvée. Des paires (codes lus sur les injecteurs, réponse `21 3D` du même moteur) permettraient de la chercher.
+
+## Ce que seule la voiture peut trancher
+
+* La polarité et le comportement de chaque contacteur (`21 1E`, `1F`, `39`) : série de tests.
+* Que les bits 16, 27, 28 de `21 20` passent à 1 en actionnant clim, embrayage, régulateur après une mise du contact.
+* Les sorties `21 36` moteur tournant.
+* La cause réelle de 14-3 / 14-4 (câblage, instrument) : mesure sur le circuit.
+
+Étapes utiles de la série : Repos ×2, Frein, Embrayage, Accélérateur, Ralenti ; Climatisation et Régulateur si montés. Les autres sont facultatives.
