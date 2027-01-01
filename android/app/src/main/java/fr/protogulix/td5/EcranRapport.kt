@@ -198,7 +198,7 @@ class EcranRapport(a: Actions) : Ecran(a) {
         ajouter(rang(R.drawable.ic_plug, "Cordon et journal des étapes", "Joint", Teinte.BON))
         ajouter(
             rang(
-                R.drawable.ic_file, "Traces des échanges",
+                R.drawable.ic_file, "Fichiers d'échanges",
                 if (traces.isEmpty()) "Aucune" else "${jointes.size} sur ${traces.size}",
                 action = if (traces.isEmpty()) null else ({ choisirTraces() }),
             ),
@@ -218,7 +218,7 @@ class EcranRapport(a: Actions) : Ecran(a) {
         val recentes = traces.take(20)
         val coches = BooleanArray(recentes.size) { recentes[it].nom in jointes }
         AlertDialog.Builder(ui.context)
-            .setTitle("Traces à joindre")
+            .setTitle("Fichiers à joindre")
             .setMultiChoiceItems(
                 recentes.map { "${it.titre} · ${taille(it.octets)}" }.toTypedArray(), coches,
             ) { _, i, coche -> coches[i] = coche }

@@ -41,6 +41,7 @@ class EnregistrementService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent == null || intent.action == ARRETER) {
+            if (intent != null) JournalApp.geste("Arrêter le trajet")
             arret.set(true)
             if (fil == null) stopSelf()
             return START_NOT_STICKY
@@ -104,6 +105,7 @@ class EnregistrementService : Service() {
             )
             trace.use {
                 Trajet.traceur = it
+                JournalApp.fichier = it.nom
                 Trajet.nomTrace = it.nom
                 Trajet.trace = it.uri
                 Trajet.noter("Trace : Téléchargements/Td5/${it.nom}")
@@ -115,6 +117,7 @@ class EnregistrementService : Service() {
             Trajet.noter("✗ ${e.message ?: e.javaClass.simpleName}")
         } finally {
             Trajet.noter("Enregistrement arrêté.")
+            JournalApp.fichier = ""
             Trajet.terminer()
             if (verrou.isHeld) verrou.release()
             fil = null
@@ -147,6 +150,7 @@ class EnregistrementService : Service() {
                 if (code.isNotEmpty()) Trajet.erreurs++
                 Trajet.recevoirTrame(sens, hex, etiquette, code)
                 trace.echange(tMs, sens, hex, etiquette, code)
+                JournalApp.echange(sens, hex, etiquette, code)
             }
 
             override fun continuer() = !arret.get()

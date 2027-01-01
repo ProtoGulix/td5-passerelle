@@ -44,9 +44,12 @@ data class Saisie(
 
 /** Le rapport de problème : un seul fichier texte, montré en entier avant tout partage. */
 object Rapport {
-    /** Traces jointes par défaut : la plus récente, et le dernier test du câble. */
-    fun tracesProposees(traces: List<FichierTrace>): List<FichierTrace> =
-        listOfNotNull(traces.firstOrNull(), traces.firstOrNull { it.genre == "test" }).distinct()
+    /** Fichiers joints par défaut : le dernier trajet, la dernière lecture et le dernier test du câble. */
+    fun tracesProposees(traces: List<FichierTrace>): List<FichierTrace> = listOfNotNull(
+        traces.firstOrNull { it.genre == "trajet" },
+        traces.firstOrNull { it.genre != "trajet" && it.genre != "test" },
+        traces.firstOrNull { it.genre == "test" },
+    )
 
     fun composer(context: Context, saisie: Saisie, traces: List<FichierTrace>, simule: Boolean): String {
         val t = StringBuilder()
@@ -112,8 +115,8 @@ object Rapport {
         rubrique("Dernier plantage de l'application")
         ligne(JournalApp.lirePlantage().ifEmpty { "Aucun." }.trimEnd())
 
-        rubrique("Journal des étapes")
-        ligne(JournalApp.lire().ifEmpty { "Vide." }.trimEnd())
+        rubrique("Journal de l'application")
+        ligne(Note.rapport(JournalApp.notes()).ifEmpty { "Vide." })
 
         // Tout ce qui précède peut contenir du texte libre.
         val entete = Masque.texte(t.toString())
