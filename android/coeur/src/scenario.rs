@@ -80,6 +80,8 @@ pub struct Rejeu {
     regime_fige: Option<u8>,
     efface: bool,
     refuse: bool,
+    /// Lectures du régime à laisser sans réponse.
+    silences: u32,
 }
 
 impl Default for Rejeu {
@@ -101,6 +103,7 @@ impl Rejeu {
             regime_fige: None,
             efface: false,
             refuse: false,
+            silences: 0,
         }
     }
 
@@ -116,6 +119,10 @@ impl Rejeu {
 
     pub fn refuser_effacement(&mut self) {
         self.refuse = true;
+    }
+
+    pub fn taire_regime(&mut self, fois: u32) {
+        self.silences = fois;
     }
 
     /// Réponse aux requêtes de défauts et au régime figé.
@@ -188,6 +195,11 @@ impl Rejeu {
 impl PortK for Rejeu {
     fn ecrire(&mut self, octets: &[u8]) {
         // La ligne K-line écrit une trame entière à la fois.
+        if self.silences > 0 && matches!(octets, [0x02, 0x21, 0x09, _]) {
+            self.silences -= 1;
+            self.attente.extend_from_slice(octets); // écho seul
+            return;
+        }
         if let Some(reponse) = self.atelier_repond(octets) {
             self.attente.extend_from_slice(octets); // écho
             self.attente.extend(reponse);

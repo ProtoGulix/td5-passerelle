@@ -17,7 +17,7 @@ data class Mesure(val id: String, val nom: String, val valeur: String, val unite
 data class Defaut(val code: String, val etat: String, val libelle: String, val reserve: String)
 
 /** Issue du dernier effacement (Sortie::effacement du cœur). */
-data class Effacement(val verdict: String, val avant: Int, val motif: String)
+data class Effacement(val verdict: String, val avant: Int, val motif: String, val conseil: String = "")
 
 /** Carto annoncée par le calculateur ; `famille` et `moteur` vides si le code est inconnu. */
 data class Carto(val programme: String, val carburant: String, val homologation: String, val famille: String, val moteur: String)
@@ -170,7 +170,7 @@ object Trajet {
 
     fun recevoirEffacement(texte: String) {
         val c = texte.split('\t')
-        if (c.size >= 3) effacement = Effacement(c[0], c[1].toIntOrNull() ?: 0, c[2])
+        if (c.size >= 3) effacement = Effacement(c[0], c[1].toIntOrNull() ?: 0, c[2], c.getOrElse(3) { "" })
     }
 
     /** Message du cœur ou de l'application. */

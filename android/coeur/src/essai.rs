@@ -28,6 +28,8 @@ const MAX_REFUS: u32 = 3;
 const MAX_ERREURS: u32 = 5;
 /// Attente entre l'effacement et la relecture.
 const ATTENTE_APRES_EFFACEMENT_MS: u32 = 1000;
+/// Lectures du régime avant de renoncer à effacer.
+const ESSAIS_REGIME: u32 = 3;
 /// Réponse « en cours, patientez » (ISO 14230).
 const REPONSE_EN_ATTENTE: u8 = 0x78;
 /// Taille de la table des clés : une clé de 2 octets par seed de 16 bits.
@@ -83,7 +85,7 @@ pub trait Sortie {
     /// Garde la liste lue avant l'effacement. `false` : rien ne sera effacé.
     fn garder(&mut self, liste: &str) -> bool;
     /// Issue d'un effacement, après la relecture éventuelle :
-    /// `verdict⇥nombre avant⇥motif`, verdict `fait`, `refuse`, `impossible`
+    /// `verdict⇥nombre avant⇥motif⇥conseil` (conseil facultatif), verdict `fait`, `refuse`, `impossible`
     /// (rien n'a été envoyé) ou `incertain` (envoyé, relecture impossible).
     fn effacement(&mut self, texte: &str);
     /// Carto annoncée : `programme⇥carburant⇥homologation⇥famille⇥moteur prévu`,
@@ -380,15 +382,23 @@ fn effacement<P: PortK, S: Sortie>(
     if avant.nombre() == 0 {
         return impossible(sortie, "Aucun défaut à effacer");
     }
-    let regime = session.lire(liste_blanche::LECTURE_REGIME);
-    tampon.vider(sortie);
-    let regime = regime.ok().and_then(|r| {
-        donnees::mesures_de(liste_blanche::LECTURE_REGIME).find_map(|m| m.decoder(r.octets()))
-    });
-    match regime {
+    // Un régime inconnu n'autorise jamais l'effacement.
+    match regime(session, tampon, sortie) {
         Some(0.0) => {}
-        Some(_) => return impossible(sortie, "Moteur tournant"),
-        None => return impossible(sortie, "Régime non lu"),
+        Some(v) => {
+            return conseiller(
+                sortie,
+                &format!("Moteur tournant : {v:.0} tr/min"),
+                "Coupe le moteur, remets le contact, recommence.",
+            );
+        }
+        None => {
+            return conseiller(
+                sortie,
+                "Régime non lu",
+                "Moteur arrêté, contact mis, recommence.",
+            );
+        }
     }
     if !sortie.garder(&liste_defauts(&avant)) {
         return impossible(sortie, "Liste non gardée");
@@ -434,9 +444,40 @@ fn effacement<P: PortK, S: Sortie>(
     !refuse
 }
 
+/// Régime en tr/min, relu jusqu'à [`ESSAIS_REGIME`] fois : demandé trop tôt après
+/// les défauts, le calculateur ne répond pas toujours.
+fn regime<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    tampon: &Tampon,
+    sortie: &mut S,
+) -> Option<f32> {
+    for _ in 0..ESSAIS_REGIME {
+        session.ligne.port.attendre_ms(ATTENTE_LECTURE_FRAGILE_MS);
+        let reponse = session.lire(liste_blanche::LECTURE_REGIME);
+        tampon.vider(sortie);
+        let lu = reponse.ok().and_then(|r| {
+            donnees::mesures_de(liste_blanche::LECTURE_REGIME).find_map(|m| m.decoder(r.octets()))
+        });
+        if lu.is_some() {
+            return lu;
+        }
+    }
+    None
+}
+
 fn impossible<S: Sortie>(sortie: &mut S, motif: &str) -> bool {
-    sortie.ligne(&format!("✗ Défauts non effacés : {motif}"));
-    sortie.effacement(&format!("impossible\t0\t{motif}"));
+    conseiller(sortie, motif, "")
+}
+
+/// Rien n'a été envoyé : le motif, et ce qu'il faut faire s'il y a quelque chose à faire.
+fn conseiller<S: Sortie>(sortie: &mut S, motif: &str, conseil: &str) -> bool {
+    let suite = if conseil.is_empty() {
+        String::new()
+    } else {
+        format!(". {conseil}")
+    };
+    sortie.ligne(&format!("✗ Défauts non effacés : {motif}{suite}"));
+    sortie.effacement(&format!("impossible\t0\t{motif}\t{conseil}"));
     false
 }
 
@@ -848,13 +889,30 @@ mod tests {
 
     #[test]
     fn pas_d_effacement_moteur_tournant_ou_liste_perdue() {
-        for (regime, refuse, motif) in
-            [(1, false, "Moteur tournant"), (0, true, "Liste non gardée")]
-        {
+        let moteur = "Moteur tournant : 1 tr/min\tCoupe le moteur, remets le contact, recommence.";
+        for (regime, refuse, motif) in [(1, false, moteur), (0, true, "Liste non gardée\t")] {
             let (reussi, r) = effacer(regime, refuse);
             assert!(!reussi);
             assert_eq!(r.issues, [format!("impossible\t0\t{motif}")]);
             assert_eq!(envoye(&r), None);
+        }
+    }
+
+    #[test]
+    fn regime_relu_puis_abandon_sans_effacer() {
+        // (lectures du régime restées sans réponse, effacement attendu)
+        for (silences, efface) in [(1, true), (2, true), (3, false)] {
+            let mut r = Recueil {
+                sans_limite: true,
+                ..Recueil::default()
+            };
+            let mut port = Rejeu::atelier(0, false);
+            port.taire_regime(silences);
+            assert_eq!(executer(port, Mode::Effacement, cle, &mut r), efface);
+            assert_eq!(envoye(&r).is_some(), efface, "{silences}");
+            if !efface {
+                assert!(r.issues[0].contains("Régime non lu"), "{:?}", r.issues);
+            }
         }
     }
 

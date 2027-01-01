@@ -6,12 +6,13 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 
 ### Corrigé
 
+- Application Android 0.8.2, effacement des défauts : le régime est lu après une pause et jusqu'à trois fois (sans réponse au premier essai sur véhicule) ; un refus dit le régime lu et quoi faire. Jamais d'effacement si le régime reste inconnu.
 - Premier essai sous Windows, suivi sur simulateur : `.csv` exportés dans `tools/python` ignorés par Git, répétition à la maison des commandes de la voiture, ports COM étrangers au câble et refus normal de `defauts` par le profil `emulateur` expliqués.
 - Lecture de la pédale sur les calculateurs qui répondent sur 8 octets (NNN) : l'alimentation 5 V est lue dans les deux derniers octets de données.
 
 ### Ajouté
 
-- Application Android : effacement des défauts, la première écriture. Confirmation, moteur arrêté, liste gardée dans le journal avant l'envoi, chaque étape notée, relecture après. Essayé sur PC et en mode simulé seulement.
+- Application Android : effacement des défauts, la première écriture. Confirmation, moteur arrêté, liste gardée dans le journal avant l'envoi, chaque étape notée, relecture après. Validé sur un NNN (0.8.1).
 - Écran Calculateur : étapes et schéma voiture / fichier, somme de contrôle détaillée (total attendu, trouvé, correction) pour le fichier dès l'import et pour la voiture, explication, textes raccourcis.
 - Application Android : une sauvegarde `.bin` s'importe pour comparer ; le `.map` qu'elle contient s'exporte (sans VIN ni antidémarrage) ; différence entre les deux expliquée. Jamais essayé au flash.
 - Application Android : retour au choix du fichier après un contrôle, lien « Changer de fichier » sur le résultat.
