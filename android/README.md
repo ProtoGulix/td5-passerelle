@@ -42,7 +42,7 @@ Puis, dans l'application : « Importer la table des clés ».
 
 ## Essai
 
-Cinq écrans, par la barre du bas : **Câble** (validation étape par étape), **Valeurs**, **Trajet** (enregistrement et repères, journal), **Défauts** et **Traces** (partage, renommage, suppression, purge).
+Cinq écrans, par la barre du bas : **Câble** (validation étape par étape), **Valeurs**, **Trajet** (enregistrement et repères, journal), **Défauts** et **Trajets** (partage, renommage, suppression, purge).
 
 1. Sans câble : activer « Mode simulé » dans les paramètres, puis « Démarrer l'enregistrement » dans **Valeurs** : vérifie l'application et le cœur. Les mesures rejouent en boucle un vrai trajet de 13 min, à partir d'un peu avant le premier départ (le débitmètre figé et l'air extérieur à -50 °C viennent du véhicule relevé).
 2. Désactiver le mode simulé, brancher le câble sur le téléphone et sur la prise OBD, contact mis.
@@ -51,7 +51,9 @@ Cinq écrans, par la barre du bas : **Câble** (validation étape par étape), *
 
 N'ayez aucun autre outil de diagnostic branché. Chaque essai et chaque enregistrement écrit une trace dans `Téléchargements/Td5/`, au [format du projet](../traces/FORMAT.md).
 
-Cinq onglets (Câble, Valeurs, Trajet, Défauts, Traces), parcourus aussi d'un balayage gauche ou droite ; l'engrenage du bandeau ouvre les paramètres (seuils d'alarme, table des clés, écran allumé, mode simulé, références).
+Le **journal** (Paramètres) dit qui a fait quoi (vous, l'application, le calculateur) et si cela a marché ; un échec s'ouvre sur ses trames et son fichier d'échanges.
+
+Cinq onglets (Câble, Valeurs, Trajet, Défauts, Trajets), parcourus aussi d'un balayage gauche ou droite ; l'engrenage du bandeau ouvre les paramètres (seuils d'alarme, table des clés, écran allumé, mode simulé, références).
 
 ## Mode route
 
@@ -79,7 +81,7 @@ L'enregistrement continue écran éteint, lit toutes les requêtes de la liste b
 
 Depuis l'écran **Câble** ou les paramètres. L'utilisateur décrit ce qui s'est passé, indique son calculateur (NNN ou MSB, référence, année, modèle), relit le rapport en entier puis choisit comment l'envoyer. Rien ne part tout seul.
 
-Le rapport est un seul fichier texte, écrit dans `Téléchargements/Td5/` : version de l'application, téléphone, périphériques USB, table des clés présente ou non, étapes du dernier test, journal des étapes (gardé d'un lancement à l'autre, échecs avant le dialogue compris), dernier plantage et traces choisies. Les seeds, les clés (somme de contrôle comprise) et les VIN y sont remplacés ; au-delà de 2000 lignes, seuls le début et la fin d'une trace sont joints. Le texte libre n'est filtré que pour les VIN.
+Le rapport est un seul fichier texte, écrit dans `Téléchargements/Td5/` : version de l'application, téléphone, périphériques USB, table des clés présente ou non, étapes du dernier test, journal de l'application (gardé d'un lancement à l'autre, échecs avant le dialogue compris), dernier plantage et fichiers d'échanges choisis. Les seeds, les clés (somme de contrôle comprise) et les VIN y sont remplacés ; au-delà de 2000 lignes, seuls le début et la fin d'une trace sont joints. Le texte libre n'est filtré que pour les VIN.
 
 Après un plantage, l'erreur est gardée et l'application propose au lancement suivant de préparer un rapport. Un plantage du code natif hors panique Rust n'est pas intercepté.
 

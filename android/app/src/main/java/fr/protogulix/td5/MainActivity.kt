@@ -95,6 +95,7 @@ class MainActivity : Activity(), Actions {
         set(valeur) {
             if (field == valeur) return
             field = valeur
+            JournalApp.geste(if (valeur) "Activer le mode simulé" else "Quitter le mode simulé")
             Validation.vider()
             // Des valeurs de la voiture ne doivent pas passer pour simulées, ni l'inverse.
             if (!Trajet.actif) Trajet.oublier()
@@ -245,6 +246,7 @@ class MainActivity : Activity(), Actions {
             Page.ROUTE_REGLAGE to EcranRouteReglage(this@MainActivity),
             Page.ROUTE_CHOIX to EcranRouteChoix(this@MainActivity),
             Page.VALEUR to EcranValeur(this@MainActivity),
+            Page.JOURNAL to EcranJournal(this@MainActivity),
         )
         bandeauSimule = texte("MODE SIMULÉ · aucune donnée de la voiture", 16f, police = gras).apply {
             gravity = android.view.Gravity.CENTER
@@ -292,6 +294,7 @@ class MainActivity : Activity(), Actions {
         val ecran = ecrans.getValue(page)
         (ecran as? EcranTraces)?.relire()
         (ecran as? EcranRapport)?.ouvrir()
+        if (page == Page.JOURNAL) (ecran as EcranJournal).ouvrir()
         contenu.removeAllViews()
         contenu.addView(ecran.vue, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         dessinerBarre()
@@ -315,9 +318,10 @@ class MainActivity : Activity(), Actions {
     override fun retour() {
         if ((ecrans.getValue(page) as? EcranRapport)?.fermerApercu() == true) return
         if (page == Page.CALCULATEUR && Calculateur.fermerVue()) return actualiser()
+        if (page == Page.JOURNAL && (ecrans.getValue(page) as EcranJournal).fermerDetail()) return
         aller(
             when (page) {
-                Page.REFERENCES -> Page.PARAMETRES
+                Page.REFERENCES, Page.JOURNAL -> Page.PARAMETRES
                 Page.RAPPORT -> origine
                 Page.ROUTE -> avantRoute
                 Page.ROUTE_REGLAGE -> Page.ROUTE
@@ -363,8 +367,8 @@ class MainActivity : Activity(), Actions {
         Trajet.noter(texte)
     }
 
-    private fun message(texte: String) = runOnUiThread {
-        JournalApp.noter("Message affiché : $texte")
+    private fun message(texte: String, echec: Boolean = true) = runOnUiThread {
+        JournalApp.noter(texte, etat = if (echec) Etat.ECHEC else Etat.FAIT)
         Toast.makeText(this, texte, Toast.LENGTH_LONG).show()
     }
 
@@ -385,6 +389,7 @@ class MainActivity : Activity(), Actions {
     override fun autoriserCable() {
         val cable = cable() ?: return
         if (usb.hasPermission(cable)) return
+        JournalApp.geste("Autoriser le câble")
         val drapeaux = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
         val retour = Intent(ACTION_PERMISSION).setPackage(packageName)
         usb.requestPermission(cable, PendingIntent.getBroadcast(this, 0, retour, drapeaux))
@@ -405,7 +410,10 @@ class MainActivity : Activity(), Actions {
 
     override fun cleImportee() = fichierCles.length() == TAILLE_TABLE_CLES.toLong()
 
-    override fun importerCle() = choisirCle()
+    override fun importerCle() {
+        JournalApp.geste("Importer la table des clés")
+        choisirCle()
+    }
 
     private fun choisirCle() {
         val intention = Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -427,6 +435,7 @@ class MainActivity : Activity(), Actions {
         lireDocument(source, TAILLE_TABLE_CLES) { octets, _ ->
             if (octets.size == TAILLE_TABLE_CLES) {
                 fichierCles.writeBytes(octets)
+                JournalApp.noter("Table des clés importée", etat = Etat.FAIT)
             } else {
                 message("Ce fichier n'est pas une table des clés (taille incorrecte).")
             }
@@ -486,6 +495,7 @@ class MainActivity : Activity(), Actions {
     }
 
     override fun importerReference() {
+        JournalApp.geste("Choisir un fichier de carto")
         val intention = Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("*/*")
@@ -502,6 +512,7 @@ class MainActivity : Activity(), Actions {
         if (controler(octets) == null) {
             Calculateur.refuse = true
             Calculateur.abime = Coeur.controler(octets) == "abime"
+            JournalApp.noter(if (Calculateur.abime) "Fichier de carto abîmé" else "Fichier de carto refusé", etat = Etat.ECHEC)
             actualiser()
             return
         }
@@ -512,6 +523,7 @@ class MainActivity : Activity(), Actions {
             .putBoolean("reference_bin", tire != null)
             .apply()
         Calculateur.refuse = false
+        JournalApp.noter("Fichier de carto retenu", etat = Etat.FAIT)
         // Après une copie, le fichier choisi se compare à elle sans relire la voiture.
         val copie = Calculateur.copie
         if (Calculateur.phase == Phase.RESULTAT && Calculateur.complete && copie != null) {
@@ -524,6 +536,7 @@ class MainActivity : Activity(), Actions {
 
     override fun lireCarto(complete: Boolean) {
         if (enCours) return
+        JournalApp.geste(if (complete) "Copier la mémoire" else "Lire la carto")
         if (Trajet.actif) return message("Terminez d'abord l'enregistrement.")
         if (!simule) {
             if (!cableBranche()) return messageCable()
@@ -534,7 +547,10 @@ class MainActivity : Activity(), Actions {
         lancer(if (complete) Coeur.SAUVEGARDE else Coeur.CARBURANT)
     }
 
-    override fun arreterLecture() = arret.set(true)
+    override fun arreterLecture() {
+        JournalApp.geste("Arrêter la lecture")
+        arret.set(true)
+    }
 
     override fun referenceBin() = fichierReference.exists() && preferences.getBoolean("reference_bin", false)
 
@@ -567,6 +583,7 @@ class MainActivity : Activity(), Actions {
     }
 
     private fun proposerExport(nom: String, octets: ByteArray) {
+        JournalApp.geste("Exporter ${if (nom.endsWith(".map")) "un .map" else "une sauvegarde .bin"}")
         Calculateur.aExporter = octets
         val intention = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
@@ -581,7 +598,7 @@ class MainActivity : Activity(), Actions {
             val faite = runCatching {
                 contentResolver.openOutputStream(destination)!!.use { it.write(octets) }
             }
-            message(if (faite.isSuccess) "Fichier exporté." else "Export impossible.")
+            message(if (faite.isSuccess) "Fichier exporté." else "Export impossible.", !faite.isSuccess)
         }
     }
 
@@ -608,6 +625,7 @@ class MainActivity : Activity(), Actions {
 
     override fun demarrerTrajet() {
         if (Trajet.actif || enCours) return
+        JournalApp.geste("Démarrer le trajet")
         if (!simule) {
             val cable = cable() ?: return messageCable()
             if (!usb.hasPermission(cable)) return autoriserCable()
@@ -628,11 +646,13 @@ class MainActivity : Activity(), Actions {
     override fun enEssai() = enCours
 
     override fun tester() {
+        JournalApp.geste("Tester le câble")
         if (!simule && !cableBranche()) return messageCable()
         lancer(Coeur.COMPATIBILITE)
     }
 
     override fun lireDefauts() {
+        JournalApp.geste("Lire les défauts")
         if (!simule && !cableBranche()) return messageCable()
         if (!simule && !cableAutorise()) return autoriserCable()
         Trajet.effacement = null
@@ -641,14 +661,17 @@ class MainActivity : Activity(), Actions {
 
     override fun effacerDefauts() {
         if (enCours || Trajet.actif) return
+        JournalApp.geste("Effacer les défauts")
         if (!simule && !cableBranche()) return messageCable()
         if (!simule && !cableAutorise()) return autoriserCable()
         val n = Trajet.defauts?.size ?: return
         AlertDialog.Builder(this)
             .setTitle(if (n > 1) "Effacer les $n défauts ?" else "Effacer le défaut ?")
-            .setMessage("Contact mis, moteur arrêté.\nLa liste est d'abord gardée dans Traces.")
-            .setNegativeButton("Annuler", null)
+            .setMessage("Contact mis, moteur arrêté.\nLa liste est d'abord gardée dans le journal.")
+            .setNegativeButton("Annuler") { _, _ -> JournalApp.geste("Annuler l'effacement") }
+            .setOnCancelListener { JournalApp.geste("Annuler l'effacement") }
             .setPositiveButton("Effacer") { _, _ ->
+                JournalApp.geste("Confirmer l'effacement")
                 Trajet.effacement = null
                 lancer(Coeur.EFFACEMENT)
             }
@@ -668,16 +691,17 @@ class MainActivity : Activity(), Actions {
         actualiser()
         val lecture = mode == Coeur.CARBURANT || mode == Coeur.SAUVEGARDE
         thread(name = "essai") {
+            JournalApp.fichier = ""
             try {
                 essai(mode, simule)
             } catch (e: Exception) {
                 noter("✗ ${e.message ?: e.javaClass.simpleName}")
-                JournalApp.noter(e.stackTraceToString().take(1500))
+                JournalApp.noter("Erreur pendant l'essai", etat = Etat.ECHEC, detail = e.stackTraceToString().take(1500))
                 message(e.message ?: e.javaClass.simpleName)
             } finally {
                 // Essai interrompu avant le dialogue : cordon absent, clé manquante…
                 if (lecture && Calculateur.phase == Phase.LECTURE) {
-                    if (Calculateur.erreur.isEmpty()) Calculateur.erreur = "Lecture non démarrée, voir la trace."
+                    if (Calculateur.erreur.isEmpty()) Calculateur.erreur = "Lecture non démarrée, voir le journal."
                     conclureLecture(false)
                 }
                 runOnUiThread {
@@ -759,6 +783,7 @@ class MainActivity : Activity(), Actions {
         val simulee = port == null
         val cles = if (port == null) ByteArray(0) else fichierCles.readBytes()
         TraceJsonl(this, suffixe, nomPort, puce).use { fichier ->
+            JournalApp.fichier = fichier.nom
             val retour = object : Retour() {
                 override fun ligne(texte: String) {
                     if (mode == Coeur.COMPATIBILITE) Validation.conseil = texte
@@ -768,12 +793,21 @@ class MainActivity : Activity(), Actions {
 
                 override fun tableau(texte: String) = Unit
 
-                override fun defauts(texte: String) = Trajet.recevoirDefauts(texte)
+                override fun defauts(texte: String) {
+                    Trajet.recevoirDefauts(texte)
+                    JournalApp.noter("Défauts lus : ${Trajet.defauts?.size ?: 0}", Qui.CALCULATEUR, Etat.FAIT)
+                }
 
                 override fun garder(liste: String): Boolean {
                     liste.lineSequence().filter { it.isNotEmpty() }
                         .forEach { fichier.info("avant effacement : ${it.replace('\t', ' ').trim()}") }
-                    return fichier.erreur == null
+                    val gardee = fichier.erreur == null
+                    JournalApp.noter(
+                        "Liste gardée avant effacement : ${liste.lines().count { it.isNotEmpty() }}",
+                        etat = if (gardee) Etat.FAIT else Etat.ECHEC,
+                        detail = liste.trim().replace('\t', ' '),
+                    )
+                    return gardee
                 }
 
                 override fun effacement(texte: String) = Trajet.recevoirEffacement(texte)
@@ -797,6 +831,8 @@ class MainActivity : Activity(), Actions {
                         }
                     }
                     fichier.echange(tMs, sens, hex, etiquette, code)
+                    JournalApp.echange(sens, hex, etiquette, code)
+                    if (mode == Coeur.EFFACEMENT) noterEffacement(sens, hex, etiquette)
                 }
 
                 override fun continuer() = !arret.get()
@@ -811,10 +847,25 @@ class MainActivity : Activity(), Actions {
             } else if (lecture) {
                 conclureLecture(reussi)
             } else if (!reussi && mode == Coeur.DEFAUTS) {
-                message("Lecture des défauts non aboutie, voir la trace.")
+                message("Lecture des défauts non aboutie, voir le journal.")
             }
             noter(if (reussi) "✓ Essai réussi" else "Essai terminé sans dialogue complet avec le calculateur")
             noter("Trace : Téléchargements/Td5/${fichier.nom}")
+            JournalApp.fichier = ""
+        }
+    }
+
+    /** La commande d'effacement et sa réponse se notent même quand tout va bien. */
+    private fun noterEffacement(sens: String, hex: String, etiquette: String) {
+        if (sens == "tx" && hex.startsWith("14 31 DD")) JournalApp.noter("Commande d'effacement envoyée")
+        if (sens == "rx" && etiquette.endsWith("Effacement des défauts")) {
+            val refus = hex.startsWith("03 7F")
+            JournalApp.noter(
+                if (refus) "Effacement refusé" else "Effacement accepté",
+                Qui.CALCULATEUR,
+                if (refus) Etat.ECHEC else Etat.FAIT,
+                detail = "RX $hex",
+            )
         }
     }
 
@@ -824,6 +875,7 @@ class MainActivity : Activity(), Actions {
 
     override fun partager(traces: List<FichierTrace>) {
         if (traces.isEmpty()) return
+        JournalApp.geste("Partager ${traces.size} trace(s)")
         val envoi = if (traces.size == 1) {
             Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, traces[0].uri)
         } else {
@@ -835,11 +887,13 @@ class MainActivity : Activity(), Actions {
     }
 
     override fun renommer(trace: FichierTrace, nom: String) {
+        JournalApp.geste("Renommer une trace")
         if (!renommerTrace(this, trace, nom)) message("Renommage impossible.")
         relireTraces()
     }
 
     override fun supprimer(traces: List<FichierTrace>) {
+        JournalApp.geste("Supprimer ${traces.size} trace(s)")
         val restantes = traces.count { t ->
             runCatching { contentResolver.delete(t.uri, null, null) }.getOrDefault(0) == 0
         }
@@ -853,6 +907,7 @@ class MainActivity : Activity(), Actions {
     }
 
     override fun envoyerRapport(texte: String) {
+        JournalApp.geste("Envoyer un rapport")
         val uri = Rapport.enregistrer(this, texte) ?: return message("Impossible d'enregistrer le rapport.")
         val envoi = Intent(Intent.ACTION_SEND)
             .setType("text/plain")
