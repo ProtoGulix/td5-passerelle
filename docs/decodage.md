@@ -180,13 +180,13 @@ Contrepartie présente de `19-8` (`0x1109C6` lève les deux ensemble quand la pu
 | 2 | Température de liquide | 10 | Diagnostic dépression EGR |
 | 3 | Tension batterie | 11 | Diagnostic jauge de température |
 | 4 | Référence des capteurs | 12 | Pression de collecteur |
-| 5 | Température d'air extérieur | 13 | Pédale (une piste) |
+| 5 | Température d'air extérieur | 13 | Pédale, piste 2 |
 | 6 | Alimentation de la pédale | 14 | Débitmètre |
-| 7 | Pression atmosphérique | 15 | Pédale (autre piste) |
+| 7 | Pression atmosphérique | 15 | Pédale, piste 1 |
 
 * Voie c de 0 à 7 : défaut `02-(c+1)` (trop haut) ou `06-(c+1)` présent, `04-(c+1)` (trop bas) ; voies 8 à 15 : octets `01`, `03`, `05`. Hors plage = défaut immédiat dans l'octet présent, mémorisé après un anti-rebond (a5+`0x1E`, `0x20`, `0x22`).
 * Réglages : seuils bas a5+`0x64E`, hauts a5+`0x66E`, conversion `brut × a5+0x68E / a5+0x6AE + a5+0x6CE`. Un seuil haut ≥ 1023 ou un seuil bas ≤ 0 désactive la surveillance de la voie par cette routine, ce que fait la carto pour la plupart des voies.
-* Lue sur véhicule par la « série de tests » de l'app. Recoupements : voies 3, 4, 6, 7 converties avec les réglages de la carto (tensions et pression attendues, identiques à `21 23`), voie 12 identique à `21 1C`, voies 13 et 15 qui varient en sens inverse à l'appui sur l'accélérateur.
+* Lue sur véhicule par la « série de tests » de l'app. Recoupements : voies 3, 4, 6, 7 converties avec les réglages de la carto (tensions et pression attendues, identiques à `21 23`), voie 12 identique à `21 1C`, voies 15 et 13 identiques aux deux pistes de `21 1B`, au repos comme pédale enfoncée.
 * La table des défauts donne « pédale 1 » aux bits 5 et « pression de collecteur » aux bits 8 des octets 1, 3, 5 : d'après le programme et ces recoupements, c'est l'inverse.
 * Non expliqué : la voie 2 reste au maximum, la voie 1 ne suit pas une seule des températures de `21 1A`.
 
@@ -202,6 +202,8 @@ Lu dans le programme (probable), aucune n'a été envoyée. **Plusieurs écriven
 | --- | --- |
 | `00`, `01` | Copient du code en mémoire vive et l'exécutent : effacement ou programmation de la flash |
 | `E0`, `E1`, `E6` | Liées au même chargement |
+| `04` | Lit des enregistrements de 46 octets dans le secteur d'identification (`0x13A000`, celui du VIN) ; non étudiée davantage |
+| `C3` | Pose un drapeau (`0x0F49` bit 2) dont aucun lecteur n'a été trouvé |
 | `C8` | Moteur arrêté : somme des mots de `0x110000` à `0x13FFFF`, attendue `0xAA55` |
 | `C9`, `D6`, `E2` | Rechargement ou remise à zéro : `C9` recharge les valeurs apprises depuis la table `0x127488`, `D6` recharge la carto |
 | `CC`, `CD`, `D2`, `D4`, `D9`, `DA` | Lecture et écriture de mots de mémoire non volatile par adresse (0 à 255) |
@@ -235,7 +237,7 @@ Octet 0 = premier octet de données. « Calculé » : établi par la formule ou 
 | `21 1D` @8, 16 | — | inconnu |
 | `21 21` | Régime moins consigne de ralenti | calculé (signe opposé dans une autre source) |
 | `21 37`, `38`, `45` | Rapports cycliques EGR, wastegate, volet (0,01 %) | publié |
-| `21 3C` | Quatre valeurs internes, défauts en carto a5+`0x55A`-`0x560` ; deux sont écrites par la routine `31 DE` | rôle inconnu |
+| `21 3C` | Deux couples rapport cyclique / fréquence de sorties modulées, valeurs par défaut en carto a5+`0x55A`-`0x560` ; les rapports cycliques sont réglables par `31 DE` (0 à 10 000). Sorties non identifiées | probable |
 | `21 3F`, `42` | Compteurs liés à la synchronisation vilebrequin | probable |
 | `21 46` | Période d'un signal à impulsions (bit 1 de `21 20`, SLABS) | probable |
 | `21 61` | Résultat de la vérification lancée par `31 02` | probable |
