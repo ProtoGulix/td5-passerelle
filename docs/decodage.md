@@ -261,14 +261,14 @@ Pas de routine écrite ni essayée : ce qui suit vient seulement de la lecture d
 
 ### VIN
 
-Stocké dans une liste circulaire à `0x13A000` (secteur d'identification), enregistrements de 46 octets, 80 emplacements (`0x115444`, `0x1154BC`). Le programme cherche le premier `0xFF` pour trouver la fin, donc le dernier enregistrement valide juste avant ; chaque écriture ajoute un enregistrement plutôt que d'effacer (ménage la flash). `21 1A 87` (et `3B 87` pour l'écriture) lisent/écrivent ce secteur : réponse standard « ReadEcuIdentification », VIN et les autres champs publiés (numéro de calculateur, etc.) à l'intérieur, format non détaillé ici (dépôt public). Rien dans le programme ne compare le VIN ailleurs (pas de contrôle croisé trouvé) : **probable**, il sert à l'identification seule, pas à l'autorisation de démarrer.
+Stocké dans une liste circulaire à `0x13A000` (secteur d'identification), enregistrements de 46 octets, 80 emplacements (`0x115444`, `0x1154BC`). Le programme cherche le premier `0xFF` pour trouver la fin, donc le dernier enregistrement valide juste avant ; chaque écriture ajoute un enregistrement plutôt que d'effacer (ménage la flash). `1A 87` (et `3B 87` pour l'écriture) lisent/écrivent ce secteur : réponse standard « ReadEcuIdentification », VIN et les autres champs publiés (numéro de calculateur, etc.) à l'intérieur, format non détaillé ici (dépôt public). Rien dans le programme ne compare le VIN ailleurs (pas de contrôle croisé trouvé) : **probable**, il sert à l'identification seule, pas à l'autorisation de démarrer.
 
 ### Antidémarrage
 
 Deux éléments distincts, tous deux en lecture par `21` :
 
 * **`21 18`** : état d'un dialogue à plusieurs étapes avec le boîtier d'alarme (`0x121D00`-`0x121EA2`), 0 à 6. Correspond au déroulé d'un échange de code, pas à un verdict.
-* **`21 24`** : résultat, sur un octet distinct (`0x1240B0`) : 0 = pas encore vérifié, 1 = autorisé, 2 = refusé.
+* **`21 24`** : résultat, sur un octet distinct (`0x1240B0`). Relevé sur véhicule (01/01, moteur tournant, 889 tr/min, stable) : **`2`**. Relu dans le code, `2` est l'état atteint après une séquence de 4 étapes abouties (`0x124144`, compteur `0x0C76`=4) ; `0` n'apparaît qu'un instant après la mise sous tension, `1` au repos avant tout échange. **Rien n'indique que `2` soit un refus** : corrige la lecture précédente, qui inversait probablement le sens. Ce que vaudrait un refus n'est pas établi (peut-être que le moteur ne tournerait simplement pas, sans valeur `21 24` particulière).
 
 Le dialogue s'appuie sur un second secteur de flash à `0x13B000`, même mécanique que le VIN mais enregistrements de 20 octets sur 200 emplacements (`0x1169E0`-`0x116B12`) : une mémoire à part, probablement les données partagées avec le boîtier d'alarme. Leur contenu n'a pas été regardé plus avant (hors du périmètre demandé).
 
@@ -453,7 +453,7 @@ Octet 0 = premier octet de données. « Calculé » : établi par la formule ou 
 | `21 43` | 16 tensions analogiques brutes, 10 bits (détail ci-dessous) | confirmé sur véhicule pour les voies recoupées |
 | `21 1F` | Octet d'états internes, puis position en degrés vilebrequin (modulo 720°) | probable |
 | `21 39` | Bits d'états moteur internes | inconnu |
-| `21 18`, `24` | Machines à états, sans doute antidémarrage, non étudiées | inconnu |
+| `21 18`, `24` | Machines à états de l'antidémarrage, voir plus haut | probable |
 
 ## Autres services acceptés par le programme
 
