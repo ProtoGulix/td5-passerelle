@@ -23,6 +23,7 @@ object Coeur {
 
     /** Somme d'un fichier .map (`total⇥inscrite`), `null` si ce n'en est pas un. */
     external fun controler(map: ByteArray): String?
+    external fun extraire(lecture: ByteArray): ByteArray?
 }
 
 /** Résultats remontés par le cœur, sur le fil de l'essai. */

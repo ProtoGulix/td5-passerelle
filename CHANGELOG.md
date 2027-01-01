@@ -12,6 +12,7 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 ### Ajouté
 
 - Écran Calculateur : étapes et schéma voiture / fichier, somme de contrôle détaillée (total attendu, trouvé, correction) pour le fichier dès l'import et pour la voiture, explication, textes raccourcis.
+- Application Android : une sauvegarde `.bin` s'importe pour comparer ; le `.map` qu'elle contient s'exporte (sans VIN ni antidémarrage) ; différence entre les deux expliquée. Jamais essayé au flash.
 - Application Android : états vides (départ, fichier refusé, lecture impossible, traces, défauts, trajet).
 - Application Android : un `.map` dont la somme Nanocom est fausse est refusé à l'import (« fichier abîmé »).
 - Application Android : plantage à l'import d'un fichier servi par le réseau (Nextcloud) corrigé ; les fichiers sont lus et écrits en arrière-plan.

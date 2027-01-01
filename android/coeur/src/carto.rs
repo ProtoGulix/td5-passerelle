@@ -157,6 +157,33 @@ pub fn nom_carburant(image: &[u8]) -> String {
 /// Total attendu de la partie carburant.
 pub const TOTAL_ATTENDU: u16 = 0xA5A5;
 
+/// En-tête d'un `.map` Nanocom.
+const EN_TETE_MAP: &[u8; MAP_PROGRAMME] = b"TD5map\x01\x90\x10";
+/// Mots de vérification, `0xFFFF` dans un `.map` (positions dans une lecture).
+const VERIFICATIONS: [usize; 2] = [0x410, (CARBURANT - MEMOIRE_DEBUT) as usize + 0x12];
+
+/// `.map` tiré d'une lecture complète : programme et carburant, sans la zone du
+/// VIN et de l'antidémarrage. `None` si ce n'est pas une lecture complète dont
+/// la partie carburant se reconnaît.
+pub fn map_depuis_lecture(image: &[u8]) -> Option<Vec<u8>> {
+    if image.len() != TAILLE_COMPLETE || nom_carburant(image).is_empty() {
+        return None;
+    }
+    somme_lecture(image)?;
+    let mut lu = image.to_vec();
+    for p in VERIFICATIONS {
+        lu[p..p + 2].fill(0xFF);
+    }
+    let mut map = EN_TETE_MAP.to_vec();
+    map.extend_from_slice(&lu[..MAP_CARBURANT - MAP_PROGRAMME]);
+    map.extend_from_slice(&lu[(CARBURANT - MEMOIRE_DEBUT) as usize..]);
+    // La lecture s'arrête avant la fin de la partie : au-delà, mémoire vierge.
+    map.resize(TAILLE_MAP - 2, 0xFF);
+    let somme = map.iter().fold(0u16, |s, &o| s.wrapping_add(u16::from(o)));
+    map.extend_from_slice(&somme.to_be_bytes());
+    Some(map)
+}
+
 /// Somme de contrôle du calculateur sur une partie carburant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Somme {
@@ -346,6 +373,23 @@ mod tests {
         assert!(!fichier.juste());
         assert_eq!(fichier.inscrite, voiture.inscrite);
         assert_eq!(somme_map(&map[1..]), None);
+    }
+
+    #[test]
+    fn map_tire_d_une_lecture() {
+        let mut s = session();
+        let image = lire(&mut s, MEMOIRE_DEBUT, |_| Ok(()), |_, _, _| true).unwrap();
+        let map = map_depuis_lecture(&image).unwrap();
+        assert!(map_intact(&map));
+        assert_eq!(somme_map(&map), somme_lecture(&image));
+        let ecarts = comparer(&image, &map).unwrap();
+        assert_eq!((ecarts.programme, ecarts.carburant), (Some(0), 0));
+        // La zone du VIN n'y est pas : la changer ne change rien au fichier.
+        let mut autre = image.clone();
+        autre[(0x13_A000 - MEMOIRE_DEBUT) as usize] ^= 1;
+        assert_eq!(map_depuis_lecture(&autre), Some(map));
+        assert_eq!(map_depuis_lecture(&image[1..]), None);
+        assert_eq!(map_depuis_lecture(&vec![0; TAILLE_COMPLETE]), None);
     }
 
     #[test]

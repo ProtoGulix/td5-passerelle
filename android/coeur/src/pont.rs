@@ -281,6 +281,23 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_comparer<'l>(
     .unwrap_or(std::ptr::null_mut())
 }
 
+/// `Coeur.extraire(lecture)` : le `.map` tiré d'une sauvegarde complète, `null`
+/// si ce n'en est pas une.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_fr_protogulix_td5_Coeur_extraire<'l>(
+    env: JNIEnv<'l>,
+    _classe: JClass<'l>,
+    lecture: JByteArray<'l>,
+) -> jni::sys::jbyteArray {
+    catch_unwind(AssertUnwindSafe(|| {
+        let lecture = env.convert_byte_array(&lecture).unwrap_or_default();
+        carto::map_depuis_lecture(&lecture)
+            .and_then(|map| env.byte_array_from_slice(&map).ok())
+            .map_or(std::ptr::null_mut(), |t| t.into_raw())
+    }))
+    .unwrap_or(std::ptr::null_mut())
+}
+
 /// `Coeur.controler(map)` : `total⇥inscrite` de la partie carburant d'un `.map`,
 /// `abime` si sa somme Nanocom est fausse, `null` si ce n'en est pas un.
 #[unsafe(no_mangle)]

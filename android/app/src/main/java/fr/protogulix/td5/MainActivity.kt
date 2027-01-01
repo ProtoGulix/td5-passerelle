@@ -41,6 +41,8 @@ private const val DEMANDE_CLE = 1
 private const val DEMANDE_REFERENCE = 2
 private const val DEMANDE_EXPORT = 3
 private const val TAILLE_MAP = 118798
+/** Lecture complète de la mémoire, la sauvegarde .bin. */
+private const val TAILLE_SAUVEGARDE = 196592
 private const val VID_CH340 = 0x1A86
 private const val TAILLE_TABLE_CLES = 0x10000 * 2
 private const val DEPOT = "https://github.com/ProtoGulix/td5-passerelle"
@@ -490,9 +492,13 @@ class MainActivity : Activity(), Actions {
         startActivityForResult(intention, DEMANDE_REFERENCE)
     }
 
-    private fun recevoirReference(source: Uri) = lireDocument(source, TAILLE_MAP, ::retenirReference)
+    private fun recevoirReference(source: Uri) =
+        lireDocument(source, maxOf(TAILLE_MAP, TAILLE_SAUVEGARDE), ::retenirReference)
 
-    private fun retenirReference(octets: ByteArray, nom: String?) {
+    /** Une sauvegarde .bin est retenue sous la forme du .map qu'elle contient. */
+    private fun retenirReference(lus: ByteArray, nom: String?) {
+        val tire = if (lus.size == TAILLE_SAUVEGARDE) Coeur.extraire(lus) else null
+        val octets = tire ?: lus
         if (controler(octets) == null) {
             Calculateur.refuse = true
             Calculateur.abime = Coeur.controler(octets) == "abime"
@@ -501,7 +507,10 @@ class MainActivity : Activity(), Actions {
         }
         fichierReference.writeBytes(octets)
         sommeFichier = null
-        preferences.edit().putString("nom_reference", nom ?: "reference.map").apply()
+        preferences.edit()
+            .putString("nom_reference", nom ?: "reference.map")
+            .putBoolean("reference_bin", tire != null)
+            .apply()
         Calculateur.refuse = false
         // Après une copie, le fichier choisi se compare à elle sans relire la voiture.
         val copie = Calculateur.copie
@@ -527,22 +536,52 @@ class MainActivity : Activity(), Actions {
 
     override fun arreterLecture() = arret.set(true)
 
+    override fun referenceBin() = fichierReference.exists() && preferences.getBoolean("reference_bin", false)
+
     override fun exporterCopie() {
         val copie = Calculateur.copie ?: return
+        AlertDialog.Builder(this)
+            .setTitle("Exporter")
+            .setItems(
+                arrayOf(
+                    "Carto (.map)\nProgramme et réglages, sans VIN. Flash : NNN seulement.",
+                    "Sauvegarde (.bin)\nAvec VIN et antidémarrage. À garder pour toi.",
+                ),
+            ) { _, i ->
+                if (i == 1) {
+                    proposerExport(copie.name, copie.readBytes())
+                } else {
+                    proposerMap(copie.name, Coeur.extraire(copie.readBytes()))
+                }
+            }
+            .show()
+    }
+
+    override fun exporterMapReference() {
+        if (fichierReference.exists()) proposerMap(nomReference() ?: "carto", fichierReference.readBytes())
+    }
+
+    private fun proposerMap(nom: String, map: ByteArray?) {
+        if (map == null) return message("Pas de .map dans cette sauvegarde.")
+        proposerExport(nom.removeSuffix(".bin").removeSuffix(".map") + ".map", map)
+    }
+
+    private fun proposerExport(nom: String, octets: ByteArray) {
+        Calculateur.aExporter = octets
         val intention = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("application/octet-stream")
-            .putExtra(Intent.EXTRA_TITLE, copie.name)
+            .putExtra(Intent.EXTRA_TITLE, nom)
         startActivityForResult(intention, DEMANDE_EXPORT)
     }
 
     private fun ecrireCopie(destination: Uri) {
-        val copie = Calculateur.copie ?: return
+        val octets = Calculateur.aExporter ?: return
         thread(name = "fichier") {
             val faite = runCatching {
-                contentResolver.openOutputStream(destination)!!.use { sortie -> copie.inputStream().use { it.copyTo(sortie) } }
+                contentResolver.openOutputStream(destination)!!.use { it.write(octets) }
             }
-            message(if (faite.isSuccess) "Copie exportée." else "Export impossible.")
+            message(if (faite.isSuccess) "Fichier exporté." else "Export impossible.")
         }
     }
 

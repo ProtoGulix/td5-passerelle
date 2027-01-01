@@ -48,6 +48,9 @@ interface Actions {
     fun lireCarto(complete: Boolean)
     fun arreterLecture()
     fun exporterCopie()
+    /** Le fichier de référence a été tiré d'une sauvegarde .bin. */
+    fun referenceBin(): Boolean
+    fun exporterMapReference()
     fun envoyerRapport(texte: String)
     fun aller(page: Page)
     fun retour()

@@ -47,6 +47,10 @@ object Calculateur {
     @Volatile var explication = false
     /** Le dernier fichier choisi n'est pas un .map. */
     @Volatile var refuse = false
+    /** La différence entre .map et .bin est affichée. */
+    @Volatile var fichiers = false
+    /** Contenu en attente du choix de sa destination. */
+    @Volatile var aExporter: ByteArray? = null
     /** Le fichier refusé a la forme d'un .map mais sa somme Nanocom est fausse. */
     @Volatile var abime = false
 
@@ -62,6 +66,7 @@ object Calculateur {
         detail = false
         explication = false
         refuse = false
+        fichiers = false
         phase = Phase.LECTURE
     }
 
@@ -81,6 +86,7 @@ object Calculateur {
     fun fermerVue(): Boolean {
         when {
             explication -> explication = false
+            fichiers -> fichiers = false
             refuse -> refuse = false
             detail -> detail = false
             else -> return false
@@ -118,6 +124,8 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
         when {
             Calculateur.explication ->
                 d = Triple("Retour au résultat", R.drawable.ic_back) { Calculateur.explication = false; a.actualiser() }
+            Calculateur.fichiers ->
+                d = Triple("Retour", R.drawable.ic_back) { Calculateur.fichiers = false; a.actualiser() }
             Calculateur.refuse ->
                 d = Triple("Choisir un autre fichier", R.drawable.ic_file) { a.importerReference() }
             Calculateur.phase == Phase.LECTURE -> {
@@ -150,7 +158,7 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
         gauche.visible(g != null)
         g?.let { gauche.montrer(it.first, it.second) }
         d?.let { droite.montrer(it.first, it.second, fort) }
-        val actif = libre || Calculateur.phase == Phase.LECTURE || Calculateur.explication
+        val actif = libre || Calculateur.phase == Phase.LECTURE || Calculateur.explication || Calculateur.fichiers
         gauche.actif(actif)
         droite.actif(actif)
     }
@@ -159,10 +167,11 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
         val n = Calculateur.carburant
         return when {
             Calculateur.explication -> Bandeau("Somme de contrôle", "En deux mots")
+            Calculateur.fichiers -> Bandeau(".map ou .bin ?", "Deux fichiers")
             Calculateur.refuse -> if (Calculateur.abime) {
                 Bandeau("Fichier abîmé", "Le fichier ne se vérifie pas", Teinte.ERREUR)
             } else {
-                Bandeau("Fichier refusé", "Ce n'est pas un .map reconnu", Teinte.ERREUR)
+                Bandeau("Fichier refusé", "Ni .map ni sauvegarde .bin", Teinte.ERREUR)
             }
             Calculateur.phase == Phase.ACCUEIL ->
                 if (a.nomReference() == null) {
@@ -191,13 +200,14 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
 
     override fun empreinte(): Any = listOf(
         Calculateur.phase, Calculateur.lus / 1024, Calculateur.detail, Calculateur.explication,
-        Calculateur.refuse, Validation.carto, a.nomReference() ?: "", a.sommeReference() ?: "", a.simule,
+        Calculateur.refuse, Calculateur.fichiers, a.referenceBin(), Validation.carto, a.nomReference() ?: "", a.sommeReference() ?: "", a.simule,
     )
 
     override fun dessiner() {
         corps.removeAllViews()
         when {
             Calculateur.explication -> explication()
+            Calculateur.fichiers -> differences()
             Calculateur.refuse -> refus()
             Calculateur.phase == Phase.ACCUEIL -> accueil()
             Calculateur.phase == Phase.LECTURE -> lecture()
@@ -323,14 +333,18 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
         ajouter(rang, 10)
     }
 
-    private fun lienExplication() = with(ui) {
-        val t = texte("La somme de contrôle ?", 16f, police = gras).apply {
+    private fun lienExplication() = lien("La somme de contrôle ?") { Calculateur.explication = true }
+
+    private fun lienFichiers() = lien(".map ou .bin ?") { Calculateur.fichiers = true }
+
+    private fun lien(libelle: String, action: () -> Unit) = with(ui) {
+        val t = texte(libelle, 16f, police = gras).apply {
             gravity = Gravity.CENTER
             minHeight = dp(52)
             paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
         }
         t.setOnClickListener {
-            Calculateur.explication = true
+            action()
             a.actualiser()
         }
         ajouter(t, 4)
@@ -362,7 +376,7 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
         etapes(1)
         if (nom == null) {
             schema(Teinte.TEXTE, Teinte.TRAIT_FORT, "Pas encore comparés", Teinte.TRAIT_FORT)
-            vide(R.drawable.ic_file, "Aucun fichier", "Importe ton .map pour comparer.")
+            vide(R.drawable.ic_file, "Aucun fichier", "Importe un .map ou un .bin.")
             val carto = Validation.carto
             val annonce = when {
                 carto == null -> "pas lue, tester le câble"
@@ -370,6 +384,7 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
                 else -> "${carto.famille.substringBefore(',')}, moteur ${carto.moteur}"
             }
             texte("Carto annoncée : $annonce", 16f, 12)
+            lienFichiers()
             return@with
         }
         val somme = a.sommeReference()
@@ -389,7 +404,12 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
             carteFichier(somme)
             if (!somme.juste) conclusion("Fichier : somme fausse", "À corriger avant de réécrire.", Teinte.ATTENTION)
         }
+        if (a.referenceBin()) {
+            lien("Enregistrer en .map (NNN)") { a.exporterMapReference() }
+            texte("Extrait du .bin, jamais essayé au flash.", 14f, 0)
+        }
         texte("À l'arrêt, contact mis. Environ 1 min.", 16f, 10)
+        lienFichiers()
         lienExplication()
     }
 
@@ -422,7 +442,7 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
         schema(Teinte.TRAIT_FORT, Teinte.ERREUR, "Rien à comparer", Teinte.ERREUR, signe = R.drawable.ic_ko)
         vide(
             R.drawable.ic_file,
-            if (Calculateur.abime) "Fichier abîmé" else "Pas un .map Nanocom",
+            if (Calculateur.abime) "Fichier abîmé" else "Fichier non reconnu",
             "Choisis un autre fichier.",
         )
     }
@@ -434,6 +454,14 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
         texte("Elle ne prouve pas que deux cartos sont identiques : ça, c'est la comparaison octet par octet.", 17f, 14)
     }
 
+    private fun differences() {
+        texte(".map : la carto", 19f, 18, gras = true)
+        texte("Programme et carburant. Flashable sur un NNN, pas sur un MSB.", 17f, 4)
+        texte(".bin : ta sauvegarde", 19f, 18, gras = true)
+        texte("La même chose, plus le VIN et l'antidémarrage. À ne pas partager.", 17f, 4)
+        texte("Cette application ne flashe rien.", 16f, 18)
+    }
+
     private fun copie() {
         val programme = Calculateur.programme
         val carburant = Calculateur.carburant ?: return
@@ -443,6 +471,7 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
         programme?.let { ligneCopie("Programme", "le logiciel", it) }
         texte("Somme du programme : non vérifiable.", 15f, 10)
         texte("Contient le VIN et le code antidémarrage : ne pas partager.", 15f, 10, gras = true)
+        lienFichiers()
     }
 
     /** Comparaison et sommes des deux côtés. */
