@@ -443,6 +443,7 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
         schema(Teinte.TRAIT_FORT, Teinte.ERREUR, "Pas de lecture", Teinte.TRAIT_FORT, signe = R.drawable.ic_ko)
         vide(R.drawable.ic_ko, "La voiture refuse", "Vérifie contact et cordon.")
         ajouter(ui.texte(Calculateur.erreur, 13f, Teinte.DISCRET, ui.console), 14)
+        if (a.nomReference() != null) lienChanger()
     }
 
     private fun refus() {
