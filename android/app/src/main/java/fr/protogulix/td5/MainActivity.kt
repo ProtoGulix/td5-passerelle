@@ -221,21 +221,30 @@ class MainActivity : Activity(), Actions {
         minuterie.post(rafraichir)
     }
 
-    override fun onPause() {
-        minuterie.removeCallbacks(rafraichir)
-        super.onPause()
-    }
-
     override fun onStop() {
         arreterDirect()
         super.onStop()
     }
 
     private fun arreterDirect() {
-        if (enCours && modeEnCours in listOf(Coeur.CONTACTEURS, Coeur.AIR, Coeur.MESURES)) {
+        val direct = modeEnCours in listOf(Coeur.CONTACTEURS, Coeur.AIR, Coeur.MESURES, Coeur.ORGANES, Coeur.CAPTEURS)
+        // Un test d'organe ou d'injecteur ne survit pas à son écran.
+        if (enCours && (direct || modeEnCours >= Coeur.MAINTIEN)) {
             enregistrerEnsuite = false
             arret.set(true)
         }
+    }
+
+    // Panneau de notifications, appel, dialogue : le doigt ne commande plus.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) relacherOrgane()
+    }
+
+    override fun onPause() {
+        relacherOrgane()
+        minuterie.removeCallbacks(rafraichir)
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -270,6 +279,10 @@ class MainActivity : Activity(), Actions {
             Page.OPTIONS to EcranOptions(this@MainActivity),
             Page.AIR to EcranAir(this@MainActivity),
             Page.COMPTE_TOURS to EcranCompteTours(this@MainActivity),
+            Page.CAPTEURS to EcranCapteurs(this@MainActivity),
+            Page.ORGANES to EcranOrganes(this@MainActivity),
+            Page.ORGANE to EcranOrgane(this@MainActivity),
+            Page.TEST_INJECTEURS to EcranTestInjecteurs(this@MainActivity),
         )
         bandeauSimule = texte("MODE SIMULÉ · aucune donnée de la voiture", 16f, police = gras).apply {
             gravity = android.view.Gravity.CENTER
@@ -311,7 +324,8 @@ class MainActivity : Activity(), Actions {
 
     override fun aller(page: Page) {
         // Les écrans de travail seulement : ni réglages, ni journal, ni rapport.
-        if (page != this.page && (page.ordinal <= Page.CALCULATEUR.ordinal || page == Page.ROUTE || page == Page.VALEUR)) {
+        val travail = page.ordinal <= Page.CALCULATEUR.ordinal || page.ordinal >= Page.CAPTEURS.ordinal
+        if (page != this.page && (travail || page == Page.ROUTE || page == Page.VALEUR)) {
             val nom = if (page == Page.ROUTE) "mode route" else page.libelle
             JournalApp.noter(Synthese.ECRAN + nom + if (page == Page.VALEUR) " ($valeurChoisie)" else "", Qui.VOUS)
         }
@@ -330,6 +344,7 @@ class MainActivity : Activity(), Actions {
         (ecran as? EcranTraces)?.relire()
         (ecran as? EcranRapport)?.ouvrir()
         if (page == Page.JOURNAL) (ecran as EcranJournal).ouvrir()
+        (ecran as? EcranOrgane)?.ouvrir()
         contenu.removeAllViews()
         contenu.addView(ecran.vue, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         dessinerBarre()
@@ -712,6 +727,8 @@ class MainActivity : Activity(), Actions {
             when (mode) {
                 Coeur.CONTACTEURS -> "Lire les contacteurs"
                 Coeur.AIR -> "Lire l'air"
+                Coeur.ORGANES -> "Lire les organes"
+                Coeur.CAPTEURS -> "Lire les capteurs"
                 else -> "Lire les options"
             },
         )
@@ -735,6 +752,71 @@ class MainActivity : Activity(), Actions {
                 lancer(Coeur.COMPTE_TOURS)
             }
             .show()
+    }
+
+    override var organe = ORGANES.first()
+        private set
+
+    /** La liaison est possible, sinon dit pourquoi. */
+    private fun liaisonPrete(): Boolean {
+        if (simule) return true
+        when {
+            !cableBranche() -> messageCable()
+            !cableAutorise() -> autoriserCable()
+            !cleImportee() -> message("Importez d'abord la table des clés.")
+            else -> return true
+        }
+        return false
+    }
+
+    private fun confirmer(titre: String, texte: String, bouton: String, suite: () -> Unit) {
+        AlertDialog.Builder(this)
+            .setTitle(titre)
+            .setMessage(texte)
+            .setNegativeButton("Annuler") { _, _ -> JournalApp.geste("Annuler le test") }
+            .setOnCancelListener { JournalApp.geste("Annuler le test") }
+            .setPositiveButton(bouton) { _, _ -> suite() }
+            .show()
+    }
+
+    override fun testerOrgane(o: Organe) {
+        if (Trajet.actif) return
+        JournalApp.geste("Tester ${o.sujet}")
+        if (!liaisonPrete()) return
+        confirmer(
+            if (simule) "Commander ${o.sujet} (simulé) ?" else "Commander ${o.sujet} ?",
+            "Tient tant que tu appuies. Moteur arrêté, contact mis. Jamais essayé sur la voiture.",
+            "Continuer",
+        ) {
+            organe = o
+            Direct.oublierTest()
+            aller(Page.ORGANE)
+        }
+    }
+
+    override fun maintenirOrgane(id: Int): Boolean {
+        if (enCours || Trajet.actif || !liaisonPrete()) return false
+        JournalApp.geste("Maintenir ${organe.sujet}")
+        lancer(Coeur.MAINTIEN + id)
+        return true
+    }
+
+    override fun relacherOrgane() {
+        if (enCours && modeEnCours in Coeur.MAINTIEN until Coeur.INJECTEUR) arret.set(true)
+    }
+
+    override fun impulsionInjecteur(n: Int) {
+        if (enCours || Trajet.actif) return
+        JournalApp.geste("Tester l'injecteur $n")
+        if (!liaisonPrete()) return
+        confirmer(
+            if (simule) "Commander l'injecteur $n (simulé) ?" else "Commander l'injecteur $n ?",
+            "Une seule impulsion. Moteur arrêté, contact mis. Jamais essayé sur la voiture.",
+            "Envoyer",
+        ) {
+            JournalApp.geste("Confirmer l'impulsion sur l'injecteur $n")
+            lancer(Coeur.INJECTEUR + n)
+        }
     }
 
     override fun lireDefauts() {
@@ -876,6 +958,10 @@ class MainActivity : Activity(), Actions {
             Coeur.CONTACTEURS -> "contacteurs"
             Coeur.AIR -> "air"
             Coeur.COMPTE_TOURS -> "comptetours"
+            Coeur.ORGANES -> "organes"
+            Coeur.CAPTEURS -> "capteurs"
+            in Coeur.MAINTIEN until Coeur.INJECTEUR -> "organe"
+            in Coeur.INJECTEUR until Coeur.INJECTEUR + 256 -> "injecteur"
             else -> "sauvegarde"
         }
         if (mode == Coeur.MESURES) return lireEnDirect(port)

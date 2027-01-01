@@ -1,6 +1,6 @@
 # Application Android
 
-Application de test du cœur Td5 sur téléphone, **en lecture seule sauf l'effacement des défauts et le test du compte-tours** ([sécurité](../docs/securite.md)) : détection du câble KKL, test de compatibilité, lecture des défauts et des valeurs. Elle s'appuie sur [td5-protocole](../firmware/td5-protocole/) (Rust), et pilote le câble par les API USB hôte d'Android, sans root.
+Application de test du cœur Td5 sur téléphone, **en lecture seule sauf l'effacement des défauts et les tests du compte-tours, des organes et des injecteurs** ([sécurité](../docs/securite.md)) : détection du câble KKL, test de compatibilité, lecture des défauts et des valeurs. Elle s'appuie sur [td5-protocole](../firmware/td5-protocole/) (Rust), et pilote le câble par les API USB hôte d'Android, sans root.
 
 Rien n'a encore été essayé sur téléphone avec le câble ni sur le véhicule.
 
@@ -42,7 +42,7 @@ Puis, dans l'application : « Importer la table des clés ».
 
 ## Essai
 
-Quatre onglets en bas, parcourus aussi d'un balayage : **Connexion**, **Diagnostic** (valeurs, contacteurs, air, compte-tours, série de tests, enregistrements), **Erreurs** (codes défaut) et **Config** (équipements, injecteurs, carto).
+Quatre onglets en bas, parcourus aussi d'un balayage : **Connexion**, **Diagnostic** (valeurs, contacteurs, air, capteurs, compte-tours, organes et injecteurs, série de tests, enregistrements), **Erreurs** (codes défaut) et **Config** (équipements, injecteurs, carto).
 
 1. Sans câble : activer « Mode simulé » dans les paramètres, puis **Diagnostic** > **Valeurs**, « Lire » puis « Enregistrer » : vérifie l'application et le cœur. Les mesures rejouent en boucle un vrai trajet de 13 min, à partir d'un peu avant le premier départ (le débitmètre figé et l'air extérieur à -50 °C viennent du véhicule relevé).
 2. Désactiver le mode simulé, brancher le câble sur le téléphone et sur la prise OBD, contact mis.

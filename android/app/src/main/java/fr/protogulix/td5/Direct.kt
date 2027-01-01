@@ -13,6 +13,9 @@ data class PointAir(val t: Long, val mesure: Float, val attendu: Float)
 /** Issue du test du compte-tours : `envoye`, `refuse`, `moteur`, `impossible` ou `incertain`. */
 data class TestTacho(val verdict: String, val motif: String)
 
+/** Issue d'un test d'organe (`A1`) ou d'injecteur (`I3`) ; `ms` : durée commandée. */
+data class TestOrgane(val id: String, val verdict: String, val motif: String, val ms: Int)
+
 /** Ce que le cœur a lu en clair ; il traduit, les écrans affichent. */
 object Direct {
     @Volatile var options: Map<String, Boolean>? = null
@@ -28,6 +31,16 @@ object Direct {
         private set
     /** Réponse de la personne à « L'aiguille a bougé ? ». */
     @Volatile var aBouge: Boolean? = null
+    @Volatile var organes: Map<String, Boolean>? = null
+        private set
+    /** Tension par voie du calculateur, en volts. */
+    @Volatile var capteurs: Map<Int, Float>? = null
+        private set
+    @Volatile var test: TestOrgane? = null
+        private set
+    /** Ce que la personne a constaté après un test. */
+    @Volatile var constate: Boolean? = null
+        private set
     @Volatile var version = 0
         private set
 
@@ -54,6 +67,18 @@ object Direct {
                 while (points.isNotEmpty() && maintenant - points.first().t > MINUTE_MS) points.removeFirst()
             }
             "compte_tours" -> tacho = TestTacho(tete.getOrElse(1) { "" }, tete.getOrElse(2) { "" })
+            "organes" -> organes = drapeaux(lignes)
+            "capteurs" -> capteurs = lignes.drop(1).mapNotNull { l ->
+                val c = l.split('\t')
+                val voie = c[0].toIntOrNull() ?: return@mapNotNull null
+                voie to (c.getOrNull(1)?.toFloatOrNull() ?: return@mapNotNull null)
+            }.toMap()
+            "test" -> test = TestOrgane(
+                tete.getOrElse(1) { "" },
+                tete.getOrElse(2) { "" },
+                tete.getOrElse(3) { "" },
+                tete.getOrNull(4)?.toIntOrNull() ?: 0,
+            )
             else -> return
         }
         version++
@@ -76,7 +101,13 @@ object Direct {
                 points.clear()
                 tacho = null
                 aBouge = null
+                organes = null
+                capteurs = null
+                oublierTest()
             }
+            Coeur.ORGANES -> organes = null
+            Coeur.CAPTEURS -> capteurs = null
+            in Coeur.MAINTIEN until Coeur.INJECTEUR + 256 -> oublierTest()
             Coeur.OPTIONS -> {
                 options = null
                 injecteurs = null
@@ -91,6 +122,19 @@ object Direct {
                 aBouge = null
             }
         }
+        version++
+    }
+
+    @Synchronized
+    fun oublierTest() {
+        test = null
+        constate = null
+        version++
+    }
+
+    @Synchronized
+    fun constater(oui: Boolean) {
+        constate = oui
         version++
     }
 

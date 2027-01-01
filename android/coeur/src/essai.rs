@@ -62,6 +62,14 @@ pub enum Mode {
     Air,
     /// Commande le compte-tours, moteur arrêté.
     CompteTours,
+    /// États des sorties (`21 36`), en boucle jusqu'à l'arrêt demandé.
+    Organes,
+    /// Tensions des capteurs (`21 43`), en boucle jusqu'à l'arrêt demandé.
+    Capteurs,
+    /// Force un actionneur tant que le doigt reste, moteur arrêté.
+    Maintien(u8),
+    /// Une impulsion sur un injecteur (1 à 5), moteur arrêté.
+    Injecteur(u8),
 }
 
 /// Méthode de l'impulsion basse d'initialisation.
@@ -271,6 +279,13 @@ pub fn executer<P: PortEssai, S: Sortie>(
         Mode::Contacteurs => direct::contacteurs(&mut session, &tampon, sortie),
         Mode::Air => direct::air(&mut session, &tampon, sortie),
         Mode::CompteTours => direct::compte_tours(&mut session, &tampon, sortie),
+        Mode::Organes => direct::organes(&mut session, &tampon, sortie),
+        Mode::Capteurs => direct::capteurs(&mut session, &tampon, sortie),
+        Mode::Maintien(id) => {
+            let max = direct::duree_max(id);
+            direct::maintenir(&mut session, &tampon, sortie, id, max)
+        }
+        Mode::Injecteur(n) => direct::injecteur(&mut session, &tampon, sortie, n),
     };
     // Sans cela, le calculateur refuse l'ouverture suivante.
     session.fermer();

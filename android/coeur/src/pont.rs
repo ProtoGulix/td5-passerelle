@@ -222,6 +222,10 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_executer<'l>(
             8 => Mode::Contacteurs,
             9 => Mode::Air,
             10 => Mode::CompteTours,
+            11 => Mode::Organes,
+            12 => Mode::Capteurs,
+            1000..=1255 => Mode::Maintien((mode - 1000) as u8),
+            2000..=2255 => Mode::Injecteur((mode - 2000) as u8),
             _ => Mode::Mesures,
         };
         let simule = port.is_null();
@@ -238,7 +242,16 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_executer<'l>(
         if simule {
             let cle = |seed| if seed == SEED { CLE } else { 0 };
             // Défauts et effacement : à l'atelier, moteur arrêté.
-            let port = if matches!(mode, Mode::Defauts | Mode::Effacement | Mode::CompteTours) {
+            let port = if matches!(
+                mode,
+                Mode::Defauts
+                    | Mode::Effacement
+                    | Mode::CompteTours
+                    | Mode::Organes
+                    | Mode::Capteurs
+                    | Mode::Maintien(_)
+                    | Mode::Injecteur(_)
+            ) {
                 Rejeu::atelier(0, EFFACE.load(Ordering::Relaxed))
             } else {
                 Rejeu::new()

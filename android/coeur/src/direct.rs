@@ -3,6 +3,7 @@
 //! Noms et niveaux de preuve : docs/decodage.md.
 
 use std::fmt::Write as _;
+use std::time::{Duration, Instant};
 
 use td5_protocole::{Erreur, PortK, Session, liste_blanche};
 
@@ -146,6 +147,167 @@ pub(crate) fn air<P: PortK, S: Sortie>(
     })
 }
 
+/// Bits de `21 36` montrés : nom, octet de données, bit (1 : alimenté).
+const SORTIES: [(&str, usize, u8); 7] = [
+    ("ventilateur", 0, 1),
+    ("relais_principal", 1, 0),
+    ("pompe", 1, 2),
+    ("clim", 1, 3),
+    ("voyant_moteur", 1, 4),
+    ("voyant_prechauffage", 1, 5),
+    ("relais_prechauffage", 1, 6),
+];
+
+/// `organes`, puis `nom⇥0|1` par ligne.
+fn lire_sorties(reponse: &[u8]) -> Option<String> {
+    let d = donnees(reponse, 0x36, 2)?;
+    let mut t = "organes\n".to_string();
+    for (nom, octet, bit) in SORTIES {
+        let _ = writeln!(t, "{nom}\t{}", d[octet] >> bit & 1);
+    }
+    Some(t)
+}
+
+/// `capteurs`, puis `voie⇥volts` : 16 mots, 0 à 1023 pour 0 à 5 V (échelle probable).
+fn lire_tensions(reponse: &[u8]) -> Option<String> {
+    let d = donnees(reponse, 0x43, 32)?;
+    let mut t = "capteurs\n".to_string();
+    for (voie, mot) in d.chunks_exact(2).take(16).enumerate() {
+        let volts = f32::from(u16::from_be_bytes([mot[0], mot[1]])) * 5.0 / 1023.0;
+        let _ = writeln!(t, "{voie}\t{volts:.2}");
+    }
+    Some(t)
+}
+
+pub(crate) fn organes<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    tampon: &Tampon,
+    sortie: &mut S,
+) -> bool {
+    en_direct(session, tampon, sortie, |session, tampon, sortie| {
+        let reponse = session.lire(&[0x02, 0x21, 0x36]);
+        tampon.vider(sortie);
+        Ok(lire_sorties(reponse?.octets()))
+    })
+}
+
+pub(crate) fn capteurs<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    tampon: &Tampon,
+    sortie: &mut S,
+) -> bool {
+    en_direct(session, tampon, sortie, |session, tampon, sortie| {
+        let reponse = session.lire(&[0x02, 0x21, 0x43]);
+        tampon.vider(sortie);
+        Ok(lire_tensions(reponse?.octets()))
+    })
+}
+
+/// Pause entre deux renvois : bien sous la temporisation du calculateur (environ
+/// 0,5 s, non mesurée).
+const PAUSE_MAINTIEN_MS: u32 = 60;
+const RELAIS_PRECHAUFFAGE: u8 = 0xB3;
+
+/// Durée maximale d'un maintien. Le calculateur n'en impose aucune.
+pub(crate) fn duree_max(id: u8) -> Duration {
+    Duration::from_secs(if id == RELAIS_PRECHAUFFAGE { 5 } else { 10 })
+}
+
+/// Moteur arrêté, sinon l'issue à rendre (`verdict`, `motif`).
+fn arrete<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    tampon: &Tampon,
+    sortie: &mut S,
+) -> Result<(), (&'static str, String)> {
+    // Un régime inconnu n'autorise jamais la commande.
+    match regime(session, tampon, sortie) {
+        Some(0.0) => Ok(()),
+        Some(v) => Err(("moteur", format!("{v:.0} tr/min"))),
+        None => Err(("impossible", "Régime non lu".into())),
+    }
+}
+
+/// Renvoie `30 id FF` tant que le doigt est posé ([`Sortie::continuer`]), au plus
+/// `max`, moteur arrêté vérifié à chaque tour. Issue remise par
+/// `test⇥id⇥verdict⇥motif⇥ms`, verdict `tenu` (en cours), `fini`, `limite`,
+/// `moteur`, `refuse`, `impossible` (rien envoyé) ou `incertain`.
+pub(crate) fn maintenir<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    tampon: &Tampon,
+    sortie: &mut S,
+    id: u8,
+    max: Duration,
+) -> bool {
+    let issue = |sortie: &mut S, verdict: &str, motif: &str, ms: u128| {
+        sortie.tableau(&format!("test\t{id:02X}\t{verdict}\t{motif}\t{ms}"));
+    };
+    let mut debut: Option<Instant> = None;
+    let (verdict, motif) = loop {
+        if !sortie.continuer() {
+            break ("fini", String::new());
+        }
+        if debut.is_some_and(|d| d.elapsed() >= max) {
+            break ("limite", String::new());
+        }
+        if let Err(e) = arrete(session, tampon, sortie) {
+            break e;
+        }
+        // Le doigt a pu se lever pendant la lecture du régime.
+        if !sortie.continuer() {
+            break ("fini", String::new());
+        }
+        let reponse = session.commander_organe(id);
+        tampon.vider(sortie);
+        match reponse {
+            Ok(()) => {}
+            Err(Erreur::ReponseNegative { code, .. }) => {
+                break ("refuse", hexa(&[0x7F, 0x30, code]));
+            }
+            Err(e) => break ("incertain", e.to_string()),
+        }
+        let d = *debut.get_or_insert_with(Instant::now);
+        issue(sortie, "tenu", "", d.elapsed().as_millis());
+        session.ligne.port.attendre_ms(PAUSE_MAINTIEN_MS);
+    };
+    // Lâché avant le premier envoi : rien n'est parti.
+    let (verdict, motif) = if debut.is_none() && verdict == "fini" {
+        ("impossible", "Lâché avant l'envoi".to_string())
+    } else {
+        (verdict, motif)
+    };
+    let ms = debut.map_or(0, |d| d.elapsed().as_millis());
+    sortie.ligne(&format!("Test d'organe {id:02X} : {verdict} {motif} ({ms} ms)"));
+    issue(sortie, verdict, &motif, ms);
+    debut.is_some()
+}
+
+/// Une impulsion sur l'injecteur `n`, moteur arrêté. Issue : `test⇥In⇥verdict⇥motif⇥0`.
+pub(crate) fn injecteur<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    tampon: &Tampon,
+    sortie: &mut S,
+    n: u8,
+) -> bool {
+    let (verdict, motif) = match arrete(session, tampon, sortie) {
+        Err(e) => e,
+        Ok(()) if !sortie.continuer() => ("impossible", "Arrêt demandé".into()),
+        Ok(()) => {
+            let reponse = session.impulsion_injecteur(n);
+            tampon.vider(sortie);
+            match reponse {
+                Ok(()) => ("fini", String::new()),
+                Err(Erreur::ReponseNegative { code, .. }) => {
+                    ("refuse", hexa(&[0x7F, 0x31, code]))
+                }
+                Err(e) => ("incertain", e.to_string()),
+            }
+        }
+    };
+    sortie.ligne(&format!("Impulsion sur l'injecteur {n} : {verdict} {motif}"));
+    sortie.tableau(&format!("test\tI{n}\t{verdict}\t{motif}\t0"));
+    verdict == "fini"
+}
+
 /// Commande le compte-tours si le moteur est arrêté. Issue remise par
 /// `compte_tours⇥verdict⇥motif`, verdict `envoye`, `refuse`, `moteur`,
 /// `impossible` (rien n'a été envoyé) ou `incertain`.
@@ -206,6 +368,7 @@ mod tests {
     use super::*;
     use crate::essai::{Echange, Mode, PortEssai, executer};
     use crate::scenario::Rejeu;
+    use td5_protocole::LigneK;
     use td5_protocole::simulateur::{CLE, SEED};
 
     /// Rejeu dont une requête reçoit une autre réponse (vide : silence).
@@ -339,6 +502,72 @@ mod tests {
         assert!(r.tableaux[0].starts_with("compte_tours\tincertain\t"));
         // Jamais renvoyée d'elle-même.
         assert_eq!(commandes(&r), 1);
+    }
+
+    #[test]
+    fn maintien_renvoie_tant_que_le_doigt_reste() {
+        let mut r = Recueil {
+            arret_apres: Some(3),
+            ..Recueil::default()
+        };
+        assert!(lancer(Rejeu::atelier(0, false), Mode::Maintien(0xA1), &mut r));
+        assert_eq!(commandes(&r), 3);
+        assert!(r.tableaux.last().unwrap().starts_with("test\tA1\tfini\t"));
+    }
+
+    #[test]
+    fn maintien_refuse_moteur_tournant_ou_organe_interdit() {
+        let mut r = Recueil::default();
+        assert!(!lancer(Rejeu::atelier(25, false), Mode::Maintien(0xA1), &mut r));
+        assert_eq!(commandes(&r), 0);
+        assert!(r.tableaux[0].starts_with("test\tA1\tmoteur\t"));
+        // Relais principal : hors liste, rien ne part.
+        let mut r = Recueil::default();
+        assert!(!lancer(Rejeu::atelier(0, false), Mode::Maintien(0xA0), &mut r));
+        assert_eq!(commandes(&r), 0);
+    }
+
+    #[test]
+    fn maintien_borne_dans_le_temps() {
+        assert_eq!(duree_max(0xB3).as_secs(), 5);
+        assert_eq!(duree_max(0xA1).as_secs(), 10);
+        let tampon = Tampon::default();
+        let port = Rejeu::atelier(0, false);
+        let mut session = Session::new(LigneK::avec_journal(port, tampon.clone()));
+        session.ouvrir(|_| CLE).unwrap();
+        let mut r = Recueil::default();
+        let max = Duration::from_millis(400);
+        assert!(maintenir(&mut session, &tampon, &mut r, 0xA4, max));
+        assert!(r.tableaux.last().unwrap().starts_with("test\tA4\tlimite\t"));
+    }
+
+    #[test]
+    fn injecteur_une_seule_impulsion() {
+        let impulsions = |r: &Recueil| r.envois.iter().filter(|h| h.starts_with("03 31 C2")).count();
+        let mut r = Recueil::default();
+        assert!(lancer(Rejeu::atelier(0, false), Mode::Injecteur(3), &mut r));
+        assert_eq!(impulsions(&r), 1);
+        assert_eq!(r.tableaux, ["test\tI3\tfini\t\t0"]);
+        let mut r = Recueil::default();
+        assert!(!lancer(Rejeu::atelier(25, false), Mode::Injecteur(3), &mut r));
+        assert_eq!(impulsions(&r), 0);
+    }
+
+    #[test]
+    fn organes_et_capteurs() {
+        let mut r = Recueil {
+            arret_apres: Some(1),
+            ..Recueil::default()
+        };
+        assert!(lancer(Rejeu::atelier(0, false), Mode::Organes, &mut r));
+        assert!(r.tableaux[0].contains("pompe\t1\n"), "{}", r.tableaux[0]);
+        let mut r = Recueil {
+            arret_apres: Some(1),
+            ..Recueil::default()
+        };
+        assert!(lancer(Rejeu::atelier(0, false), Mode::Capteurs, &mut r));
+        assert!(r.tableaux[0].starts_with("capteurs\n0\t"), "{}", r.tableaux[0]);
+        assert_eq!(r.tableaux[0].lines().count(), 17);
     }
 
     #[test]

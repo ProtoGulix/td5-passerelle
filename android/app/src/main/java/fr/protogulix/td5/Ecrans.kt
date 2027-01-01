@@ -43,6 +43,15 @@ interface Actions {
     fun lire(mode: Int)
     /** Demande confirmation, puis commande le compte-tours. */
     fun testerCompteTours()
+    /** Organe de l'écran de test. */
+    val organe: Organe
+    /** Demande confirmation, puis ouvre l'écran de test. */
+    fun testerOrgane(o: Organe)
+    /** Commande tant que [relacherOrgane] n'est pas appelé ; `false` si rien n'est lancé. */
+    fun maintenirOrgane(id: Int): Boolean
+    fun relacherOrgane()
+    /** Demande confirmation, puis envoie une impulsion. */
+    fun impulsionInjecteur(n: Int)
     /** Demande confirmation, puis efface. */
     fun effacerDefauts()
     fun demarrerTrajet()
@@ -92,7 +101,11 @@ enum class Page(val libelle: String, val icone: Int) {
     ROUTE_REGLAGE("Mode route", R.drawable.ic_gear),
     ROUTE_CHOIX("Valeur", R.drawable.ic_rpm),
     VALEUR("Valeur", R.drawable.ic_rpm),
-    JOURNAL("Journal", R.drawable.ic_list);
+    JOURNAL("Journal", R.drawable.ic_list),
+    CAPTEURS("Capteurs", R.drawable.ic_pulse),
+    ORGANES("Organes", R.drawable.ic_gear),
+    ORGANE("Test d'organe", R.drawable.ic_gear),
+    TEST_INJECTEURS("Test des injecteurs", R.drawable.ic_inj);
 
     val onglet get() = ordinal <= CONFIG.ordinal
 }

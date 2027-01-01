@@ -248,7 +248,7 @@ Unités des axes, d'après l'entrée : régime en tr/min, vitesse en km/h, temp�
 
 ## Commandes de test des organes
 
-Programme (`0x12676C`). **Rien n'a été envoyé à un véhicule** ; seule `30 B7` est dans la liste blanche.
+Programme (`0x12676C`). **Rien n'a été envoyé à un véhicule** au 01/01/2027. L'application (0.11.0) permet `30` sur `A1`-`A4`, `AB`, `B3`, `B7` et `31 C2`, moteur arrêté, après confirmation ([sécurité](securite.md#écriture-autorisée)) ; elle renvoie la trame environ toutes les 0,2 à 0,3 s tant que le doigt reste posé.
 
 **Exécuté à l'émulateur** (demande passée à l'aiguillage `0x1215DE` puis à la réponse `0x120232`) : réponses et refus de `30` et `31 C2`, refus de `C2` moteur tournant, acceptation de `30` moteur tournant, commande ignorée sans accès sécurisé, broche forcée `A0`-`AE`, drapeaux de `21 36` inchangés, relâchement à échéance (compteur avancé à la main) et à la fin de session, paramètres de `30 BD`. **Déduit du code** : noms des organes, durée réelle de la temporisation, impulsion d'injecteur, sorties `B3`, `B7`, `B9`-`C0` au-delà de l'armement.
 
@@ -276,7 +276,7 @@ Les bits 1.0, 1.2, 1.3, 1.4, 1.5, 1.6 et 0.1 publiés pour `21 36` concordent av
 
 **Sorties modulées** `B4`, `BB`, `BC`, `BD`, `BE` : `07 30 id FF f f d d` + somme, fréquence (`7FFF` : valeur courante) puis rapport cyclique de 0 à 10 000 ; tout autre premier octet que `FF` rend la main. Publiés : `BD` volet EGR, `BE` wastegate. Elles déplacent des actionneurs d'air : à ne pas proposer moteur tournant.
 
-**Injecteurs** `31 C2 n` (n de 1 à 6) : `03 31 C2 n` + somme. Moteur tournant ou n hors plage : `03 7F 31 10` + somme. Une impulsion sur l'injecteur n (durée interne 3000, sans doute en µs), pas de maintien : rien à relâcher si la liaison coupe. Réponse `02 71 C2` + somme.
+**Injecteurs** `31 C2 n` (n de 1 à 6 dans le programme, 1 à 5 dans l'application : cinq cylindres) : `03 31 C2 n` + somme. Moteur tournant ou n hors plage : `03 7F 31 10` + somme. Une impulsion sur l'injecteur n (durée interne 3000, sans doute en µs), pas de maintien : rien à relâcher si la liaison coupe. Réponse `02 71 C2` + somme.
 
 ## Test du compte-tours
 
