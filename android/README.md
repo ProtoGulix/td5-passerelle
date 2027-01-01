@@ -63,7 +63,7 @@ La consommation est une **estimation** : débit injecté commandé (`02 21 1D`, 
 
 ## Calculateur
 
-Page **Défauts**, « Effacer… » (après confirmation) : relit les défauts, vérifie que le moteur est arrêté, garde la liste dans le journal et la trace, envoie l'effacement, relit et montre ce qui reste. Essayé en mode simulé et sur PC seulement, **jamais sur un calculateur**.
+Page **Défauts**, « Effacer… » (après confirmation) : relit les défauts, vérifie que le moteur est arrêté, garde la liste dans le journal et la trace, envoie l'effacement, relit et montre ce qui reste. Validé sur un NNN (0.8.1).
 
 Après un test du câble, toucher la carte « Carto en place » ouvre l'écran **Calculateur**, en lecture seule : import d'un `.map` Nanocom et comparaison de la partie carburant, ou sauvegarde de toute la mémoire lisible. La copie contient le VIN et le codage antidémarrage : elle reste dans le stockage privé de l'application (hors sauvegarde Android) jusqu'à « Exporter la copie ». Durées non mesurées sur véhicule.
 

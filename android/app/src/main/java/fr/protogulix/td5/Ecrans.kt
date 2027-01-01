@@ -671,7 +671,7 @@ class EcranDefauts(a: Actions) : Ecran(a) {
         if (Trajet.actif) note("Mis à jour pendant l'enregistrement.")
         when (Trajet.effacement?.verdict) {
             "fait" -> note("Les autres peuvent revenir en roulant : relis après un trajet.")
-            "refuse", "impossible" -> note("Rien n'a changé.")
+            "refuse", "impossible" -> note("Rien n'a changé. ${Trajet.effacement?.conseil.orEmpty()}".trim())
             "incertain" -> note("Liste d'avant : relis les défauts.")
         }
         note("Lu à ${Trajet.heureDefauts}.")

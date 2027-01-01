@@ -854,7 +854,12 @@ class MainActivity : Activity(), Actions {
             } else if (!reussi && mode == Coeur.DEFAUTS) {
                 message("Lecture des défauts non aboutie, voir le journal.")
             }
-            noter(if (reussi) "✓ Essai réussi" else "Essai terminé sans dialogue complet avec le calculateur")
+            // Un effacement non fait a déjà dit pourquoi : le dialogue, lui, a pu aboutir.
+            if (reussi) {
+                noter("✓ Essai réussi")
+            } else if (mode != Coeur.EFFACEMENT || Trajet.effacement == null) {
+                noter("Essai terminé sans dialogue complet avec le calculateur")
+            }
             noter("Trace : Téléchargements/Td5/${fichier.nom}")
             JournalApp.fichier = ""
         }
