@@ -237,6 +237,7 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
         droite: Int,
         icone: Int = R.drawable.ic_file,
         nom: String = "Ton fichier",
+        signe: Int = R.drawable.ic_dash,
     ) = with(ui) {
         fun fondu(teinte: Int) = when (teinte) {
             Teinte.BON -> Teinte.FOND_BON
@@ -256,7 +257,7 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
         fun trait() = View(context).apply { setBackgroundColor(lien) }.place(0, dp(5), 1f)
         val t = texte(legende, 13f, lien, gras).apply { gravity = Gravity.CENTER }
         val milieu = colonne(
-            ligne(trait(), pastille(R.drawable.ic_dash, lien), trait()).place(),
+            ligne(trait(), pastille(signe, lien), trait()).place(),
             t.place(haut = 6),
         ).apply { setPadding(0, dp(17), 0, 0) }
         val rang = ligne(noeud(R.drawable.ic_chip, "Dans la voiture", voiture), milieu.place(0, poids = 1f), noeud(icone, nom, droite))
@@ -401,6 +402,7 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
             if (Calculateur.complete) Teinte.TEXTE else Teinte.BON,
             if (Calculateur.complete) R.drawable.ic_phone else R.drawable.ic_file,
             if (Calculateur.complete) "Ce téléphone" else "Ton fichier",
+            R.drawable.ic_chip,
         )
         texte("${(part * 100).toInt()} %", 64f, 24, gras = true)
         ajouter(barre(part), 8)
@@ -410,14 +412,14 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
 
     private fun echec() {
         etapes(2)
-        schema(Teinte.TRAIT_FORT, Teinte.ERREUR, "Pas de lecture", Teinte.TRAIT_FORT)
+        schema(Teinte.TRAIT_FORT, Teinte.ERREUR, "Pas de lecture", Teinte.TRAIT_FORT, signe = R.drawable.ic_ko)
         vide(R.drawable.ic_ko, "La voiture refuse", "Vérifie contact et cordon.")
         ajouter(ui.texte(Calculateur.erreur, 13f, Teinte.DISCRET, ui.console), 14)
     }
 
     private fun refus() {
         etapes(0)
-        schema(Teinte.TRAIT_FORT, Teinte.ERREUR, "Rien à comparer", Teinte.ERREUR)
+        schema(Teinte.TRAIT_FORT, Teinte.ERREUR, "Rien à comparer", Teinte.ERREUR, signe = R.drawable.ic_ko)
         vide(
             R.drawable.ic_file,
             if (Calculateur.abime) "Fichier abîmé" else "Pas un .map Nanocom",
@@ -435,7 +437,7 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
     private fun copie() {
         val programme = Calculateur.programme
         val carburant = Calculateur.carburant ?: return
-        schema(Teinte.BON, Teinte.BON, "${Calculateur.total / 1024} ko copiés", Teinte.BON, R.drawable.ic_phone, "Ce téléphone")
+        schema(Teinte.BON, Teinte.BON, "${Calculateur.total / 1024} ko copiés", Teinte.BON, R.drawable.ic_phone, "Ce téléphone", R.drawable.ic_ok)
         texte("Comparé à ton fichier", 19f, 18, gras = true)
         ligneCopie("Carburant", "les réglages", carburant)
         programme?.let { ligneCopie("Programme", "le logiciel", it) }
@@ -451,13 +453,13 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
         etapes(3)
         val couleurVoiture = voiture?.let { teinte(it, alerte()) } ?: Teinte.TRAIT_FORT
         val couleurFichier = if (compare) fichier?.let { teinte(it, false) } ?: Teinte.TRAIT_FORT else Teinte.TRAIT_FORT
-        val (lien, legende) = when {
-            !compare -> Teinte.TRAIT_FORT to "Rien à comparer"
-            alerte() -> Teinte.ATTENTION to "Sommes différentes"
-            identique() -> Teinte.BON to "Identiques"
-            else -> Teinte.ERREUR to "Différents"
+        val (lien, legende, signe) = when {
+            !compare -> Triple(Teinte.TRAIT_FORT, "Rien à comparer", R.drawable.ic_ko)
+            alerte() -> Triple(Teinte.ATTENTION, "Sommes différentes", R.drawable.ic_warn)
+            identique() -> Triple(Teinte.BON, "Identiques", R.drawable.ic_ok)
+            else -> Triple(Teinte.ERREUR, "Différents", R.drawable.ic_ko)
         }
-        schema(couleurVoiture, lien, legende, couleurFichier)
+        schema(couleurVoiture, lien, legende, couleurFichier, signe = signe)
         voiture?.let { carteVoiture(it) }
         if (compare) fichier?.let { carteFichier(it) }
         when {
