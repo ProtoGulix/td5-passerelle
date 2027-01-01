@@ -117,6 +117,7 @@ class EnregistrementService : Service() {
             Trajet.noter("✗ ${e.message ?: e.javaClass.simpleName}")
         } finally {
             Trajet.noter("Enregistrement arrêté.")
+            JournalApp.noter(Synthese.bilanTrajet(Trajet.dureeS(), Trajet.cycles, Trajet.erreurs, Trajet.sessions))
             JournalApp.fichier = ""
             Trajet.terminer()
             if (verrou.isHeld) verrou.release()

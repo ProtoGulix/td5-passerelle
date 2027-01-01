@@ -9,6 +9,16 @@ object Synthese {
     private const val LIGNES = 30
     private const val ETAPES = 10
     private const val ENVOI = "Envoyer un rapport"
+    private const val LIRE = "Lire les défauts"
+    private const val EFFACER = "Effacer les défauts"
+    private const val BILAN = "Bilan du trajet"
+    /** Début des notes de changement d'écran. */
+    const val ECRAN = "Écran "
+    private val OPERATIONS = setOf(
+        "Tester le câble", LIRE, EFFACER, "Démarrer le trajet", "Lire la carto", "Copier la mémoire",
+        "Choisir un fichier de carto", "Importer la table des clés",
+    )
+    private val RANGEMENT = listOf("Partager", "Supprimer", "Renommer")
     private val DEFAUT = Regex("^\\d\\d-\\d\\s.*")
     private val REFUS = Regex("service ([0-9A-Fa-f]{2}), code ([0-9A-Fa-f]{2})")
 
@@ -50,9 +60,32 @@ object Synthese {
     fun session(notes: List<Note>): List<Note> {
         val toutes = sessions(notes)
         val courante = toutes.lastOrNull() ?: return emptyList()
-        val vide = courante.none { (it.qui == Qui.VOUS && it.texte != ENVOI) || it.etat == Etat.ECHEC }
+        val vide = courante.none { (geste(it) && it.texte != ENVOI) || it.etat == Etat.ECHEC }
         return if (vide && toutes.size > 1) toutes[toutes.size - 2] else courante
     }
+
+    /** Une action demandée, pas un simple changement d'écran. */
+    private fun geste(n: Note) = n.qui == Qui.VOUS && !n.texte.startsWith(ECRAN)
+
+    private fun operation(n: Note) = geste(n) && (n.texte in OPERATIONS || n.texte.startsWith("Exporter"))
+
+    private fun rangement(n: Note) = geste(n) &&
+        (n.texte == ENVOI || RANGEMENT.any { n.texte.startsWith(it) })
+
+    /**
+     * Rang où commence la dernière opération. Une relecture des défauts juste après
+     * un effacement en fait partie.
+     */
+    private fun debut(session: List<Note>): Int {
+        val rangs = session.indices.filter { operation(session[it]) }
+        var i = rangs.size - 1
+        if (i < 0) return 0
+        while (i > 0 && session[rangs[i]].texte == LIRE) i--
+        return if (session[rangs[i]].texte == EFFACER) rangs[i] else rangs.last()
+    }
+
+    /** La dernière opération et ce qui l'a suivie. */
+    private fun concernee(session: List<Note>) = session.drop(debut(session))
 
     private fun bruit(n: Note) = lancement(n) || n.texte == ENVOI || n.texte == "Échanges enregistrés" ||
         n.texte.startsWith("Calculateur simulé") || n.texte.contains(", Android ") || DEFAUT.matches(n.texte)
@@ -78,35 +111,60 @@ object Synthese {
         }
     }
 
-    /** Rang du dernier échec qu'aucun essai réussi n'a suivi, ou -1. */
-    private fun echec(session: List<Note>): Int {
-        val rang = session.indexOfLast { it.etat == Etat.ECHEC }
-        val repris = rang >= 0 && session.drop(rang + 1).any { it.texte == "Essai réussi" }
+    /** Rang, dans l'opération, du dernier échec qu'aucun essai réussi n'a suivi, ou -1. */
+    private fun echec(operation: List<Note>): Int {
+        val rang = operation.indexOfLast { it.etat == Etat.ECHEC }
+        val repris = rang >= 0 && operation.drop(rang + 1).any { it.texte == "Essai réussi" }
         return if (repris) -1 else rang
     }
 
-    /** Les gestes qui mènent à cet échec, ou à la fin s'il n'y en a pas. */
+    /** De quoi refaire la dernière opération : ce qu'il faut avant, puis ses gestes. */
     fun etapes(session: List<Note>): List<String> {
-        val echec = echec(session)
-        val jusque = if (echec < 0) session else session.subList(0, echec)
-        return jusque.filter { it.qui == Qui.VOUS && it.texte != ENVOI }.takeLast(ETAPES).map { it.texte }
+        val depart = debut(session)
+        val avant = session.take(depart)
+        val operation = concernee(session)
+        val echec = echec(operation)
+        val gestes = (if (echec < 0) operation else operation.take(echec))
+            .takeWhile { !rangement(it) }
+            .filter { it.qui == Qui.VOUS }
+            .map { it.texte }
+        val prealables = listOfNotNull(
+            avant.lastOrNull { it.texte.endsWith("le mode simulé") }?.texte?.takeIf { it.startsWith("Activer") },
+            LIRE.takeIf { gestes.firstOrNull() == EFFACER && avant.any { it.texte == LIRE } },
+        )
+        return (prealables + gestes).fold(emptyList<String>()) { l, e -> if (l.lastOrNull() == e) l else l + e }
+            .takeLast(ETAPES)
     }
 
-    fun constat(session: List<Note>) = session.getOrNull(echec(session))?.let { traduire(it.texte) }
+    fun constat(session: List<Note>): String? {
+        val operation = concernee(session)
+        return operation.getOrNull(echec(operation))?.let { traduire(it.texte) }
+    }
 
     /**
-     * Le fichier d'échanges de l'opération concernée : celui de l'échec, sinon celui
-     * de l'effacement, sinon le dernier.
+     * Le fichier d'échanges de la dernière opération : celui de l'échec, sinon celui
+     * de l'effacement, sinon le dernier. Jamais celui d'une autre opération.
      */
     fun fichier(session: List<Note>): String? {
-        val avec = session.filter { it.fichier.isNotEmpty() }
+        val operation = concernee(session)
+        val avec = operation.filter { it.fichier.isNotEmpty() }
+        val echec = operation.getOrNull(echec(operation))
         return (
-            avec.lastOrNull { it === session.getOrNull(echec(session)) }
-                ?: avec.lastOrNull { echec(session) >= 0 && it.etat == Etat.ECHEC }
+            avec.lastOrNull { it === echec }
                 ?: avec.lastOrNull { "_effacement" in it.fichier }
                 ?: avec.lastOrNull()
             )?.fichier
     }
+
+    /** Le bilan du trajet, si la dernière opération en est un. */
+    fun bilan(session: List<Note>) = concernee(session).lastOrNull { it.texte.startsWith(BILAN) }?.texte
+
+    fun duree(secondes: Long) =
+        if (secondes < 60) "$secondes s" else "${secondes / 60} min ${"%02d".format(secondes % 60)} s"
+
+    fun bilanTrajet(secondes: Long, cycles: Int, manquees: Int, sessions: Int) =
+        "$BILAN : ${duree(secondes)}, cycles de mesures lus : $cycles, lectures manquées : $manquees, " +
+            if (sessions == 0) "aucune session ouverte" else "coupures : ${sessions - 1}"
 
     /**
      * Le plantage à joindre : de cette version, et survenu pendant la session

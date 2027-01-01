@@ -55,4 +55,32 @@ class SyntheseTest {
         assertEquals(null, Synthese.constat(s))
         assertEquals(listOf("Lire"), Synthese.etapes(s))
     }
+
+    private val trajetApresEffacement = listOf(
+        lancement, n(Qui.VOUS, "Activer le mode simulé"), n(Qui.VOUS, "Lire les défauts"),
+        n(Qui.VOUS, "Effacer les défauts"), n(Qui.APP, "Échanges enregistrés", f = "a_android_effacement.jsonl"),
+        n(Qui.VOUS, "Démarrer le trajet"), n(Qui.APP, "Échanges enregistrés", f = "b_android_trajet.jsonl"),
+        n(Qui.VOUS, "Écran mode route"), n(Qui.VOUS, "Arrêter le trajet"),
+        n(Qui.VOUS, "Partager 1 trace(s)"), n(Qui.VOUS, "Supprimer 1 trace(s)"),
+    )
+
+    @Test
+    fun seuleLaDerniereOperationCompte() {
+        assertEquals("b_android_trajet.jsonl", Synthese.fichier(trajetApresEffacement))
+        assertEquals(
+            listOf("Activer le mode simulé", "Démarrer le trajet", "Écran mode route", "Arrêter le trajet"),
+            Synthese.etapes(trajetApresEffacement),
+        )
+    }
+
+    @Test
+    fun uneRelectureApresEffacementEnFaitPartie() {
+        val s = trajetApresEffacement.take(5) +
+            listOf(n(Qui.VOUS, "Lire les défauts"), n(Qui.APP, "Échanges enregistrés", f = "c_android_defauts.jsonl"))
+        assertEquals("a_android_effacement.jsonl", Synthese.fichier(s))
+        assertEquals(
+            listOf("Activer le mode simulé", "Lire les défauts", "Effacer les défauts", "Lire les défauts"),
+            Synthese.etapes(s),
+        )
+    }
 }

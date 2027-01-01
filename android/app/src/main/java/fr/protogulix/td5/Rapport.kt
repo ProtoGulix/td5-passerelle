@@ -104,6 +104,11 @@ object Rapport {
             }
         }
 
+        Synthese.bilan(session)?.let {
+            rubrique("Trajet")
+            ligne(it)
+        }
+
         val etapes = Synthese.etapes(session)
         if (etapes.isNotEmpty()) {
             rubrique("Reproduire")
@@ -121,7 +126,7 @@ object Rapport {
         if (essai.isNotEmpty()) {
             rubrique("Test du câble")
             essai.forEach { ligne("${it.libelle} : ${Validation.de(it).name.lowercase()}") }
-            if (Validation.conseil.isNotEmpty()) ligne(Synthese.traduire(Validation.conseil))
+            if (essai.any { Validation.de(it) == Pas.ECHEC }) ligne(Synthese.traduire(Validation.conseil))
         }
         if (Calculateur.erreur.isNotEmpty()) ligne("Lecture de la carto : ${Synthese.traduire(Calculateur.erreur)}")
 
@@ -138,6 +143,12 @@ object Rapport {
         // Tout ce qui précède peut contenir du texte libre.
         val entete = Masque.texte(t.toString())
         t.setLength(0)
+        // Le fichier de l'opération manque : le dire, plutôt que d'en joindre un autre.
+        Synthese.fichier(session)?.takeIf { nom -> traces.none { it.nom == nom } }?.let { nom ->
+            rubrique("Échanges de cette opération")
+            val present = lireTraces(context).any { it.nom == nom }
+            ligne(Masque.texte(nom) + if (present) " : non joint." else " : supprimé ou renommé sur le téléphone.")
+        }
         traces.forEach { trace ->
             rubrique("Échanges ${Masque.texte(trace.nom)} (seeds et clés masqués en xx)")
             val lignes = runCatching {
