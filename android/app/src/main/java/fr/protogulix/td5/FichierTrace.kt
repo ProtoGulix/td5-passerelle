@@ -22,7 +22,7 @@ data class FichierTrace(val uri: Uri, val nom: String, val octets: Long) {
                 "trajet" -> "Trajet"
                 "defauts" -> "Défauts"
                 "effacement" -> "Effacement défauts"
-                "test" -> "Test câble"
+                "test" -> "Connexion"
                 "carto" -> "Lecture carto"
                 "sauvegarde" -> "Sauvegarde carto"
                 else -> "Trace"

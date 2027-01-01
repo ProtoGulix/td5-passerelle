@@ -385,7 +385,7 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
             vide(R.drawable.ic_file, "Aucun fichier", "Importe un .map ou un .bin.")
             val carto = Validation.carto
             val annonce = when {
-                carto == null -> "pas lue, tester le câble"
+                carto == null -> "pas lue, lancer la connexion"
                 carto.moteur.isEmpty() -> "code inconnu"
                 else -> "${carto.famille.substringBefore(',')}, moteur ${carto.moteur}"
             }

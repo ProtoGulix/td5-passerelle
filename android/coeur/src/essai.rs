@@ -313,7 +313,7 @@ fn memoire<P: PortK, S: Sortie>(
     }
 }
 
-/// Nom de la carto. Un échec n'invalide pas le test du câble.
+/// Nom de la carto. Un échec n'invalide pas la connexion.
 fn carto<P: PortK, S: Sortie>(session: &mut Session<P, Tampon>, tampon: &Tampon, sortie: &mut S) {
     session.ligne.port.attendre_ms(ATTENTE_LECTURE_FRAGILE_MS);
     let resultat = session.lire_identite();
@@ -331,7 +331,7 @@ fn carto<P: PortK, S: Sortie>(session: &mut Session<P, Tampon>, tampon: &Tampon,
     }
 }
 
-/// Réglages en octets bruts, à décoder. Un échec n'invalide pas le test du câble.
+/// Réglages en octets bruts, à décoder. Un échec n'invalide pas la connexion.
 fn reglages<P: PortK, S: Sortie>(
     session: &mut Session<P, Tampon>,
     tampon: &Tampon,
@@ -341,8 +341,11 @@ fn reglages<P: PortK, S: Sortie>(
     let resultat = session.lire(liste_blanche::LECTURE_REGLAGES);
     tampon.vider(sortie);
     match resultat {
-        Ok(r) => sortie.ligne(&format!("Réglages bruts (21 3D) : {}", hexa(r.octets()))),
-        Err(e) => sortie.ligne(&format!("Réglages non lus : {e}")),
+        Ok(r) => sortie.ligne(&format!(
+            "✓ Options du calculateur (21 3D, non décodées) : {}",
+            hexa(r.octets())
+        )),
+        Err(e) => sortie.ligne(&format!("✗ Options du calculateur non lues : {e}")),
     }
 }
 

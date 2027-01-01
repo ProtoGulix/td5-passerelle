@@ -152,7 +152,7 @@ class EcranTraces(a: Actions) : Ecran(a) {
     private fun demanderPurge() {
         val limite = java.time.LocalDateTime.now().minusDays(30)
         val lots = listOf(
-            "Les échanges (tests, lectures)" to toutes.filter { it.genre != "trajet" },
+            "Les échanges (connexions, lectures)" to toutes.filter { it.genre != "trajet" },
             "Plus de 30 jours" to toutes.filter { it.date?.isBefore(limite) == true },
             "Tous les trajets" to traces,
         )

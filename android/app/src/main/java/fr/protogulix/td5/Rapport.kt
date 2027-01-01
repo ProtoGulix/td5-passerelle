@@ -124,7 +124,7 @@ object Rapport {
             plantage.forEach { ligne(it) }
         }
         if (essai.isNotEmpty()) {
-            rubrique("Test du câble")
+            rubrique("Connexion")
             essai.forEach { ligne("${it.libelle} : ${Validation.de(it).name.lowercase()}") }
             if (essai.any { Validation.de(it) == Pas.ECHEC }) ligne(Synthese.traduire(Validation.conseil))
         }

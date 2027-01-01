@@ -651,7 +651,7 @@ class MainActivity : Activity(), Actions {
     override fun enEssai() = enCours
 
     override fun tester() {
-        JournalApp.geste("Tester le câble")
+        JournalApp.geste("Connexion")
         if (!simule && !cableBranche()) return messageCable()
         lancer(Coeur.COMPATIBILITE)
     }
@@ -723,7 +723,7 @@ class MainActivity : Activity(), Actions {
             noter("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
         }
         if (simule) {
-            noter("Calculateur simulé : ne teste ni le câble ni le véhicule.")
+            noter("Calculateur simulé : ne vérifie ni le câble ni le véhicule.")
             executer(mode, null, "simulateur", "aucune (simulateur)")
             return
         }
@@ -791,7 +791,10 @@ class MainActivity : Activity(), Actions {
             JournalApp.fichier = fichier.nom
             val retour = object : Retour() {
                 override fun ligne(texte: String) {
-                    if (mode == Coeur.COMPATIBILITE) Validation.conseil = texte
+                    if (mode == Coeur.COMPATIBILITE) {
+                        Validation.conseil = texte
+                        Validation.recevoirLigne(texte)
+                    }
                     if (lecture && !texte.startsWith("✓") && !texte.startsWith("Lecture terminée")) Calculateur.erreur = texte.removePrefix("✗ ")
                     noter(texte)
                 }
