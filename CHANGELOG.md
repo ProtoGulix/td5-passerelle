@@ -11,7 +11,7 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 
 ### Ajouté
 
-- Application Android : effacement des défauts, la première écriture. Confirmation, moteur arrêté, liste gardée dans une trace avant l'envoi, relecture après. Essayé sur PC et en mode simulé seulement.
+- Application Android : effacement des défauts, la première écriture. Confirmation, moteur arrêté, liste gardée dans le journal avant l'envoi, chaque étape notée, relecture après. Essayé sur PC et en mode simulé seulement.
 - Écran Calculateur : étapes et schéma voiture / fichier, somme de contrôle détaillée (total attendu, trouvé, correction) pour le fichier dès l'import et pour la voiture, explication, textes raccourcis.
 - Application Android : une sauvegarde `.bin` s'importe pour comparer ; le `.map` qu'elle contient s'exporte (sans VIN ni antidémarrage) ; différence entre les deux expliquée. Jamais essayé au flash.
 - Application Android : retour au choix du fichier après un contrôle, lien « Changer de fichier » sur le résultat.

@@ -88,7 +88,7 @@ class EcranTraces(a: Actions) : Ecran(a) {
         traces.forEach { t ->
             val (icone, couleur) = when (t.genre) {
                 "trajet" -> R.drawable.ic_trip to Teinte.REPERE
-                "defauts", "effacement" -> R.drawable.ic_warn to Teinte.ATTENTION
+                "defauts" -> R.drawable.ic_warn to Teinte.ATTENTION
                 else -> R.drawable.ic_plug to Teinte.TRAIT_FORT
             }
             val rang = ligne().apply { minimumHeight = dp(68) }

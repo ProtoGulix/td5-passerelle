@@ -606,9 +606,11 @@ class EcranDefauts(a: Actions) : Ecran(a) {
 
     override fun commandes() {
         val liste = Trajet.defauts
-        effacer.visible(!liste.isNullOrEmpty() && Trajet.effacement?.verdict != "fait")
+        val efface = !liste.isNullOrEmpty() && Trajet.effacement?.verdict != "fait"
+        effacer.visible(efface)
         effacer.actif(!a.enEssai() && !Trajet.actif)
-        commande.montrer(if (liste == null) "Lire les défauts" else "Relire les défauts", R.drawable.ic_redo)
+        val relire = if (efface) "Relire" else "Relire les défauts"
+        commande.montrer(if (liste == null) "Lire les défauts" else relire, R.drawable.ic_redo)
         // Pendant un enregistrement, le cœur relit les défauts de lui-même.
         commande.actif(!a.enEssai() && !Trajet.actif)
     }
