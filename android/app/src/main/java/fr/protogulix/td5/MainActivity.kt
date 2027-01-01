@@ -289,6 +289,11 @@ class MainActivity : Activity(), Actions {
     override fun aller(page: Page) {
         if (page == Page.RAPPORT && this.page != Page.RAPPORT) origine = this.page
         if (page == Page.ROUTE && this.page.onglet) avantRoute = this.page
+        // Les écrans de travail seulement : ni réglages, ni journal, ni rapport.
+        if (page != this.page && (page.onglet || page in listOf(Page.ROUTE, Page.VALEUR, Page.CALCULATEUR))) {
+            val nom = if (page == Page.ROUTE) "mode route" else page.libelle
+            JournalApp.noter(Synthese.ECRAN + nom + if (page == Page.VALEUR) " ($valeurChoisie)" else "", Qui.VOUS)
+        }
         this.page = page
         if (page.onglet) onglet = page
         val ecran = ecrans.getValue(page)
@@ -916,6 +921,8 @@ class MainActivity : Activity(), Actions {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         envoi.clipData = ClipData.newRawUri("", uri)
         startActivity(Intent.createChooser(envoi, "Envoyer le rapport (GitHub est public)"))
+        // La phrase décrit ce problème-ci : le suivant aura la sienne.
+        (ecrans.getValue(Page.RAPPORT) as EcranRapport).oublierDescription()
     }
 
     override fun ouvrirDepot() {
