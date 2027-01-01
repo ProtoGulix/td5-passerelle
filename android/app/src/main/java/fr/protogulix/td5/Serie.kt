@@ -10,7 +10,7 @@ data class EtapeSerie(val titre: String, val consigne: String)
  * Série de tests guidée : à chaque étape, le cœur lit tout le service 21. Chaque
  * réponse est écrite aussitôt dans un fichier, qui survit à une coupure.
  */
-object Serie {
+object SerieTests {
     val ETAPES = listOf(
         EtapeSerie("Repos", "Contact mis, moteur arrêté, frein à main serré, point mort. Ne rien toucher."),
         EtapeSerie("Repos, encore", "Ne toucher à rien : repère ce qui bouge tout seul."),

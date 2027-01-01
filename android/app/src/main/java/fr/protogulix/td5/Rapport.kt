@@ -129,9 +129,9 @@ object Rapport {
             essai.forEach { ligne("${it.libelle} : ${Validation.de(it).name.lowercase()}") }
             if (essai.any { Validation.de(it) == Pas.ECHEC }) ligne(Synthese.traduire(Validation.conseil))
         }
-        if (Serie.commencee()) {
+        if (SerieTests.commencee()) {
             rubrique("Série de tests (service 21, réponses brutes ; ensuite seuls les changements)")
-            ligne(Serie.rapport())
+            ligne(SerieTests.rapport())
         }
         if (Calculateur.erreur.isNotEmpty()) ligne("Lecture de la carto : ${Synthese.traduire(Calculateur.erreur)}")
 

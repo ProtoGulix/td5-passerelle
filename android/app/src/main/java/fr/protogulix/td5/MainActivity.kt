@@ -352,7 +352,7 @@ class MainActivity : Activity(), Actions {
 
     override fun actualiser() {
         // La série simulée a son fichier : elle ne prend pas la place de celle de la voiture.
-        if (!enCours) Serie.ouvrir(java.io.File(filesDir, if (simule) "serie-simulee.txt" else "serie.txt"))
+        if (!enCours) SerieTests.ouvrir(java.io.File(filesDir, if (simule) "serie-simulee.txt" else "serie.txt"))
         bandeauSimule.visibility = if (simule) View.VISIBLE else View.GONE
         surveiller()
         ecrans.getValue(page).actualiser()
@@ -704,7 +704,7 @@ class MainActivity : Activity(), Actions {
         if (mode == Coeur.COMPATIBILITE) Validation.vider()
         arret.set(false)
         occupe(true)
-        if (mode == Coeur.SERIE) Serie.demarrer()
+        if (mode == Coeur.SERIE) SerieTests.demarrer()
         actualiser()
         val lecture = mode == Coeur.CARBURANT || mode == Coeur.SAUVEGARDE
         thread(name = "essai") {
@@ -721,7 +721,7 @@ class MainActivity : Activity(), Actions {
                     if (Calculateur.erreur.isEmpty()) Calculateur.erreur = "Lecture non démarrée, voir le journal."
                     conclureLecture(false)
                 }
-                if (mode == Coeur.SERIE) Serie.terminer(false)
+                if (mode == Coeur.SERIE) SerieTests.terminer(false)
                 runOnUiThread {
                     occupe(false)
                     actualiser()
@@ -814,7 +814,7 @@ class MainActivity : Activity(), Actions {
                 }
 
                 override fun tableau(texte: String) {
-                    if (mode == Coeur.SERIE) Serie.recevoir(texte)
+                    if (mode == Coeur.SERIE) SerieTests.recevoir(texte)
                 }
 
                 override fun defauts(texte: String) {
@@ -840,8 +840,8 @@ class MainActivity : Activity(), Actions {
 
                 override fun progres(lus: Int, total: Int) {
                     if (mode == Coeur.SERIE) {
-                        Serie.total = total
-                        Serie.lus = lus
+                        SerieTests.total = total
+                        SerieTests.lus = lus
                         return
                     }
                     Calculateur.total = total
@@ -874,7 +874,7 @@ class MainActivity : Activity(), Actions {
                     Validation.noter(Etape.SESSION, Pas.ECHEC)
                 }
             } else if (mode == Coeur.SERIE) {
-                Serie.terminer(reussi)
+                SerieTests.terminer(reussi)
             } else if (lecture) {
                 conclureLecture(reussi)
             } else if (!reussi && mode == Coeur.DEFAUTS) {

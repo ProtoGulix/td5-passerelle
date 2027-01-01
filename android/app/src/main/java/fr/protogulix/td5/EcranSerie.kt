@@ -8,15 +8,15 @@ class EcranSerie(a: Actions) : Ecran(a) {
     override val retour = true
 
     private val gauche = ui.bouton("Passer", R.drawable.ic_redo) {
-        if (Serie.courante < Serie.ETAPES.size) {
-            Serie.passer()
+        if (SerieTests.courante < SerieTests.ETAPES.size) {
+            SerieTests.passer()
             a.actualiser()
         } else {
             confirmerRecommencer()
         }
     }
     private val droite = ui.bouton("Lire", R.drawable.ic_play, true) {
-        if (Serie.courante < Serie.ETAPES.size) a.lireEtape() else a.aller(Page.RAPPORT)
+        if (SerieTests.courante < SerieTests.ETAPES.size) a.lireEtape() else a.aller(Page.RAPPORT)
     }
 
     init {
@@ -29,28 +29,28 @@ class EcranSerie(a: Actions) : Ecran(a) {
             .setMessage("Les lectures gardées sont effacées.")
             .setNegativeButton("Annuler", null)
             .setPositiveButton("Recommencer") { _, _ ->
-                Serie.recommencer()
+                SerieTests.recommencer()
                 a.actualiser()
             }
             .show()
     }
 
     override fun bandeau(): Bandeau {
-        val i = Serie.courante
+        val i = SerieTests.courante
         return when {
-            a.enEssai() && Serie.enCours >= 0 -> Bandeau("Lecture", "Tenir la position", Teinte.ATTENTION)
-            i >= Serie.ETAPES.size -> Bandeau("Série finie", "Envoyer le rapport", Teinte.BON)
-            else -> Bandeau("Série de tests", "Étape ${i + 1} sur ${Serie.ETAPES.size}")
+            a.enEssai() && SerieTests.enCours >= 0 -> Bandeau("Lecture", "Tenir la position", Teinte.ATTENTION)
+            i >= SerieTests.ETAPES.size -> Bandeau("Série finie", "Envoyer le rapport", Teinte.BON)
+            else -> Bandeau("Série de tests", "Étape ${i + 1} sur ${SerieTests.ETAPES.size}")
         }
     }
 
     override fun commandes() {
-        val fini = Serie.courante >= Serie.ETAPES.size
+        val fini = SerieTests.courante >= SerieTests.ETAPES.size
         gauche.montrer(if (fini) "Recommencer" else "Passer", R.drawable.ic_redo)
         droite.montrer(
             when {
                 fini -> "Rapport"
-                Serie.nombre(Serie.courante) > 0 -> "Relire"
+                SerieTests.nombre(SerieTests.courante) > 0 -> "Relire"
                 else -> "Lire"
             },
             R.drawable.ic_play,
@@ -60,26 +60,26 @@ class EcranSerie(a: Actions) : Ecran(a) {
         droite.actif(libre)
     }
 
-    override fun empreinte(): Any = listOf(Serie.version, Serie.lus, a.enEssai(), Trajet.actif)
+    override fun empreinte(): Any = listOf(SerieTests.version, SerieTests.lus, a.enEssai(), Trajet.actif)
 
     override fun dessiner() = with(ui) {
         corps.removeAllViews()
-        val i = Serie.courante
-        if (i < Serie.ETAPES.size) {
-            val e = Serie.ETAPES[i]
+        val i = SerieTests.courante
+        if (i < SerieTests.ETAPES.size) {
+            val e = SerieTests.ETAPES[i]
             ajouter(texte(e.titre, 26f, police = gras), 16)
             ajouter(texte(e.consigne, 19f), 10)
             when {
-                a.enEssai() && Serie.total > 0 -> ajouter(texte("${Serie.lus} / ${Serie.total}", 22f, police = gras), 18)
-                Serie.nombre(i) > 0 -> note("Lecture interrompue : ${Serie.nombre(i)} gardées. Vérifier le contact, relire.", 18)
+                a.enEssai() && SerieTests.total > 0 -> ajouter(texte("${SerieTests.lus} / ${SerieTests.total}", 22f, police = gras), 18)
+                SerieTests.nombre(i) > 0 -> note("Lecture interrompue : ${SerieTests.nombre(i)} gardées. Vérifier le contact, relire.", 18)
                 i == 0 -> note("Voiture à l'arrêt, dehors. Lecture seule, environ 10 s par étape.", 18)
             }
         }
-        Serie.derniereLue(i)?.let { d ->
-            val diff = Serie.changes(d, 0)
-            val resume = if (d == 0) "${Serie.nombre(d)} lectures" else
+        SerieTests.derniereLue(i)?.let { d ->
+            val diff = SerieTests.changes(d, 0)
+            val resume = if (d == 0) "${SerieTests.nombre(d)} lectures" else
                 if (diff.isEmpty()) "rien ne change" else "changé : " + diff.joinToString { "21 $it" }
-            note("${Serie.ETAPES[d].titre} : $resume", 18)
+            note("${SerieTests.ETAPES[d].titre} : $resume", 18)
         }
         if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
     }
