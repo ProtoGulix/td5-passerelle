@@ -253,7 +253,8 @@ Programme (`0x12676C`). **Rien n'a été envoyé à un véhicule** ; seule `30 B
 **Exécuté à l'émulateur** (demande passée à l'aiguillage `0x1215DE` puis à la réponse `0x120232`) : réponses et refus de `30` et `31 C2`, refus de `C2` moteur tournant, acceptation de `30` moteur tournant, commande ignorée sans accès sécurisé, broche forcée `A0`-`AE`, drapeaux de `21 36` inchangés, relâchement à échéance (compteur avancé à la main) et à la fin de session, paramètres de `30 BD`. **Déduit du code** : noms des organes, durée réelle de la temporisation, impulsion d'injecteur, sorties `B3`, `B7`, `B9`-`C0` au-delà de l'armement.
 
 * Trame : `03 30 id xx` + somme. `FF` force la sortie, `F0` la coupe, `00` rend la main. Réponse `02 70 id` + somme ; autre valeur ou identifiant inconnu : `03 7F 30 10` + somme. Sans accès sécurisé, la commande n'est pas exécutée (la réponse du calculateur dans ce cas n'est pas établie).
-* **Relâchement automatique** : chaque `FF` ou `F0` arme une temporisation de 50 unités (a5+`0x54C`, environ 0,5 s, probable) ; à échéance toutes les commandes sont rendues. La fin de session les rend aussi. Liaison coupée pendant un test : la temporisation suffit.
+* **Relâchement automatique** : chaque `FF` ou `F0` arme une temporisation de a5+`0x54C` unités (réglage de carto, 50) ; à échéance toutes les commandes sont rendues. La durée d'une unité n'est pas dans le programme lu ; 10 ms (donc 0,5 s) est une supposition, à mesurer. La fin de session les rend aussi. Liaison coupée pendant un test : la temporisation suffit.
+* **Maintien** (exécuté, `A1`, `A4`, `B3`) : renvoyée avant l'échéance, la sortie reste forcée sans creux et aucune limite globale n'est apparue (essayé sur 120 fois la temporisation) ; au-delà de l'échéance elle retombe entre deux envois. `3E` et les lectures `21` ne prolongent pas. Les protections matérielles des étages de sortie ne sont pas simulées.
 * **Aucun contrôle du régime** : acceptées moteur tournant.
 * `21 36` et `21 1E` montrent ce que le calculateur décide, pas la broche forcée : **le bit ne bouge pas pendant un test**.
 
@@ -267,7 +268,7 @@ Programme (`0x12676C`). **Rien n'a été envoyé à un véhicule** ; seule `30 B
 | `A5` | non identifié | 1.1 | inconnu |
 | `AB` | Voyant de préchauffage | 1.5 | aucun |
 | `AC`, `AE` | non identifiés | 0.2, aucun | inconnu |
-| `B3` | Relais de préchauffage | 1.6 | bougies sous tension tant que la commande est répétée |
+| `B3` | Relais de préchauffage | 1.6 | bougies sous tension tant que la commande est répétée, sans limite dans le programme |
 | `B7` | Compte-tours | aucun | aucun moteur arrêté |
 | `B9`, `BA`, `BF`, `C0` | non identifiés ou jauge (`BA` force la valeur affichée) | aucun | inconnu |
 
