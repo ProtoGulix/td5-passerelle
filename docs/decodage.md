@@ -255,6 +255,61 @@ Lecture `05 23 00 0D AA 0A E9`, réponse `0B 63` + 10 octets + somme : cinq mots
 
 Compteur : `05 23 00 0F 5C 04 97`, réponse `05 63` + 4 octets + somme.
 
+## Identification et antidémarrage (lecture seule, compréhension uniquement)
+
+Pas de routine écrite ni essayée : ce qui suit vient seulement de la lecture du programme.
+
+### VIN
+
+Stocké dans une liste circulaire à `0x13A000` (secteur d'identification), enregistrements de 46 octets, 80 emplacements (`0x115444`, `0x1154BC`). Le programme cherche le premier `0xFF` pour trouver la fin, donc le dernier enregistrement valide juste avant ; chaque écriture ajoute un enregistrement plutôt que d'effacer (ménage la flash). `21 1A 87` (et `3B 87` pour l'écriture) lisent/écrivent ce secteur : réponse standard « ReadEcuIdentification », VIN et les autres champs publiés (numéro de calculateur, etc.) à l'intérieur, format non détaillé ici (dépôt public). Rien dans le programme ne compare le VIN ailleurs (pas de contrôle croisé trouvé) : **probable**, il sert à l'identification seule, pas à l'autorisation de démarrer.
+
+### Antidémarrage
+
+Deux éléments distincts, tous deux en lecture par `21` :
+
+* **`21 18`** : état d'un dialogue à plusieurs étapes avec le boîtier d'alarme (`0x121D00`-`0x121EA2`), 0 à 6. Correspond au déroulé d'un échange de code, pas à un verdict.
+* **`21 24`** : résultat, sur un octet distinct (`0x1240B0`) : 0 = pas encore vérifié, 1 = autorisé, 2 = refusé.
+
+Le dialogue s'appuie sur un second secteur de flash à `0x13B000`, même mécanique que le VIN mais enregistrements de 20 octets sur 200 emplacements (`0x1169E0`-`0x116B12`) : une mémoire à part, probablement les données partagées avec le boîtier d'alarme. Leur contenu n'a pas été regardé plus avant (hors du périmètre demandé).
+
+### Structure des deux mémoires
+
+Même mécanique pour les deux (`0x115444`/`0x1154BC`/`0x1155AC` pour le VIN, `0x1169FC`/`0x116A88`/`0x116B0E` pour l'antidémarrage) : une liste circulaire en flash, chaque écriture ajoute un nouvel enregistrement (jamais de ré-écriture sur place), le programme trouve le dernier valide en cherchant le premier `0xFF`.
+
+| | VIN (`0x13A000`) | Antidémarrage (`0x13B000`) |
+| --- | --- | --- |
+| Taille d'un enregistrement | 46 octets | 20 octets |
+| Emplacements | 80 | 200 |
+| Lu/écrit par | `21`/`3B` `87` | `21`/`3B` `8A` |
+
+Un enregistrement est exactement la donnée envoyée par `3B 87`/`3B 8A` (sans l'en-tête de trame) ; rien d'autre n'a été regardé dans l'enregistrement de l'antidémarrage (hors périmètre, pour ne pas s'approcher d'une routine d'apprentissage).
+
+Une lecture directe par le service `23` (déjà documenté plus haut) atteindrait ces deux zones comme le reste de `0x110000`-`0x13FFFE` : `23 13 A0 00` pour le VIN, `23 13 B0 00` pour l'antidémarrage, longueur selon le nombre d'octets voulus. Non essayé.
+
+## Tables restantes, lues pour comprendre sans certitude
+
+Les 5 dernières tables sans rôle confirmé, devinées par leurs entrées et leur emplacement dans le code (**probable seulement**, non vérifié à la voiture ni par une source externe) :
+
+| Table | Entrées | Rôle probable |
+| --- | --- | --- |
+| 13 | Régime | Limite de variation du régulateur de vitesse selon le régime |
+| 15 | Température de liquide | État thermique (rôle précis non élucidé) |
+| 23 | Écart de pression (−75 à 70) | Correction liée à une pression (EGR ou suralimentation) |
+| 27 | Température de liquide | Durée de préchauffage selon la température au démarrage |
+| 69 | Température d'air, pression atmosphérique | Limite liée à l'altitude et à la température (dérating) |
+
+## Ce qu'il reste en mémoire non volatile
+
+Recherché : tout appel à la routine d'écriture flash (`0x1E00`), pour trouver les zones écrites ailleurs que le VIN et l'antidémarrage.
+
+* **VIN et antidémarrage** : déjà vus plus haut.
+* **Mémoire des défauts** : persiste après coupure du contact (observé : l'effacement reste acquis), mécanisme d'écriture non retrouvé aujourd'hui.
+* **Codes injecteurs** (`21 3D`) : mémoire à part (EEPROM série), pas la même flash ; déjà documenté.
+* **Une routine d'effacement complet de la flash**, programme et cartographie compris, appelée par le même mécanisme que le VIN/l'antidémarrage (`SID 33`, identifiants `00`/`01`) : c'est le pendant du mode de reprogrammation déjà signalé et mis de côté. Pas étudiée davantage, à ne jamais déclencher.
+* **Un petit compteur RAM** (`0x0812`/`0x0600`, indices `0x046C`/`0x0470`) à côté de ces routines : rôle inconnu, pas creusé.
+
+Rien d'autre d'utilisable en lecture n'est apparu. La mémoire des défauts reste la seule zone non volatile intéressante pour l'app, déjà accessible par `17`/`18`/`14`.
+
 ## Conditions des défauts
 
 Lu dans le programme (probable), seuils en carto, voir [donnees/reglages-a5.csv](donnees/reglages-a5.csv). « Repli » : le calculateur remplace la mesure par la valeur de carto indiquée.
@@ -348,7 +403,7 @@ Valeurs sans lecture `21`, accessibles ainsi (rôle probable) :
 | Adresse | Longueur | Contenu |
 | --- | --- | --- |
 | `0x0DAA` | 10 | Temps de charge mesuré de chaque injecteur, cylindres 1 à 5 (comparé aux seuils des défauts d'injecteur) |
-| `0x0F5C` | 4 | Secondes sous tension, conservées en mémoire non volatile (déduit) |
+| `0x0F5C` | 4 | Secondes sous tension ; **en mémoire vive seulement** (aucune écriture en flash trouvée), perdu à la coupure du contact (probable, corrige une note précédente) |
 | `0x0408`, `0x0410` | 4 | Période vilebrequin, et la plus courte mémorisée (surrégime) |
 | `0x0BD8` | 2 | Rapport engagé déduit (0 = aucun) |
 
