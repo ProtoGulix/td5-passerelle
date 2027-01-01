@@ -154,22 +154,104 @@ pub fn nom_carburant(image: &[u8]) -> String {
         .collect()
 }
 
-/// Somme de contrôle du calculateur sur la partie carburant : total `0xA5A5`,
-/// le mot de vérification et tout ce qui dépasse la longueur annoncée comptant
-/// `0xFFFF`.
-pub fn somme_carburant_juste(image: &[u8]) -> bool {
-    let Some(partie) = partie_carburant(image) else {
-        return false;
-    };
-    let longueur = usize::from(mot(partie, 0)).min(partie.len()) & !1;
-    let total = (0..0x4000).step_by(2).fold(0u16, |somme, i| {
-        somme.wrapping_add(if i == 0x12 || i >= longueur {
-            0xFFFF
-        } else {
-            mot(partie, i)
+/// Total attendu de la partie carburant.
+pub const TOTAL_ATTENDU: u16 = 0xA5A5;
+
+/// En-tête d'un `.map` Nanocom.
+const EN_TETE_MAP: &[u8; MAP_PROGRAMME] = b"TD5map\x01\x90\x10";
+/// Mots de vérification, `0xFFFF` dans un `.map` (positions dans une lecture).
+const VERIFICATIONS: [usize; 2] = [0x410, (CARBURANT - MEMOIRE_DEBUT) as usize + 0x12];
+
+/// `.map` tiré d'une lecture complète : programme et carburant, sans la zone du
+/// VIN et de l'antidémarrage. `None` si ce n'est pas une lecture complète dont
+/// la partie carburant se reconnaît.
+pub fn map_depuis_lecture(image: &[u8]) -> Option<Vec<u8>> {
+    if image.len() != TAILLE_COMPLETE || nom_carburant(image).is_empty() {
+        return None;
+    }
+    somme_lecture(image)?;
+    let mut lu = image.to_vec();
+    for p in VERIFICATIONS {
+        lu[p..p + 2].fill(0xFF);
+    }
+    let mut map = EN_TETE_MAP.to_vec();
+    map.extend_from_slice(&lu[..MAP_CARBURANT - MAP_PROGRAMME]);
+    map.extend_from_slice(&lu[(CARBURANT - MEMOIRE_DEBUT) as usize..]);
+    // La lecture s'arrête avant la fin de la partie : au-delà, mémoire vierge.
+    map.resize(TAILLE_MAP - 2, 0xFF);
+    let somme = map.iter().fold(0u16, |s, &o| s.wrapping_add(u16::from(o)));
+    map.extend_from_slice(&somme.to_be_bytes());
+    Some(map)
+}
+
+/// Somme de contrôle du calculateur sur une partie carburant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Somme {
+    /// Total recompté, le mot de vérification et tout ce qui dépasse la longueur
+    /// annoncée comptant `0xFFFF`.
+    pub total: u16,
+    /// Mot de correction inscrit à la fin de la partie.
+    pub inscrite: u16,
+}
+
+impl Somme {
+    pub fn juste(&self) -> bool {
+        self.total == TOTAL_ATTENDU
+    }
+
+    /// `None` si la longueur annoncée en tête ne tient pas dans `partie`.
+    fn de(partie: &[u8]) -> Option<Somme> {
+        let longueur = usize::from(mot(partie, 0)) & !1;
+        if longueur < 0x14 || longueur > partie.len().min(0x4000) {
+            return None;
+        }
+        let total = (0..0x4000).step_by(2).fold(0u16, |somme, i| {
+            somme.wrapping_add(if i == 0x12 || i >= longueur {
+                0xFFFF
+            } else {
+                mot(partie, i)
+            })
+        });
+        Some(Somme {
+            total,
+            inscrite: mot(partie, longueur - 2),
         })
-    });
-    total == 0xA5A5
+    }
+}
+
+/// Somme de la partie carburant d'une lecture.
+pub fn somme_lecture(image: &[u8]) -> Option<Somme> {
+    Somme::de(partie_carburant(image)?)
+}
+
+/// Taille et signature d'un `.map` Nanocom.
+pub fn forme_map(map: &[u8]) -> bool {
+    map.len() == TAILLE_MAP && map.starts_with(b"TD5map")
+}
+
+/// Somme Nanocom : les deux derniers octets valent la somme, sur 16 bits, de
+/// tous les précédents. Fausse, le fichier est abîmé.
+pub fn map_intact(map: &[u8]) -> bool {
+    forme_map(map) && {
+        let (corps, fin) = map.split_at(map.len() - 2);
+        let somme = corps
+            .iter()
+            .fold(0u16, |s, &o| s.wrapping_add(u16::from(o)));
+        somme == mot(fin, 0)
+    }
+}
+
+/// Somme de la partie carburant d'un `.map` ; `None` si ce n'en est pas un ou
+/// s'il est abîmé.
+pub fn somme_map(map: &[u8]) -> Option<Somme> {
+    if !map_intact(map) {
+        return None;
+    }
+    Somme::de(&map[MAP_CARBURANT..TAILLE_MAP - 2])
+}
+
+pub fn somme_carburant_juste(image: &[u8]) -> bool {
+    somme_lecture(image).is_some_and(|s| s.juste())
 }
 
 /// Octets différents entre une lecture et un `.map`, mots de vérification et de
@@ -183,8 +265,11 @@ pub struct Ecarts {
 
 pub fn comparer(image: &[u8], map: &[u8]) -> Result<Ecarts, &'static str> {
     let carburant = partie_carburant(image).ok_or("lecture incomplète")?;
-    if map.len() != TAILLE_MAP || !map.starts_with(b"TD5map") {
+    if !forme_map(map) {
         return Err("ce n'est pas un fichier .map Nanocom");
+    }
+    if !map_intact(map) {
+        return Err("fichier .map abîmé");
     }
     // Sans la somme Nanocom en fin de fichier.
     let carburant_map = &map[MAP_CARBURANT..TAILLE_MAP - 2];
@@ -232,7 +317,16 @@ mod tests {
         {
             *o = octet_simule(CARBURANT + i as u32);
         }
+        sceller(&mut map);
         map
+    }
+
+    /// Recalcule la somme Nanocom.
+    fn sceller(map: &mut [u8]) {
+        let somme = map[..TAILLE_MAP - 2]
+            .iter()
+            .fold(0u16, |s, &o| s.wrapping_add(u16::from(o)));
+        map[TAILLE_MAP - 2..].copy_from_slice(&somme.to_be_bytes());
     }
 
     #[test]
@@ -247,6 +341,8 @@ mod tests {
         let ecarts = comparer(&image, &map).unwrap();
         assert_eq!((ecarts.programme, ecarts.carburant), (None, 0));
         map[MAP_CARBURANT + 0x100] ^= 1;
+        assert!(comparer(&image, &map).is_err(), "fichier abîmé");
+        sceller(&mut map);
         assert_eq!(comparer(&image, &map).unwrap().carburant, 1);
         assert!(comparer(&image, &map[1..]).is_err());
     }
@@ -259,6 +355,41 @@ mod tests {
         assert!(somme_carburant_juste(&image));
         let ecarts = comparer(&image, &map_simule()).unwrap();
         assert_eq!((ecarts.programme, ecarts.carburant), (Some(0), 0));
+    }
+
+    #[test]
+    fn somme_de_la_lecture_et_du_fichier() {
+        let mut s = session();
+        let image = lire(&mut s, CARBURANT, |_| Ok(()), |_, _, _| true).unwrap();
+        let mut map = map_simule();
+        let voiture = somme_lecture(&image).unwrap();
+        assert!(voiture.juste());
+        assert_eq!(somme_map(&map), Some(voiture));
+        // Un réglage changé sans recalcul : la valeur inscrite ne bouge pas.
+        map[MAP_CARBURANT + 0x101] ^= 1;
+        assert_eq!(somme_map(&map), None, "somme Nanocom fausse");
+        sceller(&mut map);
+        let fichier = somme_map(&map).unwrap();
+        assert!(!fichier.juste());
+        assert_eq!(fichier.inscrite, voiture.inscrite);
+        assert_eq!(somme_map(&map[1..]), None);
+    }
+
+    #[test]
+    fn map_tire_d_une_lecture() {
+        let mut s = session();
+        let image = lire(&mut s, MEMOIRE_DEBUT, |_| Ok(()), |_, _, _| true).unwrap();
+        let map = map_depuis_lecture(&image).unwrap();
+        assert!(map_intact(&map));
+        assert_eq!(somme_map(&map), somme_lecture(&image));
+        let ecarts = comparer(&image, &map).unwrap();
+        assert_eq!((ecarts.programme, ecarts.carburant), (Some(0), 0));
+        // La zone du VIN n'y est pas : la changer ne change rien au fichier.
+        let mut autre = image.clone();
+        autre[(0x13_A000 - MEMOIRE_DEBUT) as usize] ^= 1;
+        assert_eq!(map_depuis_lecture(&autre), Some(map));
+        assert_eq!(map_depuis_lecture(&image[1..]), None);
+        assert_eq!(map_depuis_lecture(&vec![0; TAILLE_COMPLETE]), None);
     }
 
     #[test]

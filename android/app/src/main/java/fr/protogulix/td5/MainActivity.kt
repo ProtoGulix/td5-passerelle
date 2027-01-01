@@ -41,6 +41,8 @@ private const val DEMANDE_CLE = 1
 private const val DEMANDE_REFERENCE = 2
 private const val DEMANDE_EXPORT = 3
 private const val TAILLE_MAP = 118798
+/** Lecture complète de la mémoire, la sauvegarde .bin. */
+private const val TAILLE_SAUVEGARDE = 196592
 private const val VID_CH340 = 0x1A86
 private const val TAILLE_TABLE_CLES = 0x10000 * 2
 private const val DEPOT = "https://github.com/ProtoGulix/td5-passerelle"
@@ -312,6 +314,7 @@ class MainActivity : Activity(), Actions {
 
     override fun retour() {
         if ((ecrans.getValue(page) as? EcranRapport)?.fermerApercu() == true) return
+        if (page == Page.CALCULATEUR && Calculateur.fermerVue()) return actualiser()
         aller(
             when (page) {
                 Page.REFERENCES -> Page.PARAMETRES
@@ -421,13 +424,35 @@ class MainActivity : Activity(), Actions {
             DEMANDE_CLE -> Unit
             else -> return
         }
-        val octets = contentResolver.openInputStream(source)?.use { it.readNBytesCompat(TAILLE_TABLE_CLES + 1) }
-        if (octets?.size == TAILLE_TABLE_CLES) {
-            fichierCles.writeBytes(octets)
-        } else {
-            message("Ce fichier n'est pas une table des clés (taille incorrecte).")
+        lireDocument(source, TAILLE_TABLE_CLES) { octets, _ ->
+            if (octets.size == TAILLE_TABLE_CLES) {
+                fichierCles.writeBytes(octets)
+            } else {
+                message("Ce fichier n'est pas une table des clés (taille incorrecte).")
+            }
+            actualiser()
         }
-        actualiser()
+    }
+
+    /**
+     * Lit un document choisi, au plus `taille` + 1 octets, hors du fil principal : un
+     * fournisseur en ligne (Nextcloud…) télécharge à la lecture. `suite` revient sur le
+     * fil principal avec le contenu et le nom.
+     */
+    private fun lireDocument(source: Uri, taille: Int, suite: (ByteArray, String?) -> Unit) {
+        thread(name = "fichier") {
+            val lu = runCatching {
+                val octets = contentResolver.openInputStream(source)!!.use { it.readNBytesCompat(taille + 1) }
+                val nom = runCatching {
+                    contentResolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { if (it.moveToFirst()) it.getString(0) else null }
+                }.getOrNull()
+                octets to nom
+            }.getOrNull()
+            runOnUiThread {
+                if (lu == null) message("Fichier illisible.") else suite(lu.first, lu.second)
+            }
+        }
     }
 
     private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
@@ -446,6 +471,20 @@ class MainActivity : Activity(), Actions {
     override fun nomReference() =
         if (fichierReference.exists()) preferences.getString("nom_reference", null) ?: "reference.map" else null
 
+    private var sommeFichier: Pair<Long, Somme?>? = null
+
+    private fun controler(map: ByteArray): Somme? {
+        val c = Coeur.controler(map)?.split('\t') ?: return null
+        return if (c.size == 2) Somme.de(c[0], c[1]) else null
+    }
+
+    override fun sommeReference(): Somme? {
+        if (!fichierReference.exists()) return null
+        val date = fichierReference.lastModified()
+        sommeFichier?.let { if (it.first == date) return it.second }
+        return controler(fichierReference.readBytes()).also { sommeFichier = date to it }
+    }
+
     override fun importerReference() {
         val intention = Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
@@ -453,17 +492,33 @@ class MainActivity : Activity(), Actions {
         startActivityForResult(intention, DEMANDE_REFERENCE)
     }
 
-    private fun recevoirReference(source: Uri) {
-        val octets = contentResolver.openInputStream(source)?.use { it.readNBytesCompat(TAILLE_MAP + 1) }
-        if (octets?.size != TAILLE_MAP || !String(octets, 0, 6, Charsets.US_ASCII).equals("TD5map")) {
-            message("Ce fichier n'est pas un .map Nanocom.")
+    private fun recevoirReference(source: Uri) =
+        lireDocument(source, maxOf(TAILLE_MAP, TAILLE_SAUVEGARDE), ::retenirReference)
+
+    /** Une sauvegarde .bin est retenue sous la forme du .map qu'elle contient. */
+    private fun retenirReference(lus: ByteArray, nom: String?) {
+        val tire = if (lus.size == TAILLE_SAUVEGARDE) Coeur.extraire(lus) else null
+        val octets = tire ?: lus
+        if (controler(octets) == null) {
+            Calculateur.refuse = true
+            Calculateur.abime = Coeur.controler(octets) == "abime"
+            actualiser()
             return
         }
-        val nom = contentResolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { if (it.moveToFirst()) it.getString(0) else null }
         fichierReference.writeBytes(octets)
-        preferences.edit().putString("nom_reference", nom ?: "reference.map").apply()
-        Calculateur.phase = Phase.ACCUEIL
+        sommeFichier = null
+        preferences.edit()
+            .putString("nom_reference", nom ?: "reference.map")
+            .putBoolean("reference_bin", tire != null)
+            .apply()
+        Calculateur.refuse = false
+        // Après une copie, le fichier choisi se compare à elle sans relire la voiture.
+        val copie = Calculateur.copie
+        if (Calculateur.phase == Phase.RESULTAT && Calculateur.complete && copie != null) {
+            Calculateur.recevoirComparaison(Coeur.comparer(copie.readBytes(), octets) ?: "erreur")
+        } else if (Calculateur.phase != Phase.LECTURE) {
+            Calculateur.phase = Phase.ACCUEIL
+        }
         actualiser()
     }
 
@@ -481,21 +536,53 @@ class MainActivity : Activity(), Actions {
 
     override fun arreterLecture() = arret.set(true)
 
+    override fun referenceBin() = fichierReference.exists() && preferences.getBoolean("reference_bin", false)
+
     override fun exporterCopie() {
         val copie = Calculateur.copie ?: return
+        AlertDialog.Builder(this)
+            .setTitle("Exporter")
+            .setItems(
+                arrayOf(
+                    "Carto (.map)\nProgramme et réglages, sans VIN. Flash : NNN seulement.",
+                    "Sauvegarde (.bin)\nAvec VIN et antidémarrage. À garder pour toi.",
+                ),
+            ) { _, i ->
+                if (i == 1) {
+                    proposerExport(copie.name, copie.readBytes())
+                } else {
+                    proposerMap(copie.name, Coeur.extraire(copie.readBytes()))
+                }
+            }
+            .show()
+    }
+
+    override fun exporterMapReference() {
+        if (fichierReference.exists()) proposerMap(nomReference() ?: "carto", fichierReference.readBytes())
+    }
+
+    private fun proposerMap(nom: String, map: ByteArray?) {
+        if (map == null) return message("Pas de .map dans cette sauvegarde.")
+        proposerExport(nom.removeSuffix(".bin").removeSuffix(".map") + ".map", map)
+    }
+
+    private fun proposerExport(nom: String, octets: ByteArray) {
+        Calculateur.aExporter = octets
         val intention = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("application/octet-stream")
-            .putExtra(Intent.EXTRA_TITLE, copie.name)
+            .putExtra(Intent.EXTRA_TITLE, nom)
         startActivityForResult(intention, DEMANDE_EXPORT)
     }
 
     private fun ecrireCopie(destination: Uri) {
-        val copie = Calculateur.copie ?: return
-        val faite = runCatching {
-            contentResolver.openOutputStream(destination)!!.use { sortie -> copie.inputStream().use { it.copyTo(sortie) } }
+        val octets = Calculateur.aExporter ?: return
+        thread(name = "fichier") {
+            val faite = runCatching {
+                contentResolver.openOutputStream(destination)!!.use { it.write(octets) }
+            }
+            message(if (faite.isSuccess) "Fichier exporté." else "Export impossible.")
         }
-        message(if (faite.isSuccess) "Copie exportée." else "Export impossible.")
     }
 
     /** Mémoire lue : garde la copie d'une sauvegarde, puis compare. */
@@ -659,7 +746,7 @@ class MainActivity : Activity(), Actions {
             val retour = object : Retour() {
                 override fun ligne(texte: String) {
                     if (mode == Coeur.COMPATIBILITE) Validation.conseil = texte
-                    if (lecture && !texte.startsWith("✓")) Calculateur.erreur = texte.removePrefix("✗ ")
+                    if (lecture && !texte.startsWith("✓") && !texte.startsWith("Lecture terminée")) Calculateur.erreur = texte.removePrefix("✗ ")
                     noter(texte)
                 }
 

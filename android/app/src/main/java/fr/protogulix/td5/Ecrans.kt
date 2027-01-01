@@ -43,9 +43,14 @@ interface Actions {
     /** Nom du fichier .map importé, ou `null`. */
     fun nomReference(): String?
     fun importerReference()
+    /** Somme de contrôle du fichier importé. */
+    fun sommeReference(): Somme?
     fun lireCarto(complete: Boolean)
     fun arreterLecture()
     fun exporterCopie()
+    /** Le fichier de référence a été tiré d'une sauvegarde .bin. */
+    fun referenceBin(): Boolean
+    fun exporterMapReference()
     fun envoyerRapport(texte: String)
     fun aller(page: Page)
     fun retour()
@@ -150,6 +155,25 @@ abstract class Ecran(protected val a: Actions) {
         ui.texte(contenu, 15f, Teinte.DISCRET).apply { setLineSpacing(0f, 1.2f) },
         haut,
     )
+
+    /** État vide : icône, titre et une ligne, au centre de la place restante. */
+    protected fun etatVide(icone: Int, titre: String, ligne: String): View = with(ui) {
+        val bloc = colonne(
+            pastille(icone, Teinte.TRAIT_FORT, 72),
+            texte(titre, 20f, police = gras).apply { gravity = Gravity.CENTER }.place(haut = 12),
+            texte(ligne, 16f, Teinte.DISCRET).apply { gravity = Gravity.CENTER }.place(haut = 4),
+        )
+        bloc.gravity = Gravity.CENTER
+        bloc.setPadding(dp(12), dp(16), dp(12), dp(16))
+        for (i in 0 until bloc.childCount) {
+            (bloc.getChildAt(i).layoutParams as LinearLayout.LayoutParams).gravity = Gravity.CENTER_HORIZONTAL
+        }
+        bloc
+    }
+
+    protected fun vide(icone: Int, titre: String, ligne: String) {
+        with(ui) { corps.addView(etatVide(icone, titre, ligne).place(MATCH_PARENT, 0, 1f)) }
+    }
 
     /** Grille de cases, deux par rangée. */
     protected fun grille(cases: List<View>) = with(ui) {
@@ -467,6 +491,9 @@ class EcranTrajet(a: Actions) : Ecran(a) {
     private val repere = ui.bouton("Repère", R.drawable.ic_flag) { Trajet.repere() }
     private val commande = ui.bouton("") { if (Trajet.actif) a.arreterTrajet() else a.demarrerTrajet() }
     private var vuJournal: Any? = null
+    private val accueil = etatVide(R.drawable.ic_trip, "Rien en cours", "Démarre l'enregistrement.")
+
+    private fun rienEnCours() = !Trajet.actif && Trajet.dureeS() == 0L && Trajet.journal { true }.isEmpty()
 
     init {
         commander(repere, commande)
@@ -477,6 +504,7 @@ class EcranTrajet(a: Actions) : Ecran(a) {
             mesuresVue.apply { setPadding(dp(12), 0, dp(12), dp(8)) }.place(),
             filtres.apply { setPadding(dp(12), 0, dp(12), 0) }.place(),
             liste.place(MATCH_PARENT, 0, 1f),
+            accueil.place(MATCH_PARENT, 0, 1f),
         )
     }
 
@@ -492,6 +520,9 @@ class EcranTrajet(a: Actions) : Ecran(a) {
     override fun commandes() {
         commande.enregistrement(a)
         repere.visible(Trajet.actif)
+        val rien = rienEnCours()
+        accueil.visibility = if (rien) View.VISIBLE else View.GONE
+        listOf(mesuresVue, filtres, liste).forEach { it.visibility = if (rien) View.GONE else View.VISIBLE }
         val vu = listOf(Trajet.version, filtre)
         if (vu != vuJournal) {
             vuJournal = vu
@@ -576,7 +607,7 @@ class EcranDefauts(a: Actions) : Ecran(a) {
         corps.removeAllViews()
         val defauts = Trajet.defauts
         if (defauts == null) {
-            note("Mettre le contact, puis lire les défauts.", 16)
+            vide(R.drawable.ic_warn, "Pas encore lus", "Contact mis, puis lire.")
             return
         }
         listOf(

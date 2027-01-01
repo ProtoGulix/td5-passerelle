@@ -237,7 +237,15 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_executer<'l>(
     .into()
 }
 
-/// `Coeur.comparer(lecture, map)` : `ok⇥écarts programme⇥écarts carburant⇥nom lu⇥somme`,
+/// Champs `total⇥correction inscrite` en hexadécimal, vides sans somme.
+fn champs(somme: Option<carto::Somme>) -> String {
+    somme.map_or_else(
+        || "\t".into(),
+        |s| format!("{:04X}\t{:04X}", s.total, s.inscrite),
+    )
+}
+
+/// `Coeur.comparer(lecture, map)` : `ok⇥écarts programme⇥écarts carburant⇥nom lu⇥total⇥inscrite`,
 /// écarts programme vides si seule la partie carburant a été lue, les deux écarts
 /// vides si `map` est vide ; sinon `erreur⇥message`.
 #[unsafe(no_mangle)]
@@ -253,11 +261,7 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_comparer<'l>(
         let controle = format!(
             "{}\t{}",
             carto::nom_carburant(&image),
-            if carto::somme_carburant_juste(&image) {
-                "juste"
-            } else {
-                "fausse"
-            },
+            champs(carto::somme_lecture(&image)),
         );
         let texte = if map.is_empty() {
             format!("ok\t\t\t{controle}")
@@ -270,6 +274,44 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_comparer<'l>(
                 ),
                 Err(m) => format!("erreur\t{m}"),
             }
+        };
+        env.new_string(texte)
+            .map_or(std::ptr::null_mut(), |s| s.into_raw())
+    }))
+    .unwrap_or(std::ptr::null_mut())
+}
+
+/// `Coeur.extraire(lecture)` : le `.map` tiré d'une sauvegarde complète, `null`
+/// si ce n'en est pas une.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_fr_protogulix_td5_Coeur_extraire<'l>(
+    env: JNIEnv<'l>,
+    _classe: JClass<'l>,
+    lecture: JByteArray<'l>,
+) -> jni::sys::jbyteArray {
+    catch_unwind(AssertUnwindSafe(|| {
+        let lecture = env.convert_byte_array(&lecture).unwrap_or_default();
+        carto::map_depuis_lecture(&lecture)
+            .and_then(|map| env.byte_array_from_slice(&map).ok())
+            .map_or(std::ptr::null_mut(), |t| t.into_raw())
+    }))
+    .unwrap_or(std::ptr::null_mut())
+}
+
+/// `Coeur.controler(map)` : `total⇥inscrite` de la partie carburant d'un `.map`,
+/// `abime` si sa somme Nanocom est fausse, `null` si ce n'en est pas un.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_fr_protogulix_td5_Coeur_controler<'l>(
+    env: JNIEnv<'l>,
+    _classe: JClass<'l>,
+    map: JByteArray<'l>,
+) -> jni::sys::jstring {
+    catch_unwind(AssertUnwindSafe(|| {
+        let map = env.convert_byte_array(&map).unwrap_or_default();
+        let texte = match carto::somme_map(&map) {
+            Some(somme) => champs(Some(somme)),
+            None if carto::forme_map(&map) && !carto::map_intact(&map) => "abime".into(),
+            None => return std::ptr::null_mut(),
         };
         env.new_string(texte)
             .map_or(std::ptr::null_mut(), |s| s.into_raw())
