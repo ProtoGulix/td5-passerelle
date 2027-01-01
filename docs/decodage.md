@@ -36,7 +36,7 @@ Longueur en octets de données. « — » : rôle inconnu.
 | `21 1B` | 10 | Pédale d'accélérateur (8 octets notés auparavant sur NNN : à recontrôler) | prouvé |
 | `21 1C` | 8 | Pression collecteur, débit d'air | prouvé |
 | `21 1D` | 18 | Injection | prouvé |
-| `21 20` | 4 | Options du calculateur, champ de bits | probable |
+| `21 20` | 4 | Options du calculateur, champ de bits | prouvé (noms des bits presque tous inconnus) |
 | `21 21` | 2 | Écart de régime au ralenti | prouvé |
 | `21 23` | 4 | Pression atmosphérique | prouvé |
 | `21 32` | 24 | Nom de la carto | prouvé |
@@ -66,6 +66,27 @@ Inconnu : correspondance octet ↔ lettres des codes, et ordre des places par ra
 
 ## `21 20` : options du calculateur
 
-Champ de 32 bits en RAM (`0x09BC`), construit vers `0x123006`–`0x1230D0` à partir de mots de la carto (a5 + `0x43A`, `0x48A`, `0x4A6`, `0x58E`, `0x60C`), de drapeaux en RAM et de bits fixes.
+Champ de 32 bits en RAM (`0x09BC`), **recalculé** vers `0x123006`–`0x1230D0` et écrit nulle part ailleurs ; aucune autre lecture dans la partie du programme analysée. C'est un compte rendu, pas un réglage : les réglages sont les mots de la carto et les drapeaux qu'il reflète. Lu sur un NNN ; les bits fixes correspondent au désassemblage (prouvé).
 
-**Probable** que ce soient les options « montées » (compte-tours, SLABS, climatisation…) de la notice Blackbox. **Inconnu** : le nom de chaque bit. À faire : lire la valeur sur un véhicule, relier les bits aux sorties qu'ils conditionnent dans le programme. Les noms affichés par le Nanocom (liste dans `Leijoma/discovery2-diag`) ne donnent pas leur ordre.
+| Bit | Source | Nom |
+| --- | --- | --- |
+| 2, 7, 10, 11, 17, 21, 23 | toujours à 1 | inconnu |
+| 18, 22, 29, 30 | toujours à 0 | inconnu |
+| 0 | RAM `0x9A8` bit 6 | inconnu |
+| 1 | carto a5+`0x43A` > 0 | inconnu |
+| 3 | RAM `0xF57` bit 4 | inconnu |
+| 16, 19, 27, 28 | RAM `0xF72` bits 6, 7, 2, 1 | inconnu |
+| 31 | RAM `0xF72` bit 4 à 0 | inconnu |
+| 20 | carto a5+`0x48A` > 0 | inconnu |
+| 24 | carto a5+`0x58E` > 0 | compte-tours (probable) |
+| 25 | carto a5+`0x60C` > 0 | inconnu |
+| 26 | carto a5+`0x4A6` > 0 | inconnu |
+
+Bit 0 = poids faible du mot de 32 bits (dernier octet de la réponse). Les drapeaux `0xF72` sont eux-mêmes posés à partir d'autres drapeaux en RAM : origine non remontée.
+
+### Compte-tours
+
+* **Réglage** (probable) : a5+`0x58E`, dans la partie carburant de la carto. La fréquence de sortie vaut régime × cette valeur / 600 Hz (`0x117C5C`), remplacée par 3000 tr/min en test d'actionneur, d'où l'identification. Nul : pas de signal.
+* **Défaut présent 14-3 / 14-4** (prouvé pour la mécanique) : bits 2 et 3 du mot RAM `0x622`, rempli par la lecture QSPI des étages de sortie (`0x117E14`). C'est une **mesure en direct** du circuit. La carto ne la masque pas à cet endroit.
+* **Défaut mémorisé 10-3 / 10-4** : mot `0xF6A`, copie du précédent après confirmation (`0x118414`). L'effacement le remet à zéro ; il revient tant que le présent reste.
+* **Inconnu** : mettre a5+`0x58E` à zéro ferait-il disparaître 14-3 ? Quel bit de `21 20` commande la sortie boîte / ABS ?

@@ -29,6 +29,7 @@ Les octets sont notés en hexadécimal. Pour les sources issues des sous-modules
 ## Fin de session
 
 * **StopDiagnosticSession** `01 20` puis **StopCommunication** `01 82` (norme ISO 14230 ; discovery2-diag les envoie en fin de session). Elles ne modifient rien dans le calculateur. Envoyées par l'application Android seulement ; réponse du Td5 NNN à vérifier.
+* 60 ms de pause avant chacune : le 01/01/2027 sur NNN, `01 20` envoyé 14 ms après une réponse est resté sans réponse, puis `01 82` a été refusé (`7F 82 10`). Effet de la pause non encore vérifié sur véhicule.
 * Observé le 30/12/2026 sur NNN (application Android, sans ces trames) : 15 `StartCommunication` de suite refusés (`03 7F 81 10 13`) pendant 46 s, essais espacés de 2 à 6 s ; la session ne s'est rouverte qu'après une coupure du contact (confirmée par le conducteur). Cause probable, non démontrée : session précédente restée ouverte, entretenue par les relances.
 
 ## Accès sécurisé
