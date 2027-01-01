@@ -251,7 +251,7 @@ Unités des axes, d'après l'entrée : régime en tr/min, vitesse en km/h, temp�
 
 Programme (`0x12676C`).
 
-**Constaté sur véhicule** (01/01/2027, application 0.11.0) : `A3` (compresseur de clim) et `A4` (ventilateur), maintenus quelques secondes, effet constaté par le conducteur. Les autres commandes ne sont pas encore confirmées sur véhicule.
+**Constaté sur véhicule** (01/01/2027, application 0.11.0) : voyant moteur (`A2`), pompe (`A1`), préchauffage (`B3`), clim (`A3`) et ventilateur (`A4`), effet constaté par le conducteur. Injecteurs (`31 C2`) et compte-tours (`30 B7`) : non confirmés.
 
 **Exécuté à l'émulateur** (demande passée à l'aiguillage `0x1215DE` puis à la réponse `0x120232`) : réponses et refus de `30` et `31 C2`, refus de `C2` moteur tournant, acceptation de `30` moteur tournant, commande ignorée sans accès sécurisé, broche forcée `A0`-`AE`, drapeaux de `21 36` inchangés, relâchement à échéance (compteur avancé à la main) et à la fin de session, paramètres de `30 BD`. **Déduit du code** : noms des organes, durée réelle de la temporisation, impulsion d'injecteur, sorties `B3`, `B7`, `B9`-`C0` au-delà de l'armement.
 
