@@ -85,6 +85,8 @@ Le code carburant désigne le véhicule et la norme (`sthle` : Defender manuel E
 
 ## Options et codage des injecteurs
 
+Suivi et preuves : [decodage.md](decodage.md).
+
 Requête `02 21 20`, lue après le nom de la carto : 4 octets, champ de bits construit par le programme, en partie depuis des mots de la partie carburant. Établi par désassemblage d'un programme NNN `sttlp009` (table des identifiants du service 21). **Nom de chaque bit inconnu ; jamais observée sur véhicule.**
 
 `02 21 3D`, lue pendant la connexion et notée brute au journal, renvoie 18 octets : trois réglages par cylindre (6 places, la sixième à 0) utilisés dans le calcul d'injection, c'est-à-dire le codage des injecteurs, et non les options. Même source, plus une réponse observée sur un NNN.
