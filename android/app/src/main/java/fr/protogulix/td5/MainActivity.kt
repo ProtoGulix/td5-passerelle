@@ -312,6 +312,7 @@ class MainActivity : Activity(), Actions {
 
     override fun retour() {
         if ((ecrans.getValue(page) as? EcranRapport)?.fermerApercu() == true) return
+        if (page == Page.CALCULATEUR && Calculateur.fermerVue()) return actualiser()
         aller(
             when (page) {
                 Page.REFERENCES -> Page.PARAMETRES
@@ -446,6 +447,20 @@ class MainActivity : Activity(), Actions {
     override fun nomReference() =
         if (fichierReference.exists()) preferences.getString("nom_reference", null) ?: "reference.map" else null
 
+    private var sommeFichier: Pair<Long, Somme?>? = null
+
+    private fun controler(map: ByteArray): Somme? {
+        val c = Coeur.controler(map)?.split('\t') ?: return null
+        return Somme.de(c[0], c[1])
+    }
+
+    override fun sommeReference(): Somme? {
+        if (!fichierReference.exists()) return null
+        val date = fichierReference.lastModified()
+        sommeFichier?.let { if (it.first == date) return it.second }
+        return controler(fichierReference.readBytes()).also { sommeFichier = date to it }
+    }
+
     override fun importerReference() {
         val intention = Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
@@ -455,15 +470,24 @@ class MainActivity : Activity(), Actions {
 
     private fun recevoirReference(source: Uri) {
         val octets = contentResolver.openInputStream(source)?.use { it.readNBytesCompat(TAILLE_MAP + 1) }
-        if (octets?.size != TAILLE_MAP || !String(octets, 0, 6, Charsets.US_ASCII).equals("TD5map")) {
-            message("Ce fichier n'est pas un .map Nanocom.")
+        if (octets == null || controler(octets) == null) {
+            Calculateur.refuse = true
+            actualiser()
             return
         }
         val nom = contentResolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
         fichierReference.writeBytes(octets)
+        sommeFichier = null
         preferences.edit().putString("nom_reference", nom ?: "reference.map").apply()
-        Calculateur.phase = Phase.ACCUEIL
+        Calculateur.refuse = false
+        // Après une copie, le fichier choisi se compare à elle sans relire la voiture.
+        val copie = Calculateur.copie
+        if (Calculateur.phase == Phase.RESULTAT && Calculateur.complete && copie != null) {
+            Calculateur.recevoirComparaison(Coeur.comparer(copie.readBytes(), octets) ?: "erreur")
+        } else {
+            Calculateur.phase = Phase.ACCUEIL
+        }
         actualiser()
     }
 
@@ -659,7 +683,7 @@ class MainActivity : Activity(), Actions {
             val retour = object : Retour() {
                 override fun ligne(texte: String) {
                     if (mode == Coeur.COMPATIBILITE) Validation.conseil = texte
-                    if (lecture && !texte.startsWith("✓")) Calculateur.erreur = texte.removePrefix("✗ ")
+                    if (lecture && !texte.startsWith("✓") && !texte.startsWith("Lecture terminée")) Calculateur.erreur = texte.removePrefix("✗ ")
                     noter(texte)
                 }
 

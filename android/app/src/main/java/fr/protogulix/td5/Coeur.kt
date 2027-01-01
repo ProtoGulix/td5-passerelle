@@ -20,6 +20,9 @@ object Coeur {
 
     /** Compare une lecture à un fichier .map ; champs séparés par des tabulations. */
     external fun comparer(lecture: ByteArray, map: ByteArray): String?
+
+    /** Somme d'un fichier .map (`total⇥inscrite`), `null` si ce n'en est pas un. */
+    external fun controler(map: ByteArray): String?
 }
 
 /** Résultats remontés par le cœur, sur le fil de l'essai. */

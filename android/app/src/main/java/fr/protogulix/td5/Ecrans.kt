@@ -43,6 +43,8 @@ interface Actions {
     /** Nom du fichier .map importé, ou `null`. */
     fun nomReference(): String?
     fun importerReference()
+    /** Somme de contrôle du fichier importé. */
+    fun sommeReference(): Somme?
     fun lireCarto(complete: Boolean)
     fun arreterLecture()
     fun exporterCopie()
