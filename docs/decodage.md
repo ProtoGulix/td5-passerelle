@@ -137,6 +137,10 @@ Le programme recopie des entrées anti-rebond dans `0x0C38`-`0x0C39` ; les noms 
 | 1.7 | Frein (0 = enfoncé) | probable (relevé publié) |
 | 1.0, 1.4 | — | inconnu |
 
+### Régulateur : ce qui coche le bit 28
+
+Trois entrées, chacune vue active à l'état bas, après anti-rebond : marche (port `$FA19` bit 2, ECM C0658 broche 15), réglage (`$FA19` bit 5, broche 11), reprise (`$FA19` bit 6, broche 17). Broches : [relevé Ekaitza_Itzali](https://github.com/EA2EGA/Ekaitza_Itzali/tree/master/Sniffing) sur un calculateur MSB, concordant avec les bits du programme. Une seule suffit (`0x113666`), et rien n'efface le drapeau avant la réinitialisation de la mémoire vive (probablement à la coupure du contact, non vérifié). Sur le schéma Defender 2002, les broches 11, 15 et 17 du C0658 ne sont pas câblées : sur un Defender sans régulateur, un bit 28 à 1 indique une activation parasite, par exemple à la mise sous tension (hypothèse). `21 1E` au repos départage : bits 0.2 à 0.4 tous à 0, activation passée ; un bit à 1, entrée active en permanence.
+
 `21 36` (publié, non vérifié) : 0.1 ventilateur ; 1.0 relais principal, 1.2 pompe, 1.3 compresseur de clim, 1.4 voyant MIL, 1.5 voyant de préchauffage, 1.6 relais de préchauffage.
 
 ## Défauts et options
