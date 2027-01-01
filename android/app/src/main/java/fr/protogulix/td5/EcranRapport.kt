@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package fr.protogulix.td5
 
-import android.app.AlertDialog
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
@@ -24,8 +23,6 @@ class EcranRapport(a: Actions) : Ecran(a) {
     override val retour = true
 
     private var saisie = Saisie.lire(ui.context)
-    private var traces: List<FichierTrace> = emptyList()
-    private var jointes: Set<String> = emptySet()
     /** Le rapport affiché ; `null` pendant la saisie. */
     private var apercu: String? = null
     private var preparation = false
@@ -107,12 +104,8 @@ class EcranRapport(a: Actions) : Ecran(a) {
 
     fun oublierDescription() = description.setText("")
 
-    /** À chaque ouverture : traces relues, et retour à la saisie. */
-    fun ouvrir() {
-        traces = a.traces()
-        jointes = Rapport.tracesProposees(traces).map { it.nom }.toSet()
-        oublierApercu()
-    }
+    /** À chaque ouverture : retour à la saisie. */
+    fun ouvrir() = oublierApercu()
 
     /** Revient à la saisie ; `false` si on y était déjà. */
     fun fermerApercu(): Boolean {
@@ -131,12 +124,11 @@ class EcranRapport(a: Actions) : Ecran(a) {
     private fun preparer() {
         preparation = true
         val numero = ++demande
-        val choisies = traces.filter { it.nom in jointes }
         val contexte = ui.context.applicationContext
         val (s, simule) = saisie to a.simule
         a.actualiser()
         thread(name = "rapport") {
-            val texte = Rapport.composer(contexte, s, choisies, simule)
+            val texte = Rapport.composer(contexte, s, simule)
             liste.post {
                 if (numero != demande) return@post
                 preparation = false
@@ -167,7 +159,7 @@ class EcranRapport(a: Actions) : Ecran(a) {
     }
 
     override fun empreinte(): Any =
-        listOf(saisie.calculateur, saisie.description.isBlank(), jointes, traces.size, JournalApp.datePlantage())
+        listOf(saisie.calculateur, saisie.description.isBlank(), JournalApp.datePlantage())
 
     override fun dessiner() = with(ui) {
         corps.removeAllViews()
@@ -199,35 +191,13 @@ class EcranRapport(a: Actions) : Ecran(a) {
 
         ajouter(rubrique("Joint au rapport"))
         ajouter(rang(R.drawable.ic_phone, "Application et téléphone", "Joint", Teinte.BON))
-        ajouter(rang(R.drawable.ic_plug, "Vos dernières actions", "Joint", Teinte.BON))
-        ajouter(
-            rang(
-                R.drawable.ic_file, "Fichiers d'échanges",
-                if (traces.isEmpty()) "Aucune" else "${jointes.size} sur ${traces.size}",
-                action = if (traces.isEmpty()) null else ({ choisirTraces() }),
-            ),
-        )
+        ajouter(rang(R.drawable.ic_plug, "Dernières actions", "Joint", Teinte.BON))
+        ajouter(rang(R.drawable.ic_file, "Valeurs et trames", "Joint", Teinte.BON))
         note(
             "Le rapport contient le modèle du téléphone, les codes d'erreur et le nom de la carto. " +
                 "Les seeds, les clés et le VIN sont masqués. N'écrivez pas de nom, d'adresse ni de code " +
                 "antidémarrage.",
         )
         note("Un ticket GitHub est public : tout le monde peut lire ce qu'on y dépose.", 6)
-    }
-
-    private fun choisirTraces() {
-        val recentes = traces.take(20)
-        val coches = BooleanArray(recentes.size) { recentes[it].nom in jointes }
-        AlertDialog.Builder(ui.context)
-            .setTitle("Fichiers à joindre")
-            .setMultiChoiceItems(
-                recentes.map { "${it.titre} · ${taille(it.octets)}" }.toTypedArray(), coches,
-            ) { _, i, coche -> coches[i] = coche }
-            .setNegativeButton("Annuler", null)
-            .setPositiveButton("Valider") { _, _ ->
-                jointes = recentes.filterIndexed { i, _ -> coches[i] }.map { it.nom }.toSet()
-                a.actualiser()
-            }
-            .show()
     }
 }

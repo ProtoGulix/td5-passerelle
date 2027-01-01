@@ -98,6 +98,7 @@ object JournalApp {
 
     fun ouvrir(context: Context) {
         dossier = context.filesDir
+        Releve.ouvrir(context.filesDir)
     }
 
     /** Sans `etat`, il vient du signe en tête du texte. */
@@ -132,9 +133,10 @@ object JournalApp {
         noter(texte, Qui.VOUS)
     }
 
-    /** Chaque échange avec le calculateur passe ici ; seuls les échecs sont notés. */
+    /** Chaque échange passe ici : tous vont au relevé, seuls les échecs au journal. */
     @Synchronized
     fun echange(sens: String, hex: String, etiquette: String, code: String) {
+        Releve.trame(sens, hex, etiquette, code)
         if (sens == "tx") envoi = hex
         if (sens != "erreur" && code.isEmpty()) return
         if (!vus.add(etiquette)) return

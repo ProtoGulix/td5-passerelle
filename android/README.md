@@ -81,7 +81,7 @@ L'enregistrement continue écran éteint, lit toutes les requêtes de la liste b
 
 Depuis les paramètres ou le journal. L'utilisateur décrit ce qui s'est passé, indique son calculateur (NNN ou MSB, référence, année, modèle), relit le rapport en entier puis choisit comment l'envoyer. Rien ne part tout seul.
 
-Le rapport est un seul fichier texte court, écrit dans `Téléchargements/Td5/` : votre phrase (demandée), version et téléphone, étapes pour reproduire et dernières actions de la session concernée, erreur (plantage de cette version seulement), défauts lus, et le fichier d'échanges de l'opération en cause. Les seeds, les clés (somme de contrôle comprise) et les VIN y sont remplacés. Le texte libre n'est filtré que pour les VIN.
+Le rapport est un seul fichier texte, écrit dans `Téléchargements/Td5/`, au format figé décrit dans [docs/rapport.md](../docs/rapport.md) : contexte, 200 dernières actions, valeurs du cœur (5 derniers changements de chacune) et 300 dernières trames. Les seeds, les clés (somme de contrôle comprise) et les VIN y sont remplacés. Le texte libre n'est filtré que pour les VIN.
 
 Après un plantage, l'erreur est gardée et l'application propose au lancement suivant de préparer un rapport. Un plantage du code natif hors panique Rust n'est pas intercepté.
 

@@ -52,6 +52,7 @@ object Direct {
     fun recevoir(texte: String, maintenant: Long = SystemClock.elapsedRealtime()) {
         val lignes = texte.lineSequence().filter { it.isNotEmpty() }.toList()
         val tete = lignes.firstOrNull()?.split('\t') ?: return
+        Releve.message(texte)
         when (tete[0]) {
             "options" -> options = drapeaux(lignes)
             "injecteurs" -> injecteurs = lignes.drop(1).map { l -> l.split('\t').drop(1).mapNotNull { it.toIntOrNull() } }

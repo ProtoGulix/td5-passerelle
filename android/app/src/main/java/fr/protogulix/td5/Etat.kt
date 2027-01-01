@@ -45,6 +45,7 @@ object Validation {
 
     fun recevoirCarto(texte: String) {
         val c = texte.split('\t')
+        Releve.valeur("carto", texte)
         if (c.size == 5) carto = Carto(c[0], c[1], c[2], c[3], c[4])
     }
 
@@ -158,6 +159,7 @@ object Trajet {
         }.associateBy { it.id }
         if (recues.isEmpty()) return
         mesures = recues
+        recues.values.forEach { Releve.valeur("${it.nom} (${it.unite})", it.valeur) }
         Historique.recevoir(SystemClock.elapsedRealtime(), recues)
         // Le cœur repart de 1 à chaque nouvelle session.
         val cycle = texte.substringBefore(',').substringAfter("Cycle ").toIntOrNull() ?: return
@@ -176,9 +178,11 @@ object Trajet {
             if (c.size < 4) null else Defaut(c[0], c[1], c[2], c[3])
         }.toList()
         heureDefauts = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+        Releve.valeur("erreurs", defauts.orEmpty().joinToString(" ; ") { "${it.code} ${it.etat} ${it.libelle}" }.ifEmpty { "aucune" })
     }
 
     fun recevoirEffacement(texte: String) {
+        Releve.valeur("effacement", texte)
         val c = texte.split('\t')
         if (c.size >= 3) effacement = Effacement(c[0], c[1].toIntOrNull() ?: 0, c[2], c.getOrElse(3) { "" })
     }
