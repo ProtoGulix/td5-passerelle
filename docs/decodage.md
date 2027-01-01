@@ -246,6 +246,35 @@ Les rôles « probables » viennent du seul suivi des sorties dans le programme,
 
 Unités des axes, d'après l'entrée : régime en tr/min, vitesse en km/h, températures en 0,1 K, tension batterie et tensions de sonde en mV, pressions en 0,01 kPa ; débit en 0,01 mg/coup et masse d'air en 0,1 mg (probable). Les unités des valeurs de sortie restent à établir. Les tables 40, 43 et 44 sont lues mais aucun effet n'a été trouvé.
 
+## Commandes de test des organes
+
+Lu dans le programme (`0x12676C`), forçage des broches vérifié à l'émulateur pour `A0` à `AE`. **Rien n'a été envoyé à un véhicule** ; seule `30 B7` est dans la liste blanche.
+
+* Trame : `03 30 id xx` + somme. `FF` force la sortie, `F0` la coupe, `00` rend la main. Autre valeur refusée (probablement `7F 30 10`). Réponse attendue : `02 70 id` + somme (probable). Accès sécurisé préalable (probable).
+* **Relâchement automatique** : chaque `FF` ou `F0` arme une temporisation de 50 unités (a5+`0x54C`, environ 0,5 s, probable) ; à échéance toutes les commandes sont rendues. La fin de session les rend aussi. Liaison coupée pendant un test : la temporisation suffit.
+* **Aucun contrôle du régime** : acceptées moteur tournant.
+* `21 36` et `21 1E` montrent ce que le calculateur décide, pas la broche forcée : **le bit ne bouge pas pendant un test**.
+
+| id | Organe | Bit `21 36` au repos | Risque |
+| --- | --- | --- | --- |
+| `A0` | Relais principal | 1.0 | **`F0` coupe l'alimentation du calculateur : à proscrire** |
+| `A1` | Pompe à carburant | 1.2 | `F0` moteur tournant : calage |
+| `A2` | Voyant moteur | 1.4 | aucun |
+| `A3` | Compresseur de clim | 1.3 | faible |
+| `A4` | Ventilateur | 0.1 | pales en rotation |
+| `A5` | non identifié | 1.1 | inconnu |
+| `AB` | Voyant de préchauffage | 1.5 | aucun |
+| `AC`, `AE` | non identifiés | 0.2, aucun | inconnu |
+| `B3` | Relais de préchauffage | 1.6 | bougies sous tension tant que la commande est répétée |
+| `B7` | Compte-tours | aucun | aucun moteur arrêté |
+| `B9`, `BA`, `BF`, `C0` | non identifiés ou jauge (`BA` force la valeur affichée) | aucun | inconnu |
+
+Les bits 1.0, 1.2, 1.3, 1.4, 1.5, 1.6 et 0.1 publiés pour `21 36` concordent avec le programme.
+
+**Sorties modulées** `B4`, `BB`, `BC`, `BD`, `BE` : `07 30 id FF f f d d` + somme, fréquence (`7FFF` : valeur courante) puis rapport cyclique de 0 à 10 000 ; tout autre premier octet que `FF` rend la main. Publiés : `BD` volet EGR, `BE` wastegate. Elles déplacent des actionneurs d'air : à ne pas proposer moteur tournant.
+
+**Injecteurs** `31 C2 n` (n de 1 à 6) : `03 31 C2 n` + somme. Refusé moteur tournant ou n hors plage. Une impulsion sur l'injecteur n (durée interne 3000, sans doute en µs), pas de maintien : rien à relâcher si la liaison coupe. Réponse attendue `71 C2` (probable).
+
 ## Test du compte-tours
 
 Lu dans le programme et rejoué à l'émulateur. Implémenté dans l'application (moteur arrêté, confirmation), **jamais envoyé à un véhicule** par ce projet. La trame et sa réponse `02 70 B7 29` figurent dans un [relevé sur MSB](https://github.com/EA2EGA/Ekaitza_Itzali/tree/master/Sniffing).
