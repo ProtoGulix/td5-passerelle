@@ -188,6 +188,7 @@ Contrepartie présente de `19-8` (`0x1109C6` lève les deux ensemble quand la pu
 * Réglages : seuils bas a5+`0x64E`, hauts a5+`0x66E`, conversion `brut × a5+0x68E / a5+0x6AE + a5+0x6CE`. Un seuil haut ≥ 1023 ou un seuil bas ≤ 0 désactive la surveillance de la voie par cette routine, ce que fait la carto pour la plupart des voies.
 * Lue sur véhicule par la « série de tests » de l'app. Recoupements : voies 3, 4, 6, 7 converties avec les réglages de la carto (tensions et pression attendues, identiques à `21 23`), voie 12 identique à `21 1C`, voies 15 et 13 identiques aux deux pistes de `21 1B`, au repos comme pédale enfoncée.
 * La table des défauts donne « pédale 1 » aux bits 5 et « pression de collecteur » aux bits 8 des octets 1, 3, 5 : d'après le programme et ces recoupements, c'est l'inverse.
+* La voie 11 (jauge de température) change fortement d'une lecture à l'autre : sortie modulée échantillonnée à un instant quelconque (probable).
 * Non expliqué : la voie 2 reste au maximum, la voie 1 ne suit pas une seule des températures de `21 1A`.
 
 ## Rapport engagé
@@ -248,7 +249,9 @@ Unités des axes, d'après l'entrée : régime en tr/min, vitesse en km/h, temp�
 
 ## Commandes de test des organes
 
-Programme (`0x12676C`). **Rien n'a été envoyé à un véhicule** ; seule `30 B7` est dans la liste blanche.
+Programme (`0x12676C`).
+
+**Constaté sur véhicule** (01/01/2027, application 0.11.0) : `A3` (compresseur de clim) et `A4` (ventilateur), maintenus quelques secondes, effet constaté par le conducteur. Les autres commandes ne sont pas encore confirmées sur véhicule.
 
 **Exécuté à l'émulateur** (demande passée à l'aiguillage `0x1215DE` puis à la réponse `0x120232`) : réponses et refus de `30` et `31 C2`, refus de `C2` moteur tournant, acceptation de `30` moteur tournant, commande ignorée sans accès sécurisé, broche forcée `A0`-`AE`, drapeaux de `21 36` inchangés, relâchement à échéance (compteur avancé à la main) et à la fin de session, paramètres de `30 BD`. **Déduit du code** : noms des organes, durée réelle de la temporisation, impulsion d'injecteur, sorties `B3`, `B7`, `B9`-`C0` au-delà de l'armement.
 
