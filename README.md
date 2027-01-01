@@ -100,6 +100,7 @@ td5-passerelle/
 ├── tools/python/  outils de prototypage sur PC
 ├── firmware/      logiciel du boîtier ESP32
 ├── app/           application web
+├── android/       application Android de test (lecture seule)
 ├── hardware/      schémas et circuit imprimé (KiCad)
 └── references/    projets sources, en sous-modules Git (consultation seule)
 ```
