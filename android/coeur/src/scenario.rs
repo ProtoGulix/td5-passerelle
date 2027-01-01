@@ -134,7 +134,7 @@ impl Rejeu {
             [0x03, 0x30, 0xB7, 0xFF, _] => vec![0x02, 0x70, 0xB7],
             [0x03, 0x30, id, 0xFF, _] => vec![0x02, 0x70, id],
             [0x03, 0x31, 0xC2, _, _] => vec![0x02, 0x71, 0xC2],
-            // Temps de charge (l'injecteur 4 « trop long ») et secondes sous tension.
+            // Temps de charge (l'injecteur 4 « trop long ») et secondes depuis le contact.
             [0x05, 0x23, 0x00, 0x0D, 0xAA, 0x0A, _] => {
                 let mut r = vec![0x0B, 0x63];
                 for v in [342u16, 338, 351, 461, 340] {
@@ -144,7 +144,7 @@ impl Rejeu {
             }
             [0x05, 0x23, 0x00, 0x0F, 0x5C, 0x04, _] => {
                 let mut r = vec![0x05, 0x63];
-                r.extend(4_623_450u32.to_be_bytes());
+                r.extend(754u32.to_be_bytes());
                 r
             }
             // Relais principal et pompe alimentés, contact mis.

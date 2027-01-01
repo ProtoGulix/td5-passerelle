@@ -409,7 +409,13 @@ fun defautCharge(v: Int) = when {
     else -> null
 }
 
-/** Temps de charge des cinq injecteurs et temps sous tension du calculateur, en direct. */
+private fun duree(s: Long) = when {
+    s >= 3600 -> "${s / 3600} h ${s / 60 % 60} min"
+    s >= 60 -> "${s / 60} min ${s % 60} s"
+    else -> "$s s"
+}
+
+/** Temps de charge des cinq injecteurs et temps depuis la mise du contact, en direct. */
 class EcranCharge(a: Actions) : Ecran(a) {
     override val retour = true
 
@@ -469,9 +475,9 @@ class EcranCharge(a: Actions) : Ecran(a) {
                 7,
             )
         }
-        ajouter(rubrique("Temps sous tension"), 4)
-        ajouter(texte(String.format(Locale.FRANCE, "%,d h", c.secondes / 3600), 28f, police = gras), 4)
-        note("Compteur du calculateur, contact mis compris.", 2)
+        ajouter(rubrique("Depuis la mise du contact"), 4)
+        ajouter(texte(duree(c.secondes), 28f, police = gras), 4)
+        note("Compteur du calculateur, remis à zéro à la coupure.", 2)
         note("Seuils et unité lus dans le programme, pas vérifiés sur la voiture.")
     }
 }

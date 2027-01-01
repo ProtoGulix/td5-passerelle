@@ -643,7 +643,7 @@ mod tests {
         assert!(lancer(Rejeu::atelier(0, false), Mode::Charge, &mut r));
         assert_eq!(
             r.tableaux[0],
-            "charge\n1\t342\n2\t338\n3\t351\n4\t461\n5\t340\ncompteur\t4623450\n"
+            "charge\n1\t342\n2\t338\n3\t351\n4\t461\n5\t340\ncompteur\t754\n"
         );
     }
 

@@ -32,7 +32,7 @@ En phase 1, les outils n'envoient **que** les trames suivantes au calculateur. T
 | `02 21 20` | Options en octets bruts, bibliothèque Rust et application, lus pendant la connexion (ajoutée le 01/01/2027) | [protocole-td5.md](protocole-td5.md#options-et-codage-des-injecteurs) |
 | `02 21 xx` | 38 identifiants de la table du service 21 du programme, lus par la série de tests de l'application, réponses brutes, VIN masqué (ajoutée le 01/01/2027) | [decodage.md](decodage.md#série-de-tests) |
 | `02 21 36`, `02 21 43` | États des sorties et tensions des capteurs, lus en direct par l'application (ajoutée le 01/01/2027) | [decodage.md](decodage.md#21-43--tensions-brutes-des-capteurs) |
-| `05 23 00 0D AA 0A`, `05 23 00 0F 5C 04` | Lecture de la mémoire vive : temps de charge des cinq injecteurs et secondes sous tension, application (ajoutée le 01/01/2027). Adresses et longueurs figées : le service `23` lit aussi le VIN | [decodage.md](decodage.md#lecture-de-la-mémoire-service-23) |
+| `05 23 00 0D AA 0A`, `05 23 00 0F 5C 04` | Lecture de la mémoire vive : temps de charge des cinq injecteurs et secondes depuis la mise sous tension, application (ajoutée le 01/01/2027). Adresses et longueurs figées : le service `23` lit aussi le VIN | [decodage.md](decodage.md#lecture-de-la-mémoire-service-23) |
 | `02 21 3D` | Codage des injecteurs en octets bruts, bibliothèque Rust et application (ajoutée le 01/01/2027) | [protocole-td5.md](protocole-td5.md#options-et-codage-des-injecteurs) |
 | `05 23 a2 a1 a0 nn` | Lecture mémoire, outil Python (ajoutée le 26/12/2026) et bibliothèque Rust pour l'application (31/12/2026) : adresses `0x110000` à `0x13FFEF`, 64 ou 16 octets | [cartographie-nnn.md](cartographie-nnn.md#lire-et-sauvegarder-la-carto-en-place) |
 
