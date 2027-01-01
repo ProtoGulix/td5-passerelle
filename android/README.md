@@ -42,20 +42,24 @@ Puis, dans l'application : « Importer la table des clés ».
 
 ## Essai
 
-1. Cocher « Calculateur simulé » et lancer « Lire les valeurs » : vérifie l'application et le cœur, sans câble.
-2. Décocher, brancher le câble sur le téléphone et sur la prise OBD, contact mis.
-3. « Autoriser le câble », puis « Test de compatibilité ».
-4. « Lire les défauts », à comparer avec `python -m td5 defauts` sur PC.
+Cinq écrans, par la barre du bas : **Câble** (validation étape par étape), **Valeurs**, **Trajet** (enregistrement et repères, journal), **Défauts** et **Traces** (partage, renommage, suppression, purge).
 
-N'ayez aucun autre outil de diagnostic branché. Chaque essai écrit une trace dans `Téléchargements/Td5/`, au [format du projet](../traces/FORMAT.md).
+1. Sans câble : activer « Mode simulé » dans les paramètres, puis « Démarrer l'enregistrement » dans **Valeurs** : vérifie l'application et le cœur.
+2. Désactiver le mode simulé, brancher le câble sur le téléphone et sur la prise OBD, contact mis.
+3. Dans **Câble** : « Autoriser le câble », puis « Tester le câble ».
+4. Dans **Défauts** : « Lire les défauts », à comparer avec `python -m td5 defauts` sur PC.
+
+N'ayez aucun autre outil de diagnostic branché. Chaque essai et chaque enregistrement écrit une trace dans `Téléchargements/Td5/`, au [format du projet](../traces/FORMAT.md).
+
+Cinq onglets (Câble, Valeurs, Trajet, Défauts, Traces), parcourus aussi d'un balayage gauche ou droite ; l'engrenage du bandeau ouvre les paramètres (seuils d'alarme, table des clés, écran allumé, mode simulé, références).
 
 ## Enregistrer un trajet
 
 1. Charger le téléphone avant : l'OTG occupe la prise. Dans les réglages Android de l'application, mettre la batterie sur « Non restreint ».
 2. Brancher le cordon, choisir d'ouvrir Td5 Passerelle « toujours » pour ce câble.
-3. À l'arrêt, contact mis : « Test de compatibilité ».
-4. « Démarrer l'enregistrement du trajet », attendre que les valeurs défilent, puis ne plus toucher le téléphone.
-5. À l'arrivée : « Arrêter l'enregistrement ».
+3. À l'arrêt, contact mis : « Tester le câble ».
+4. Dans **Trajet**, « Démarrer l'enregistrement », attendre que les valeurs défilent, puis ne plus toucher le téléphone.
+5. À l'arrivée : « Terminer ».
 
 L'enregistrement continue écran éteint, lit toutes les requêtes de la liste blanche et reprend après une perte de session ou de cordon. La trace est écrite au fil de l'eau dans `Téléchargements/Td5/`. Elle contient les seeds et clés échangés : ne pas la publier telle quelle.
 

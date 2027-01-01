@@ -30,6 +30,10 @@ class TraceJsonl(context: Context, suffixe: String, port: String, puce: String) 
     var erreur: String? = null
         private set
 
+    /** Octets écrits. */
+    @Volatile var octets = 0L
+        private set
+
     init {
         val valeurs = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, nom)
@@ -42,14 +46,17 @@ class TraceJsonl(context: Context, suffixe: String, port: String, puce: String) 
             ?: throw IOException("impossible d'écrire la trace")
         ecrire(
             JSONObject().put("meta", true).put("format", "1").put("outil", "td5-android")
-                .put("version_outil", "0.2.0").put("port", port).put("puce_usb", puce)
+                .put("version_outil", "0.3.1").put("port", port).put("puce_usb", puce)
                 .put("ecu", JSONObject.NULL),
         )
     }
 
+    @Synchronized
     private fun ecrire(objet: JSONObject) {
         try {
-            sortie.write((objet.toString() + "\n").toByteArray())
+            val ligne = (objet.toString() + "\n").toByteArray()
+            sortie.write(ligne)
+            octets += ligne.size
         } catch (e: IOException) {
             erreur = e.message ?: "écriture impossible"
         }

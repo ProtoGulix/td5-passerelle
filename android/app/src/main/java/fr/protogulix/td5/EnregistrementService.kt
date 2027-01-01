@@ -29,27 +29,6 @@ private const val ID_NOTIFICATION = 1
 private const val PAUSE_REPRISE_MS = 6000L
 private const val LIGNES_JOURNAL = 200
 
-/** État de l'enregistrement, relu par l'écran. */
-object Trajet {
-    @Volatile var actif = false
-    @Volatile var tableau = ""
-    @Volatile var trace: Uri? = null
-    private val lignes = ArrayDeque<String>()
-
-    @Synchronized fun noter(texte: String) {
-        val heure = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"))
-        lignes.addLast("$heure $texte")
-        while (lignes.size > LIGNES_JOURNAL) lignes.removeFirst()
-    }
-
-    @Synchronized fun journal(): String = lignes.joinToString("\n")
-
-    @Synchronized fun vider() {
-        lignes.clear()
-        tableau = ""
-    }
-}
-
 /**
  * Enregistrement continu au premier plan, écran éteint compris. Après une perte
  * de session ou de cordon, il recommence jusqu'à l'arrêt demandé.
@@ -69,8 +48,7 @@ class EnregistrementService : Service() {
         if (fil != null) return START_NOT_STICKY
         val simule = intent.getBooleanExtra(SIMULE, false)
         premierPlan("Démarrage…")
-        Trajet.vider()
-        Trajet.actif = true
+        Trajet.commencer(simule)
         arret.set(false)
         fil = thread(name = "trajet") { enregistrer(simule) }
         return START_NOT_STICKY
@@ -125,6 +103,8 @@ class EnregistrementService : Service() {
                 if (simule) "aucune (simulateur)" else "FTDI 0403:6001",
             )
             trace.use {
+                Trajet.traceur = it
+                Trajet.nomTrace = it.nom
                 Trajet.trace = it.uri
                 Trajet.noter("Trace : Téléchargements/Td5/${it.nom}")
                 boucle(simule, it)
@@ -135,7 +115,7 @@ class EnregistrementService : Service() {
             Trajet.noter("✗ ${e.message ?: e.javaClass.simpleName}")
         } finally {
             Trajet.noter("Enregistrement arrêté.")
-            Trajet.actif = false
+            Trajet.terminer()
             if (verrou.isHeld) verrou.release()
             fil = null
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -153,7 +133,7 @@ class EnregistrementService : Service() {
             }
 
             override fun tableau(texte: String) {
-                Trajet.tableau = texte
+                Trajet.recevoirMesures(texte)
                 val maintenant = SystemClock.elapsedRealtime()
                 if (maintenant - majNotification > 2000) {
                     majNotification = maintenant
@@ -161,8 +141,13 @@ class EnregistrementService : Service() {
                 }
             }
 
-            override fun trace(tMs: Long, sens: String, hex: String, etiquette: String, code: String) =
+            override fun defauts(texte: String) = Trajet.recevoirDefauts(texte)
+
+            override fun trace(tMs: Long, sens: String, hex: String, etiquette: String, code: String) {
+                if (code.isNotEmpty()) Trajet.erreurs++
+                Trajet.recevoirTrame(sens, hex, etiquette, code)
                 trace.echange(tMs, sens, hex, etiquette, code)
+            }
 
             override fun continuer() = !arret.get()
         }

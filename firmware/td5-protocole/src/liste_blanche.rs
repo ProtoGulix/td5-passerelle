@@ -8,6 +8,9 @@
 pub const START_COMMUNICATION: &[u8] = &[0x81, 0x13, 0xF7, 0x81];
 pub const START_DIAGNOSTIC_SESSION: &[u8] = &[0x02, 0x10, 0xA0];
 pub const DEMANDE_SEED: &[u8] = &[0x02, 0x27, 0x01];
+/// Fermeture de session, ajoutée le 30/12/2026 (ISO 14230, docs/securite.md).
+pub const STOP_DIAGNOSTIC_SESSION: &[u8] = &[0x01, 0x20];
+pub const STOP_COMMUNICATION: &[u8] = &[0x01, 0x82];
 pub const LECTURE_REGIME: &[u8] = &[0x02, 0x21, 0x09];
 pub const LECTURE_BATTERIE: &[u8] = &[0x02, 0x21, 0x10];
 pub const LECTURE_TEMPERATURES: &[u8] = &[0x02, 0x21, 0x1A];
@@ -30,6 +33,8 @@ pub const TRAMES_FIXES: &[(&[u8], &str)] = &[
     (START_COMMUNICATION, "StartCommunication"),
     (START_DIAGNOSTIC_SESSION, "StartDiagnosticSession"),
     (DEMANDE_SEED, "Demande de seed"),
+    (STOP_DIAGNOSTIC_SESSION, "StopDiagnosticSession"),
+    (STOP_COMMUNICATION, "StopCommunication"),
     (LECTURE_REGIME, "Lecture régime"),
     (LECTURE_BATTERIE, "Lecture tension batterie"),
     (LECTURE_TEMPERATURES, "Lecture températures"),

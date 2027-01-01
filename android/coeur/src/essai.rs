@@ -6,12 +6,18 @@ use std::fmt::Write as _;
 use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use td5_protocole::defauts::Etat;
+use td5_protocole::defauts::{CarteDefauts, Etat};
 use td5_protocole::{Erreur, Journal, LigneK, PortK, Session, donnees, liste_blanche};
 
 /// Essais d'ouverture, en alternant les deux méthodes d'impulsion.
 const ESSAIS_INIT: usize = 4;
 const PAUSE_ENTRE_ESSAIS_MS: u32 = 2000;
+/// Silence après un refus d'ouverture, au-delà des 5 s d'expiration d'une session
+/// inactive (docs/protocole-td5.md).
+const PAUSE_APRES_REFUS_MS: u32 = 6000;
+/// Attente supplémentaire avant les lectures souvent sans réponse à 10 ms (vitesse,
+/// injection, erreur de régime) : Td5-Diagnostic-App espace ses requêtes d'au moins 55 ms.
+const ATTENTE_LECTURE_FRAGILE_MS: u32 = 45;
 const PAUSE_ENTRE_CYCLES_MS: u32 = 50;
 /// Les défauts sont lus au premier cycle puis à cette période.
 const CYCLES_ENTRE_DEFAUTS: u32 = 60;
@@ -57,8 +63,11 @@ pub struct Echange {
 /// Destinataire des résultats d'un essai.
 pub trait Sortie {
     fn ligne(&mut self, texte: &str);
-    /// Tableau des mesures, remplacé à chaque cycle.
+    /// Mesures, remplacées à chaque cycle : une ligne d'en-tête, puis
+    /// `identifiant⇥nom⇥valeur⇥unité⇥réserve`.
     fn tableau(&mut self, texte: &str);
+    /// Défauts, remplacés à chaque lecture : `code⇥état⇥libellé⇥réserve`.
+    fn defauts(&mut self, texte: &str);
     fn trace(&mut self, echange: &Echange);
     fn continuer(&mut self) -> bool;
 }
@@ -145,7 +154,15 @@ pub fn executer<P: PortEssai, S: Sortie>(
             return false;
         }
         if essai > 0 {
-            session.ligne.port.attendre_ms(PAUSE_ENTRE_ESSAIS_MS);
+            let refus = matches!(
+                meilleure,
+                Some(Erreur::ReponseNegative { service: 0x81, .. })
+            );
+            session.ligne.port.attendre_ms(if refus {
+                PAUSE_APRES_REFUS_MS
+            } else {
+                PAUSE_ENTRE_ESSAIS_MS
+            });
         }
         let methode = if essai % 2 == 0 {
             Impulsion::Octet
@@ -162,6 +179,11 @@ pub fn executer<P: PortEssai, S: Sortie>(
                 break;
             }
             Err(e) => {
+                // Session précédente restée ouverte, ou ouverture interrompue en route.
+                if matches!(e, Erreur::ReponseNegative { .. }) || session.seed().is_some() {
+                    session.fermer();
+                    tampon.vider(sortie);
+                }
                 sortie.ligne(&format!("Essai {} ({methode:?}) : {e}", essai + 1));
                 meilleure = Some(e);
                 // Ligne non alimentée, ou calculateur joint mais clé refusée :
@@ -187,6 +209,8 @@ pub fn executer<P: PortEssai, S: Sortie>(
         Mode::Defauts => defauts(&mut session, &tampon, sortie),
         Mode::Mesures => mesures(&mut session, &tampon, sortie),
     };
+    // Sans cela, le calculateur refuse l'ouverture suivante.
+    session.fermer();
     tampon.vider(sortie);
     reussi
 }
@@ -199,6 +223,10 @@ fn conseil(erreur: Erreur, seed_recu: bool) -> &'static str {
         }
         Erreur::ReponseNegative { service: 0x27, .. } => {
             "✗ Clé refusée : réimportez la table des clés."
+        }
+        Erreur::ReponseNegative { service: 0x81, .. } => {
+            "✗ Le calculateur refuse l'ouverture, sans doute une session encore ouverte. \
+             Si cela persiste, coupez le contact 10 s."
         }
         _ if seed_recu => "✗ Le calculateur répond mais la session échoue après le seed.",
         _ => {
@@ -222,6 +250,7 @@ fn defauts<P: PortK, S: Sortie>(
         }
     };
     sortie.ligne(&format!("{} défaut(s) signalé(s)", carte.nombre()));
+    sortie.defauts(&liste_defauts(&carte));
     for d in carte.defauts() {
         let etat = match d.etat {
             Etat::Memorise => "mémorisé",
@@ -239,6 +268,33 @@ fn defauts<P: PortK, S: Sortie>(
         sortie.ligne(&ligne);
     }
     true
+}
+
+/// Carte des défauts sous la forme attendue par [`Sortie::defauts`].
+fn liste_defauts(carte: &CarteDefauts) -> String {
+    let mut liste = String::new();
+    for d in carte.defauts() {
+        let etat = match d.etat {
+            Etat::Memorise => "memorise",
+            Etat::Present => "present",
+            Etat::Inconnu => "inconnu",
+        };
+        let mut reserve = d.a_verifier.to_string();
+        if d.octet <= 6 {
+            if !reserve.is_empty() {
+                reserve.push_str(" ; ");
+            }
+            reserve.push_str("libellé peu fiable sur NNN");
+        }
+        let _ = writeln!(
+            liste,
+            "{:02}-{}\t{etat}\t{}\t{reserve}",
+            d.octet,
+            d.bit,
+            d.libelle.unwrap_or("Aucune source ne décrit ce défaut"),
+        );
+    }
+    liste
 }
 
 /// Requêtes de lecture de la liste blanche (service 21), défauts mis à part.
@@ -267,6 +323,7 @@ fn mesures<P: PortK, S: Sortie>(
             match resultat {
                 Ok(carte) if carte_connue != Some(carte) => {
                     sortie.ligne(&format!("{} défaut(s) signalé(s)", carte.nombre()));
+                    sortie.defauts(&liste_defauts(&carte));
                     carte_connue = Some(carte);
                 }
                 Ok(_) => {}
@@ -278,6 +335,15 @@ fn mesures<P: PortK, S: Sortie>(
             if refus[i] >= MAX_REFUS || !sortie.continuer() {
                 continue;
             }
+            if [
+                liste_blanche::LECTURE_VITESSE,
+                liste_blanche::LECTURE_INJECTION,
+                liste_blanche::LECTURE_ERREUR_REGIME,
+            ]
+            .contains(requete)
+            {
+                session.ligne.port.attendre_ms(ATTENTE_LECTURE_FRAGILE_MS);
+            }
             let resultat = session.lire(requete);
             tampon.vider(sortie);
             match resultat {
@@ -287,12 +353,23 @@ fn mesures<P: PortK, S: Sortie>(
                     reponses += 1;
                     for m in donnees::mesures_de(requete) {
                         if let Some(v) = m.decoder(reponse.octets()) {
+                            // Un capteur d'air extérieur absent se lit -50 °C (NNN de Defender).
+                            if m.ident == "air_exterieur" && v < -45.0 {
+                                let _ = writeln!(
+                                    tableau,
+                                    "{}\t{}\tabsent\t\t{}",
+                                    m.ident, m.nom, m.a_verifier
+                                );
+                                continue;
+                            }
                             let _ = writeln!(
                                 tableau,
-                                "{} : {v:.*} {}",
+                                "{}\t{}\t{v:.*}\t{}\t{}",
+                                m.ident,
                                 m.nom,
                                 usize::from(m.decimales),
-                                m.unite
+                                m.unite,
+                                m.a_verifier
                             );
                         }
                     }
@@ -349,6 +426,7 @@ mod tests {
         fn trace(&mut self, echange: &Echange) {
             self.trace.push(echange.clone());
         }
+        fn defauts(&mut self, _: &str) {}
         fn continuer(&mut self) -> bool {
             self.appels += 1;
             self.appels < 200
@@ -402,6 +480,21 @@ mod tests {
             r.lignes
         );
         assert!(r.tableaux[0].contains("749"), "{}", r.tableaux[0]);
+        // Format relu par l'application : cinq champs par mesure.
+        for ligne in r.tableaux[0].lines().skip(1) {
+            assert_eq!(ligne.split('\t').count(), 5, "{ligne}");
+        }
+    }
+
+    #[test]
+    fn liste_des_defauts() {
+        let mut octets = [0; td5_protocole::defauts::TAILLE_CARTE];
+        octets[0] = 0x40; // 01-7
+        let liste = liste_defauts(&CarteDefauts { octets });
+        let champs: Vec<_> = liste.trim_end_matches('\n').split('\t').collect();
+        assert_eq!(champs.len(), 4, "{liste}");
+        assert_eq!((champs[0], champs[1]), ("01-7", "memorise"));
+        assert!(champs[3].contains("NNN"), "{liste}");
     }
 
     #[test]
@@ -437,6 +530,63 @@ mod tests {
         assert!(!executer(Muet, Mode::Compatibilite, cle, &mut r));
         assert_eq!(r.lignes.len(), 2, "un seul essai : {:?}", r.lignes);
         assert!(r.lignes[1].contains("hors de la voiture"));
+    }
+
+    /// Calculateur dont la session est restée ouverte : il refuse StartCommunication
+    /// tant qu'il n'a pas reçu StopCommunication.
+    struct DejaOuvert {
+        simule: PortSimule,
+        ferme: bool,
+        refus: Vec<u8>,
+    }
+
+    impl PortK for DejaOuvert {
+        fn ecrire(&mut self, octets: &[u8]) {
+            if octets == [0x01, 0x82, 0x83] {
+                self.ferme = true;
+            }
+            if !self.ferme && octets.first() == Some(&0x81) {
+                self.refus = [octets, &[0x03, 0x7F, 0x81, 0x10, 0x13]].concat();
+            } else {
+                self.simule.ecrire(octets);
+            }
+        }
+        fn lire(&mut self, tampon: &mut [u8]) -> usize {
+            if self.refus.is_empty() {
+                return self.simule.lire(tampon);
+            }
+            let n = tampon.len().min(self.refus.len());
+            tampon[..n].copy_from_slice(&self.refus[..n]);
+            self.refus.drain(..n);
+            n
+        }
+        fn vider_entree(&mut self) {
+            self.simule.vider_entree();
+        }
+        fn ligne_basse(&mut self, basse: bool) {
+            self.simule.ligne_basse(basse);
+        }
+        fn attendre_ms(&mut self, _: u32) {}
+    }
+
+    impl PortEssai for DejaOuvert {}
+
+    #[test]
+    fn session_restee_ouverte() {
+        let port = DejaOuvert {
+            simule: PortSimule::new(),
+            ferme: false,
+            refus: Vec::new(),
+        };
+        let mut r = Recueil::default();
+        assert!(
+            executer(port, Mode::Compatibilite, cle, &mut r),
+            "{:?}",
+            r.lignes
+        );
+        assert!(r.lignes[0].contains("code 10"), "{:?}", r.lignes);
+        // La session est refermée à la fin.
+        assert_eq!(r.trace.iter().filter(|e| e.hex == "01 82 83").count(), 2);
     }
 
     #[test]

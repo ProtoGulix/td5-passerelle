@@ -26,6 +26,11 @@ Les octets sont notés en hexadécimal. Pour les sources issues des sous-modules
 * **StartDiagnosticSession** : `02 10 A0`, réponse `01 50 51`. Sources : `Ekaitza_Itzali/main.py`, `TD5EcuEmulatorMM/TD5EcuEmulatorMM.ino`.
 * Une réponse positive porte le service de la requête + `40` ; une réponse négative est `03 7F <service> <code> cs` (norme ISO 14230).
 
+## Fin de session
+
+* **StopDiagnosticSession** `01 20` puis **StopCommunication** `01 82` (norme ISO 14230 ; discovery2-diag les envoie en fin de session). Elles ne modifient rien dans le calculateur. Envoyées par l'application Android seulement ; réponse du Td5 NNN à vérifier.
+* Observé le 30/12/2026 sur NNN (application Android, sans ces trames) : 15 `StartCommunication` de suite refusés (`03 7F 81 10 13`) pendant 46 s, essais espacés de 2 à 6 s ; la session ne s'est rouverte qu'après une coupure du contact (confirmée par le conducteur). Cause probable, non démontrée : session précédente restée ouverte, entretenue par les relances.
+
 ## Accès sécurisé
 
 * **Demande de seed** : `02 27 01`. Source : `Ekaitza_Itzali/main.py`.

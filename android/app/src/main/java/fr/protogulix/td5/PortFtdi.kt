@@ -172,7 +172,7 @@ class PortFtdi(manager: UsbManager, device: UsbDevice) : Closeable {
         private const val INTERFACE_A = 1
         private const val DELAI_USB_MS = 500
         private const val DELAI_PAQUET_MS = 20
-        private const val DELAI_REPONSE_MS = 500L
+        private const val DELAI_REPONSE_MS = 200L
 
         /** Diviseur d'une horloge de 3 MHz, au huitième près : (wValue, wIndex). */
         fun diviseur(bauds: Int): Pair<Int, Int> {
