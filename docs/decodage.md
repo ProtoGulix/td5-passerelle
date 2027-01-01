@@ -46,7 +46,7 @@ Longueur en octets de données. « — » : rôle inconnu.
 | `21 40` | 10 | Irrégularité des cylindres | prouvé |
 | `21 1E`, `21 36` | 2 | Contacteurs et relais (détail plus bas) | probable |
 | `21 0E`, `21 24` | 16, 1 | Lus par d'autres outils avec les réglages | inconnu |
-| `21 01`, `03`, `04`, `05`, `07`, `18`, `1F`, `23`, `33`, `39`, `3C`, `3E`, `3F`, `42`, `43`, `44`, `46`, `61` | voir le script | — | inconnu |
+| autres | voir le script | Voir « Autres identifiants » | |
 
 Les droits (`04`, `06`, `07`, `0E`) ne sont pas décodés.
 
@@ -78,7 +78,7 @@ Trois blocs de 6 octets en RAM, un octet par cylindre, le sixième à 0 :
 
 Preuves : les trois blocs entrent cylindre par cylindre dans le calcul d'injection (`0x11EBD0`, `0x11ED74`, `0x11EF3A`) ; ils sont écrits et relus en plusieurs copies avec vote (`0x116FDE`, `0x1170E4`, EEPROM déduite), avec des valeurs de secours depuis a5 (`0x116E42`). La structure correspond aux 5 caractères par injecteur de la [notice Blackbox](https://www.blackbox-solutions.com/site/support/download?id=23).
 
-Inconnu : correspondance octet ↔ lettres des codes, et ordre des places par rapport aux cylindres.
+Écriture : routine `31 DF`, voir plus bas. Inconnu : correspondance octet ↔ lettres des codes, et ordre des places par rapport aux cylindres.
 
 ## `21 20` : options du calculateur
 
@@ -95,7 +95,7 @@ Les noms viennent du tableau « Feature flags » de la [référence Td5-Diagnost
 | 28 | 0.4 | Régulateur de vitesse | une entrée du régulateur vue active | confirmé |
 | 29 | 0.5 | Voyant du régulateur | toujours 0 | publié |
 | 30 | 0.6 | Support moteur actif | toujours 0 | publié |
-| 31 | 0.7 | Pédale 3 pistes (0 = 2 pistes) | mis à 0 si le test de la piste 3 échoue (`0x123710`) | confirmé |
+| 31 | 0.7 | Pédale 3 pistes (0 = 2 pistes) | drapeau posé par la commande `30 C1` (`0x123768`) ; sa mémorisation n'est pas retrouvée | probable |
 | 16 | 1.0 | Climatisation | interrupteur de clim vu actif (`0x9AD` bit 1) | confirmé |
 | 17 | 1.1 | Ventilateur de radiateur | toujours 1 | publié |
 | 18 | 1.2 | Ventilateur auxiliaire | toujours 0 | publié |
@@ -150,16 +150,63 @@ Trois entrées, chacune vue active à l'état bas, après anti-rebond : marche (
 * **Octet 26 (régulateur)**, mot `0x0C35` : 26-1 vitesse absente, 26-2 défaut système, 26-3 accélération, 26-7 et 26-8 boutons (libellés connus, emplacements concordants).
 * **26-4 et 26-6**, non décrits ailleurs (probable) : régime hors de la plage du régulateur (a5+`0x300`-`0x302`) et vitesse hors de sa plage (a5+`0x312`-`0x314`), `0x11B38E`. À l'arrêt ce sont des états normaux, pas des pannes ; ils ne sont mémorisés que régulateur engagé.
 
-## Autres identifiants
+## Autres identifiants du service 21
 
-Noms publiés par la même référence, non vérifiés ici : `21 1A` températures, `21 1C` pression et débit d'air, `21 1D` débit injecté et limites, `21 21` écart de ralenti, `21 23` pression atmosphérique, `21 37`, `38`, `45` EGR, wastegate, volet, `21 40` irrégularité par cylindre.
+Octet 0 = premier octet de données. « Calculé » : établi par la formule ou la copie lue dans le programme ; « publié » : [référence Td5-Diagnostic-App](https://github.com/SimonRafferty/Td5-Diagnostic-App/blob/main/TD5_PROTOCOL_REFERENCE.md) ou [donnees/mesures-td5.csv](donnees/mesures-td5.csv).
 
-### Compte-tours
+| Commande | Contenu | État |
+| --- | --- | --- |
+| `21 01`, `03`, `04`, `05` | Températures seules, mêmes variables que `21 1A` : liquide, air d'admission, air extérieur, carburant (K × 10) | calculé |
+| `21 07` | Pression collecteur seule, comme `21 1C` (0,01 kPa) | calculé |
+| `21 23` | Pression atmosphérique (0,01 kPa), puis valeur brute du capteur | publié |
+| `21 1D` @2 | Masse d'air par coup mesurée au débitmètre : débit / (régime × 5), en 0,1 mg (`0x11A5C8`) | calculé |
+| `21 1D` @4 | Masse d'air par coup calculée par pression et température d'admission (gaz parfaits, 2 490 cm³, 5 cylindres), 0,1 mg (`0x11CC8A`) | calculé |
+| `21 1D` @0, 6, 10, 12, 14 | Demande conducteur, débit injecté, limite de fumée, limite de couple, ralenti | publié |
+| `21 1D` @8, 16 | — | inconnu |
+| `21 21` | Régime moins consigne de ralenti | calculé (signe opposé dans une autre source) |
+| `21 37`, `38`, `45` | Rapports cycliques EGR, wastegate, volet (0,01 %) | publié |
+| `21 3C` | Quatre valeurs internes, défauts en carto a5+`0x55A`-`0x560` ; deux sont écrites par la routine `31 DE` | rôle inconnu |
+| `21 3F`, `42` | Compteurs liés à la synchronisation vilebrequin | probable |
+| `21 46` | Période d'un signal à impulsions (bit 1 de `21 20`, SLABS) | probable |
+| `21 61` | Résultat de la vérification lancée par `31 02` | probable |
+| `21 0E`, `33`, `3E`, `44` | Chaînes d'identification du programme et de la carto | calculé (adresses en mémoire programme) |
+| `21 18`, `1F`, `24`, `39`, `43` | États internes ; `18` et `24` touchent sans doute à l'antidémarrage, non étudiés | inconnu |
 
-* **Réglage** (probable) : a5+`0x58E`, dans la partie carburant de la carto. La fréquence de sortie vaut régime × cette valeur / 600 Hz (`0x117C5C`), remplacée par 3000 tr/min en test d'actionneur, d'où l'identification. Nul : pas de signal.
-* **Défaut présent 14-3 / 14-4** (prouvé pour la mécanique) : bits 2 et 3 du mot RAM `0x622`, rempli par la lecture QSPI des étages de sortie (`0x117E14`). C'est une **mesure en direct** du circuit. La carto ne la masque pas à cet endroit.
-* **Défaut mémorisé 10-3 / 10-4** : mot `0xF6A`, copie du précédent après confirmation (`0x118414`). L'effacement le remet à zéro ; il revient tant que le présent reste.
-* La sortie boîte / ABS n'a pas de bit d'option dans `21 20`.
+## Autres services acceptés par le programme
+
+Lu dans le programme, **jamais envoyé à un véhicule et absent de la liste blanche**. La table `0x125A9C` donne, par service, les sessions qui l'acceptent.
+
+| Service | Rôle |
+| --- | --- |
+| `10`, `20`, `82`, `3E`, `83` | Session, arrêt, maintien, cadences |
+| `27` | Accès sécurisé (graine / clé) |
+| `1A`, `21` | Identification, lecture |
+| `17`, `18`, `14` | Lecture et effacement de défauts normalisés ; leur table est vide sur ce programme |
+| `30` | Commande d'un actionneur (`FF` : actionner) |
+| `31`, `32`, `33` | Lancer, arrêter, lire une routine |
+| `3B` | Écriture d'identification (`87`, `8A`) |
+| `23`, `3D`, `2C` | Lecture, écriture, définition d'identifiants en mémoire |
+| `34`, `36`, `37`, `A0` | Reprogrammation (session dédiée) |
+
+**`30 xx`** (noms publiés : [Ekaitza_Itzali](https://github.com/EA2EGA/Ekaitza_Itzali), [discovery2-diag](https://github.com/Leijoma/discovery2-diag)) : `A1` pompe, `A2` voyant MIL, `A3` compresseur de clim, `A4` ventilateur, `B3` préchauffage, `B7` compte-tours (vérifié : le programme envoie alors 3 000 tr/min), `BA` jauge de température, `BD` volet EGR, `BE` wastegate. `C1` : type de pédale. Non nommés : `A0`, `A5`, `AB`, `AC`, `AE`, `B4`, `B9`, `BB`, `BC`, `BF`, `C0`.
+
+**`31 xx`** (table `0x125B64`) :
+
+| Routine | Rôle | Condition | État |
+| --- | --- | --- | --- |
+| `DD` + 18 octets | Effacement des défauts (les octets sont un masque) | | prouvé (véhicule) |
+| `C2 n` | Impulsion sur l'injecteur n | moteur arrêté | publié, programme concordant |
+| `DF` + 18 octets | **Écriture des codes injecteurs**, même disposition que `21 3D` : 6 début, 6 fin, 6 ralenti (`0x1268DE`) | un drapeau d'état non identifié | probable |
+| `DE` + 4 octets | Deux valeurs de 0 à 10 000 (`7FFF` : valeur de la carto), relues par `21 3C` | | rôle inconnu |
+| `02` | Vérification interne, résultat en `21 61` | | probable |
+| `00 08`, `01 08`, `E0`, `E1`, `E6` | Effacement et écriture du flash | session de reprogrammation | non détaillé |
+| autres (`04`, `C0`, `C3`, `C8`-`DC`, `E2`, `E3`) | Essais et réglages non identifiés ; `C0` et `D7` touchent à l'antidémarrage | | inconnu |
+
+L'écriture des « options montées » n'apparaît sous aucun nom. Les bits de `21 20` fixés par la carto ne changent qu'avec elle.
+
+## Lettres du codage injecteurs
+
+Le calculateur reçoit et rend des **nombres** (`31 DF`, `21 3D`) : la conversion depuis les 5 caractères gravés est faite par l'outil de diagnostic et n'est donc pas dans le programme (probable). Aucune table publiée vérifiée n'a été trouvée. Des paires (codes lus sur les injecteurs, réponse `21 3D` du même moteur) permettraient de la chercher.
 
 ## Ce que seule la voiture peut trancher
 
