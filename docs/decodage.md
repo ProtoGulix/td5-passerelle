@@ -14,6 +14,10 @@ Document à mettre à jour dans toute PR qui décode quelque chose. Trames : [pr
 
 Relevé sur un programme `sttlp009` : les adresses changent sans doute d'une version à l'autre.
 
+## TunerPro
+
+`python tools/decodage/xdf.py dossier` génère deux `.xdf` (sauvegarde `.bin` de l'app, fichier `.map` Nanocom) depuis [donnees/reglages-a5.csv](donnees/reglages-a5.csv) : à relancer quand une table est identifiée. Dimensions des 77 tables contrôlées sur la carto de base `sthle022sttlp009` ; pas encore ouvert dans TunerPro. Aucune somme de contrôle : ne pas flasher un fichier modifié.
+
 ## Repères dans le programme
 
 | Adresse | Rôle | État |
