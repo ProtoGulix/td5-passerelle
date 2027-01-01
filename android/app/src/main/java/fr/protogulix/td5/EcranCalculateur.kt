@@ -89,6 +89,8 @@ object Calculateur {
             fichiers -> fichiers = false
             refuse -> refuse = false
             detail -> detail = false
+            // D'un résultat ou d'un échec, on revient au choix du fichier.
+            phase == Phase.RESULTAT || phase == Phase.ECHEC -> phase = Phase.ACCUEIL
             else -> return false
         }
         return true
@@ -333,6 +335,10 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
         ajouter(rang, 10)
     }
 
+    private fun lienCopie() {
+        if (Calculateur.copie != null) lien("Exporter la dernière sauvegarde") { a.exporterCopie() }
+    }
+
     private fun lienExplication() = lien("La somme de contrôle ?") { Calculateur.explication = true }
 
     private fun lienFichiers() = lien(".map ou .bin ?") { Calculateur.fichiers = true }
@@ -384,6 +390,7 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
                 else -> "${carto.famille.substringBefore(',')}, moteur ${carto.moteur}"
             }
             texte("Carto annoncée : $annonce", 16f, 12)
+            lienCopie()
             lienFichiers()
             return@with
         }
@@ -409,6 +416,7 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
             texte("Extrait du .bin, jamais essayé au flash.", 14f, 0)
         }
         texte("À l'arrêt, contact mis. Environ 1 min.", 16f, 10)
+        lienCopie()
         lienFichiers()
         lienExplication()
     }
@@ -471,6 +479,7 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
         programme?.let { ligneCopie("Programme", "le logiciel", it) }
         texte("Somme du programme : non vérifiable.", 15f, 10)
         texte("Contient le VIN et le code antidémarrage : ne pas partager.", 15f, 10, gras = true)
+        lienChanger()
         lienFichiers()
     }
 
@@ -500,6 +509,9 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
             voiture?.juste == false ->
                 conclusion("Même erreur que le fichier", "Lecture bonne. À corriger avant de réécrire.", Teinte.ATTENTION)
         }
+        if (compare) lienChanger()
         lienExplication()
     }
+
+    private fun lienChanger() = lien("Changer de fichier") { if (!a.enEssai()) a.importerReference() }
 }
