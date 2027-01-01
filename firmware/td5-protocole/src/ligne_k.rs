@@ -146,6 +146,26 @@ impl<P: PortK, J: Journal> LigneK<P, J> {
     pub fn echanger(&mut self, requete: &[u8]) -> Result<Reponse, Erreur> {
         // Contrôle avant tout envoi : une trame interdite n'atteint jamais la ligne.
         let etiquette = liste_blanche::verifier(requete).ok_or(Erreur::TrameInterdite)?;
+        self.emettre(requete, etiquette, 1)
+    }
+
+    /// Envoie la trame d'effacement, la seule écriture. Sa réponse peut tarder
+    /// (environ 300 ms relevées) : le port est relu jusqu'à 5 fois.
+    #[cfg(feature = "effacement")]
+    pub(crate) fn effacer_defauts(&mut self) -> Result<Reponse, Erreur> {
+        self.emettre(
+            &liste_blanche::EFFACEMENT_DEFAUTS,
+            "Effacement des défauts",
+            5,
+        )
+    }
+
+    fn emettre(
+        &mut self,
+        requete: &[u8],
+        etiquette: &'static str,
+        attentes: u32,
+    ) -> Result<Reponse, Erreur> {
         let mut trame = [0u8; TAILLE_MAX];
         let n = trames::avec_somme(requete, &mut trame).ok_or(Erreur::TrameInterdite)?;
         let trame = &trame[..n];
@@ -170,7 +190,7 @@ impl<P: PortK, J: Journal> LigneK<P, J> {
         let memoire = liste_blanche::est_lecture_memoire(requete);
         let visibles = |n: usize| if memoire { n.min(3) } else { n };
 
-        if self.port.read_exact(&mut reponse.octets[..1]) == 0 {
+        if !(0..attentes).any(|_| self.port.read_exact(&mut reponse.octets[..1]) == 1) {
             return Err(self.echec(Erreur::PasDeReponse, etiquette, &[]));
         }
         let mut entete = 1;

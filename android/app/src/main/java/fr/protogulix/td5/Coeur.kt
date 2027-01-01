@@ -10,6 +10,8 @@ object Coeur {
     const val CARBURANT = 3
     /** Lit toute la mémoire lisible (environ 10 min, estimation). */
     const val SAUVEGARDE = 4
+    /** Lit les défauts, les fait garder, les efface puis les relit. */
+    const val EFFACEMENT = 5
 
     init {
         System.loadLibrary("td5_android")
@@ -31,6 +33,9 @@ abstract class Retour {
     abstract fun ligne(texte: String)
     abstract fun tableau(texte: String)
     abstract fun defauts(texte: String)
+    /** Garde la liste lue avant un effacement ; `false` l'annule. */
+    open fun garder(liste: String): Boolean = false
+    open fun effacement(texte: String) = Unit
     /** Nom de la carto, lu pendant le test du câble. */
     open fun carto(texte: String) = Unit
     open fun progres(lus: Int, total: Int) = Unit

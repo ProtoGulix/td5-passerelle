@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Essais en lecture seule : ouverture de session, défauts, mesures.
+//! Essais : ouverture de session, défauts et leur effacement, mesures.
 
 use std::cell::RefCell;
 use std::fmt::Write as _;
@@ -26,6 +26,10 @@ const CYCLES_ENTRE_DEFAUTS: u32 = 60;
 /// Réponses négatives après lesquelles une requête n'est plus envoyée.
 const MAX_REFUS: u32 = 3;
 const MAX_ERREURS: u32 = 5;
+/// Attente entre l'effacement et la relecture.
+const ATTENTE_APRES_EFFACEMENT_MS: u32 = 1000;
+/// Réponse « en cours, patientez » (ISO 14230).
+const REPONSE_EN_ATTENTE: u8 = 0x78;
 /// Taille de la table des clés : une clé de 2 octets par seed de 16 bits.
 pub const TAILLE_TABLE_CLES: usize = 0x1_0000 * 2;
 
@@ -40,6 +44,8 @@ pub enum Mode {
     Carburant,
     /// Toute la mémoire lisible, pour la sauvegarde.
     Sauvegarde,
+    /// Lit les défauts, les fait garder, les efface puis les relit.
+    Effacement,
 }
 
 /// Méthode de l'impulsion basse d'initialisation.
@@ -74,6 +80,12 @@ pub trait Sortie {
     fn tableau(&mut self, texte: &str);
     /// Défauts, remplacés à chaque lecture : `code⇥état⇥libellé⇥réserve`.
     fn defauts(&mut self, texte: &str);
+    /// Garde la liste lue avant l'effacement. `false` : rien ne sera effacé.
+    fn garder(&mut self, liste: &str) -> bool;
+    /// Issue d'un effacement, après la relecture éventuelle :
+    /// `verdict⇥nombre avant⇥motif`, verdict `fait`, `refuse`, `impossible`
+    /// (rien n'a été envoyé) ou `incertain` (envoyé, relecture impossible).
+    fn effacement(&mut self, texte: &str);
     /// Carto annoncée : `programme⇥carburant⇥homologation⇥famille⇥moteur prévu`,
     /// les deux derniers vides si le code est inconnu.
     fn carto(&mut self, texte: &str);
@@ -232,6 +244,7 @@ pub fn executer<P: PortEssai, S: Sortie>(
             sortie,
         ),
         Mode::Sauvegarde => memoire(&mut session, MEMOIRE_DEBUT, &generer_cle, &tampon, sortie),
+        Mode::Effacement => effacement(&mut session, &tampon, sortie),
     };
     // Sans cela, le calculateur refuse l'ouverture suivante.
     session.fermer();
@@ -348,6 +361,83 @@ fn defauts<P: PortK, S: Sortie>(
         sortie.ligne(&ligne);
     }
     true
+}
+
+/// Efface les défauts, moteur arrêté et liste gardée. Renvoie `true` si la
+/// relecture a abouti après un effacement non refusé.
+fn effacement<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    tampon: &Tampon,
+    sortie: &mut S,
+) -> bool {
+    let lue = session.lire_defauts();
+    tampon.vider(sortie);
+    let avant = match lue {
+        Ok(c) => c,
+        Err(e) => return impossible(sortie, &format!("Défauts non lus : {e}")),
+    };
+    sortie.defauts(&liste_defauts(&avant));
+    if avant.nombre() == 0 {
+        return impossible(sortie, "Aucun défaut à effacer");
+    }
+    let regime = session.lire(liste_blanche::LECTURE_REGIME);
+    tampon.vider(sortie);
+    let regime = regime.ok().and_then(|r| {
+        donnees::mesures_de(liste_blanche::LECTURE_REGIME).find_map(|m| m.decoder(r.octets()))
+    });
+    match regime {
+        Some(0.0) => {}
+        Some(_) => return impossible(sortie, "Moteur tournant"),
+        None => return impossible(sortie, "Régime non lu"),
+    }
+    if !sortie.garder(&liste_defauts(&avant)) {
+        return impossible(sortie, "Liste non gardée");
+    }
+    if !sortie.continuer() {
+        return impossible(sortie, "Arrêt demandé");
+    }
+    let reponse = session.effacer_defauts(&avant);
+    tampon.vider(sortie);
+    session.ligne.port.attendre_ms(ATTENTE_APRES_EFFACEMENT_MS);
+    let relue = session.lire_defauts();
+    tampon.vider(sortie);
+    let n = avant.nombre();
+    let motif = match &reponse {
+        Ok(()) => String::new(),
+        Err(e) => e.to_string(),
+    };
+    let apres = match relue {
+        Ok(c) => c,
+        Err(e) => {
+            sortie.ligne(&format!("✗ Effacement envoyé, relecture impossible : {e}"));
+            sortie.effacement(&format!("incertain\t{n}\t{motif}"));
+            return false;
+        }
+    };
+    sortie.defauts(&liste_defauts(&apres));
+    // Sans réponse franche, seule une carte changée prouve l'effacement.
+    let refuse = match reponse {
+        Ok(()) => false,
+        Err(Erreur::ReponseNegative { code, .. }) if code != REPONSE_EN_ATTENTE => true,
+        Err(_) => apres == avant,
+    };
+    if refuse {
+        sortie.ligne(&format!("✗ Défauts non effacés : {motif}"));
+        sortie.effacement(&format!("refuse\t{n}\t{motif}"));
+    } else {
+        sortie.ligne(&format!(
+            "✓ Effacement : {n} défaut(s) avant, {} après",
+            apres.nombre()
+        ));
+        sortie.effacement(&format!("fait\t{n}\t{motif}"));
+    }
+    !refuse
+}
+
+fn impossible<S: Sortie>(sortie: &mut S, motif: &str) -> bool {
+    sortie.ligne(&format!("✗ Défauts non effacés : {motif}"));
+    sortie.effacement(&format!("impossible\t0\t{motif}"));
+    false
 }
 
 /// Carte des défauts sous la forme attendue par [`Sortie::defauts`].
@@ -489,6 +579,7 @@ fn mesures<P: PortK, S: Sortie>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::scenario::Rejeu;
     use td5_protocole::simulateur::{CLE, PortSimule, SEED};
 
     impl PortEssai for PortSimule {}
@@ -502,6 +593,10 @@ mod tests {
         sans_limite: bool,
         trace: Vec<Echange>,
         appels: u32,
+        listes: Vec<String>,
+        issues: Vec<String>,
+        refuse_de_garder: bool,
+        trace_au_garde: Option<usize>,
     }
 
     impl Sortie for Recueil {
@@ -514,7 +609,16 @@ mod tests {
         fn trace(&mut self, echange: &Echange) {
             self.trace.push(echange.clone());
         }
-        fn defauts(&mut self, _: &str) {}
+        fn defauts(&mut self, texte: &str) {
+            self.listes.push(texte.into());
+        }
+        fn garder(&mut self, _: &str) -> bool {
+            self.trace_au_garde = Some(self.trace.len());
+            !self.refuse_de_garder
+        }
+        fn effacement(&mut self, texte: &str) {
+            self.issues.push(texte.into());
+        }
         fn progres(&mut self, _: usize, _: usize) {}
         fn memoire(&mut self, octets: &[u8]) {
             self.image = octets.to_vec();
@@ -711,6 +815,60 @@ mod tests {
                 .iter()
                 .any(|e| e.sens == "rx" && e.hex.starts_with("00 "))
         );
+    }
+
+    const EFFACEMENT: &str = "14 31 DD 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 22";
+
+    fn effacer(regime: u8, refuse_de_garder: bool) -> (bool, Recueil) {
+        let mut r = Recueil {
+            sans_limite: true,
+            refuse_de_garder,
+            ..Recueil::default()
+        };
+        let port = Rejeu::atelier(regime, false);
+        (executer(port, Mode::Effacement, cle, &mut r), r)
+    }
+
+    fn envoye(r: &Recueil) -> Option<usize> {
+        r.trace
+            .iter()
+            .position(|e| e.sens == "tx" && e.hex == EFFACEMENT)
+    }
+
+    #[test]
+    fn effacement_puis_relecture() {
+        let (reussi, r) = effacer(0, false);
+        assert!(reussi, "{:?}", r.lignes);
+        assert_eq!(r.issues, ["fait\t23\t"]);
+        assert_eq!(r.listes.len(), 2);
+        assert_eq!(r.listes[1].lines().count(), 3, "{}", r.listes[1]);
+        // La liste est gardée avant tout envoi de la trame d'effacement.
+        assert!(r.trace_au_garde.unwrap() <= envoye(&r).unwrap());
+    }
+
+    #[test]
+    fn pas_d_effacement_moteur_tournant_ou_liste_perdue() {
+        for (regime, refuse, motif) in
+            [(1, false, "Moteur tournant"), (0, true, "Liste non gardée")]
+        {
+            let (reussi, r) = effacer(regime, refuse);
+            assert!(!reussi);
+            assert_eq!(r.issues, [format!("impossible\t0\t{motif}")]);
+            assert_eq!(envoye(&r), None);
+        }
+    }
+
+    #[test]
+    fn effacement_refuse() {
+        let mut r = Recueil {
+            sans_limite: true,
+            ..Recueil::default()
+        };
+        // Le simulateur de base lit ses défauts mais refuse la routine.
+        let mut port = Rejeu::atelier(0, false);
+        port.refuser_effacement();
+        assert!(!executer(port, Mode::Effacement, cle, &mut r));
+        assert!(r.issues[0].starts_with("refuse\t23\t"), "{:?}", r.issues);
     }
 
     #[test]

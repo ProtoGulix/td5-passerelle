@@ -33,6 +33,8 @@ interface Actions {
     fun importerCle()
     fun tester()
     fun lireDefauts()
+    /** Demande confirmation, puis efface. */
+    fun effacerDefauts()
     fun demarrerTrajet()
     fun arreterTrajet()
     fun traces(): List<FichierTrace>
@@ -569,12 +571,14 @@ class EcranTrajet(a: Actions) : Ecran(a) {
 class EcranDefauts(a: Actions) : Ecran(a) {
     private var deplie = setOf<String>()
     private val commande = ui.bouton("Lire les défauts", R.drawable.ic_redo, true) { a.lireDefauts() }
+    private val effacer = ui.bouton("Effacer…", R.drawable.ic_trash, couleur = Teinte.ERREUR) { a.effacerDefauts() }
 
     init {
-        commander(commande)
+        commander(commande, effacer)
     }
 
     override fun bandeau(): Bandeau {
+        bandeauEffacement()?.let { return it }
         val d = Trajet.defauts ?: return Bandeau("Défauts", if (a.enEssai()) "Lecture en cours" else "Pas encore lus")
         val presents = d.count { it.etat == "present" }
         val autres = "${d.count { it.etat == "memorise" }} mémorisés · ${d.count { it.etat == "inconnu" }} à l'état inconnu"
@@ -585,13 +589,34 @@ class EcranDefauts(a: Actions) : Ecran(a) {
         }
     }
 
+    private fun bandeauEffacement(): Bandeau? {
+        val e = Trajet.effacement
+        if (e == null) return null
+        val apres = Trajet.defauts?.size ?: 0
+        return when (e.verdict) {
+            "fait" -> if (apres == 0) {
+                Bandeau("Défauts effacés", "${e.avant} avant · aucun après", Teinte.BON)
+            } else {
+                Bandeau("$apres défaut${if (apres > 1) "s revenus" else " revenu"}", "${e.avant} avant · relus après", Teinte.ERREUR)
+            }
+            "incertain" -> Bandeau("Effacement à vérifier", "Envoyé, relecture impossible", Teinte.ATTENTION)
+            else -> Bandeau("Pas effacé", if (e.verdict == "refuse") "Le calculateur a refusé" else e.motif, Teinte.ATTENTION)
+        }
+    }
+
     override fun commandes() {
-        commande.montrer(if (Trajet.defauts == null) "Lire les défauts" else "Relire les défauts", R.drawable.ic_redo)
+        val liste = Trajet.defauts
+        val efface = !liste.isNullOrEmpty() && Trajet.effacement?.verdict != "fait"
+        effacer.visible(efface)
+        effacer.actif(!a.enEssai() && !Trajet.actif)
+        val relire = if (efface) "Relire" else "Relire les défauts"
+        commande.montrer(if (liste == null) "Lire les défauts" else relire, R.drawable.ic_redo)
         // Pendant un enregistrement, le cœur relit les défauts de lui-même.
         commande.actif(!a.enEssai() && !Trajet.actif)
     }
 
-    override fun empreinte(): Any = listOf(Trajet.defauts, deplie, Trajet.actif, Trajet.heureDefauts)
+    override fun empreinte(): Any =
+        listOf(Trajet.defauts, deplie, Trajet.actif, Trajet.heureDefauts, Trajet.effacement, a.enEssai())
 
     private fun icone(libelle: String) = when {
         libelle.contains("njecteur") -> R.drawable.ic_inj
@@ -644,6 +669,11 @@ class EcranDefauts(a: Actions) : Ecran(a) {
             }
         }
         if (Trajet.actif) note("Mis à jour pendant l'enregistrement.")
-        note("Lu à ${Trajet.heureDefauts}. Lecture seule : l'application n'efface aucun défaut.")
+        when (Trajet.effacement?.verdict) {
+            "fait" -> note("Les autres peuvent revenir en roulant : relis après un trajet.")
+            "refuse", "impossible" -> note("Rien n'a changé.")
+            "incertain" -> note("Liste d'avant : relis les défauts.")
+        }
+        note("Lu à ${Trajet.heureDefauts}.")
     }
 }

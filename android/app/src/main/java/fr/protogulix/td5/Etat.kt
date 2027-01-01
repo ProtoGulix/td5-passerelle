@@ -16,6 +16,9 @@ data class Mesure(val id: String, val nom: String, val valeur: String, val unite
 
 data class Defaut(val code: String, val etat: String, val libelle: String, val reserve: String)
 
+/** Issue du dernier effacement (Sortie::effacement du cœur). */
+data class Effacement(val verdict: String, val avant: Int, val motif: String)
+
 /** Carto annoncée par le calculateur ; `famille` et `moteur` vides si le code est inconnu. */
 data class Carto(val programme: String, val carburant: String, val homologation: String, val famille: String, val moteur: String)
 
@@ -73,6 +76,7 @@ object Trajet {
     /** `null` tant qu'aucune lecture n'a abouti. */
     @Volatile var defauts: List<Defaut>? = null
     @Volatile var heureDefauts = ""
+    @Volatile var effacement: Effacement? = null
 
     @Volatile var cycles = 0
     @Volatile var erreurs = 0
@@ -101,6 +105,7 @@ object Trajet {
     fun oublier() {
         mesures = emptyMap()
         defauts = null
+        effacement = null
         Historique.vider()
     }
 
@@ -161,6 +166,11 @@ object Trajet {
             if (c.size < 4) null else Defaut(c[0], c[1], c[2], c[3])
         }.toList()
         heureDefauts = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+    }
+
+    fun recevoirEffacement(texte: String) {
+        val c = texte.split('\t')
+        if (c.size >= 3) effacement = Effacement(c[0], c[1].toIntOrNull() ?: 0, c[2])
     }
 
     /** Message du cœur ou de l'application. */

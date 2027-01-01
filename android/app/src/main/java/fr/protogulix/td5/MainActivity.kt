@@ -653,10 +653,29 @@ class MainActivity : Activity(), Actions {
 
     override fun lireDefauts() {
         JournalApp.geste("Lire les défauts")
-        if (simule) return message("La lecture des défauts n'est pas simulée.")
-        if (!cableBranche()) return messageCable()
-        if (!cableAutorise()) return autoriserCable()
+        if (!simule && !cableBranche()) return messageCable()
+        if (!simule && !cableAutorise()) return autoriserCable()
+        Trajet.effacement = null
         lancer(Coeur.DEFAUTS)
+    }
+
+    override fun effacerDefauts() {
+        if (enCours || Trajet.actif) return
+        JournalApp.geste("Effacer les défauts")
+        if (!simule && !cableBranche()) return messageCable()
+        if (!simule && !cableAutorise()) return autoriserCable()
+        val n = Trajet.defauts?.size ?: return
+        AlertDialog.Builder(this)
+            .setTitle(if (n > 1) "Effacer les $n défauts ?" else "Effacer le défaut ?")
+            .setMessage("Contact mis, moteur arrêté.\nLa liste est d'abord gardée dans le journal.")
+            .setNegativeButton("Annuler") { _, _ -> JournalApp.geste("Annuler l'effacement") }
+            .setOnCancelListener { JournalApp.geste("Annuler l'effacement") }
+            .setPositiveButton("Effacer") { _, _ ->
+                JournalApp.geste("Confirmer l'effacement")
+                Trajet.effacement = null
+                lancer(Coeur.EFFACEMENT)
+            }
+            .show()
     }
 
     private fun occupe(valeur: Boolean) {
@@ -700,7 +719,6 @@ class MainActivity : Activity(), Actions {
         }
         if (simule) {
             noter("Calculateur simulé : ne teste ni le câble ni le véhicule.")
-            if (mode == Coeur.DEFAUTS) noter("Le simulateur refuse la lecture des défauts (normal).")
             executer(mode, null, "simulateur", "aucune (simulateur)")
             return
         }
@@ -757,6 +775,7 @@ class MainActivity : Activity(), Actions {
         val suffixe = when (mode) {
             Coeur.COMPATIBILITE -> "test"
             Coeur.DEFAUTS -> "defauts"
+            Coeur.EFFACEMENT -> "effacement"
             Coeur.CARBURANT -> "carto"
             else -> "sauvegarde"
         }
@@ -779,6 +798,20 @@ class MainActivity : Activity(), Actions {
                     JournalApp.noter("Défauts lus : ${Trajet.defauts?.size ?: 0}", Qui.CALCULATEUR, Etat.FAIT)
                 }
 
+                override fun garder(liste: String): Boolean {
+                    liste.lineSequence().filter { it.isNotEmpty() }
+                        .forEach { fichier.info("avant effacement : ${it.replace('\t', ' ').trim()}") }
+                    val gardee = fichier.erreur == null
+                    JournalApp.noter(
+                        "Liste gardée avant effacement : ${liste.lines().count { it.isNotEmpty() }}",
+                        etat = if (gardee) Etat.FAIT else Etat.ECHEC,
+                        detail = liste.trim().replace('\t', ' '),
+                    )
+                    return gardee
+                }
+
+                override fun effacement(texte: String) = Trajet.recevoirEffacement(texte)
+
                 override fun carto(texte: String) = Validation.recevoirCarto(texte)
 
                 override fun progres(lus: Int, total: Int) {
@@ -799,6 +832,7 @@ class MainActivity : Activity(), Actions {
                     }
                     fichier.echange(tMs, sens, hex, etiquette, code)
                     JournalApp.echange(sens, hex, etiquette, code)
+                    if (mode == Coeur.EFFACEMENT) noterEffacement(sens, hex, etiquette)
                 }
 
                 override fun continuer() = !arret.get()
@@ -812,12 +846,26 @@ class MainActivity : Activity(), Actions {
                 }
             } else if (lecture) {
                 conclureLecture(reussi)
-            } else if (!reussi) {
+            } else if (!reussi && mode == Coeur.DEFAUTS) {
                 message("Lecture des défauts non aboutie, voir le journal.")
             }
             noter(if (reussi) "✓ Essai réussi" else "Essai terminé sans dialogue complet avec le calculateur")
             noter("Trace : Téléchargements/Td5/${fichier.nom}")
             JournalApp.fichier = ""
+        }
+    }
+
+    /** La commande d'effacement et sa réponse se notent même quand tout va bien. */
+    private fun noterEffacement(sens: String, hex: String, etiquette: String) {
+        if (sens == "tx" && hex.startsWith("14 31 DD")) JournalApp.noter("Commande d'effacement envoyée")
+        if (sens == "rx" && etiquette.endsWith("Effacement des défauts")) {
+            val refus = hex.startsWith("03 7F")
+            JournalApp.noter(
+                if (refus) "Effacement refusé" else "Effacement accepté",
+                Qui.CALCULATEUR,
+                if (refus) Etat.ECHEC else Etat.FAIT,
+                detail = "RX $hex",
+            )
         }
     }
 

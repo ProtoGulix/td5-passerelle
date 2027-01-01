@@ -31,11 +31,19 @@ En phase 1, les outils n'envoient **que** les trames suivantes au calculateur. T
 | `02 21 32` | Nom de la cartographie, bibliothèque Rust et application (ajoutée le 31/12/2026) | [protocole-td5.md](protocole-td5.md#nom-de-la-cartographie) |
 | `05 23 a2 a1 a0 nn` | Lecture mémoire, outil Python (ajoutée le 26/12/2026) et bibliothèque Rust pour l'application (31/12/2026) : adresses `0x110000` à `0x13FFEF`, 64 ou 16 octets | [cartographie-nnn.md](cartographie-nnn.md#lire-et-sauvegarder-la-carto-en-place) |
 
-Toutes sont des lectures ou des ouvertures et fermetures de session. La mémoire lue contient le VIN et le codage antidémarrage : elle n'est jamais écrite dans les traces. Les trames sont données sans leur somme de contrôle. L'ajout d'une trame à cette liste passe par une pull request qui documente sa source et son effet.
+Toutes celles de ce tableau sont des lectures ou des ouvertures et fermetures de session. La mémoire lue contient le VIN et le codage antidémarrage : elle n'est jamais écrite dans les traces. Les trames sont données sans leur somme de contrôle. L'ajout d'une trame à cette liste passe par une pull request qui documente sa source et son effet.
+
+## Écriture autorisée
+
+| Trame | Niveau | Effet | Source |
+| --- | --- | --- | --- |
+| `14 31 DD` + 18 octets à zéro | 1 | Efface les défauts mémorisés (ajoutée le 01/01/2027) | [protocole-td5.md](protocole-td5.md#défauts) |
+
+Elle ne figure pas dans la liste blanche ci-dessus : la bibliothèque Rust ne la compile qu'avec l'option `effacement` (application Android, ni le boîtier ni l'outil Python) et seule la fonction d'effacement l'envoie. Conditions : confirmation, moteur arrêté, défauts relus et enregistrés avant, relecture après.
 
 ## Niveaux d'écriture
 
-Règle décidée le 25/12/2026. Elle fixe les conditions, elle n'autorise encore aucune trame : la liste blanche ci-dessus reste la seule en vigueur tant qu'une pull request n'ajoute pas les trames d'un niveau, avec leur source et leur effet.
+Règle décidée le 25/12/2026. Elle fixe les conditions ; hors les trames ci-dessus, rien n'est autorisé tant qu'une pull request n'ajoute pas les trames d'un niveau, avec leur source et leur effet.
 
 | Niveau | Fonctions | Conditions |
 | --- | --- | --- |

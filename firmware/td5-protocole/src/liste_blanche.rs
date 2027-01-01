@@ -31,6 +31,18 @@ pub const LECTURE_DEFAUTS: &[u8] = &[0x02, 0x21, 0x3B];
 /// Nom de la cartographie : ajoutée le 31/12/2026, lecture seule (docs/securite.md).
 pub const LECTURE_CARTO: &[u8] = &[0x02, 0x21, 0x32];
 
+/// Effacement des défauts : routine `31 DD` et 18 octets à zéro (niveau 1,
+/// docs/securite.md). Absente de [`verifier`] : seule
+/// `Session::effacer_defauts` l'envoie.
+#[cfg(feature = "effacement")]
+pub const EFFACEMENT_DEFAUTS: [u8; 21] = {
+    let mut trame = [0; 21];
+    trame[0] = 0x14;
+    trame[1] = 0x31;
+    trame[2] = 0xDD;
+    trame
+};
+
 /// Lecture de la mémoire flash (`05 23`, adresse sur 3 octets, nombre d'octets),
 /// lecture seule (docs/securite.md). Plages de `read_NNN_Flash.py` (Ekaitza_Itzali).
 pub const PREFIXE_LECTURE_MEMOIRE: [u8; 2] = [0x05, 0x23];

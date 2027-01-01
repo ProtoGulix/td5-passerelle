@@ -7,6 +7,10 @@ description = "Protocole K-line du calculateur Land Rover Td5 : trames, liste bl
 repository = "https://github.com/ProtoGulix/td5-passerelle"
 publish = false
 
+[features]
+# Écriture de niveau 1 (docs/securite.md) : désactivée par défaut.
+effacement = []
+
 [dependencies]
 
 [dev-dependencies]

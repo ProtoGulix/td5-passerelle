@@ -89,6 +89,18 @@ impl<P: PortK, J: Journal> Session<P, J> {
         }
     }
 
+    /// Efface les défauts mémorisés. `_lus` est la carte lue juste avant :
+    /// l'appelant l'a enregistrée (S-03). Seule une relecture dit ce qui a
+    /// été effacé.
+    #[cfg(feature = "effacement")]
+    pub fn effacer_defauts(&mut self, _lus: &CarteDefauts) -> Result<(), Erreur> {
+        let reponse = self.ligne.effacer_defauts()?;
+        match reponse.octets() {
+            [0x02, 0x71, 0xDD, _] => Ok(()),
+            _ => Err(Erreur::ReponseInvalide),
+        }
+    }
+
     /// Lit la carte des défauts (`02 21 3B`).
     pub fn lire_defauts(&mut self) -> Result<CarteDefauts, Erreur> {
         let reponse = self.ligne.echanger(liste_blanche::LECTURE_DEFAUTS)?;
