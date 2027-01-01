@@ -337,7 +337,7 @@ from td5 import defauts
 
 def test_table_des_defauts_partagee():
     t = defauts.table()
-    assert len(t) == 212
+    assert len(t) == 213
     assert t[(2, 4)]["libelle"] == "Tension batterie"
 
 

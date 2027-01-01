@@ -143,6 +143,7 @@ code;octet;bit;etat;libelle;a_verifier
 24-4;24;4;present;Vanne EGR bloquée ouverte;
 24-5;24;5;present;Vanne EGR bloquée fermée;
 24-7;24;7;present;Boîte automatique : défaut détecté;
+24-8;24;8;present;Bus CAN : échec de réinitialisation;déduit du programme : levé aussi quand le calculateur n'a pas de contrôleur CAN
 25-4;25;4;memorise;Capteur de pédale d'accélérateur 1 : hors plage;marqué mémorisé dans un groupe de défauts présents
 25-5;25;5;memorise;Capteur de pédale d'accélérateur 2 : hors plage;marqué mémorisé dans un groupe de défauts présents
 25-6;25;6;present;Pédale d'accélérateur : défaut détecté;

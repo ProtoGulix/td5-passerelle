@@ -129,7 +129,7 @@ mod tests {
             assert!(!champs[4].is_empty(), "{ligne}");
             n += 1;
         }
-        assert_eq!(n, 212);
+        assert_eq!(n, 213);
     }
 
     #[test]

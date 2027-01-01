@@ -126,7 +126,7 @@ Le programme recopie des entrées anti-rebond dans `0x0C38`-`0x0C39` ; les noms 
 
 | `21 1E` | Nom | État |
 | --- | --- | --- |
-| 0.0 | Second contact de frein | non confirmé : inchangé pédale enfoncée (série du 01/01/2027) |
+| 0.0 | Second contact de frein | probable : entrée `$FA11` bit 2, lue avec le frein par la logique du régulateur (`0x113666`) ; inchangée pédale enfoncée sur un Defender sans régulateur, sans doute non câblée |
 | 0.1 | Embrayage (0 = enfoncé) | confirmé sur véhicule |
 | 0.2, 0.3, 0.4 | Régulateur : marche, réglage, reprise | confirmé : ce sont les entrées du bit 28 de `21 20` |
 | 1.1 | Contact | probable |
@@ -164,6 +164,10 @@ Trois entrées, chacune vue active à l'état bas, après anti-rebond : marche (
 | au-dessus de a5+`0x49E` (+150 mg) | 24-5 / 20-5, « EGR bloquée fermée » |
 
 Seuils et bits confirmés à l'émulateur, libellés concordants avec [donnees/defauts-td5.csv](donnees/defauts-td5.csv). Valeurs de la carto 160 ch étudiée. La surveillance a en plus des conditions d'activation (températures, autres défauts, une entrée non identifiée `0xFA11` bit 5) non détaillées. Aucun autre test de vraisemblance du débitmètre n'a été trouvé parmi les lecteurs de la valeur mesurée (probable) : en dehors de l'EGR, son autre lecteur est la boucle de correction EGR.
+
+## `24-8` : bus CAN
+
+Contrepartie présente de `19-8` (`0x1109C6` lève les deux ensemble quand la puce CAN ne devient pas prête). Levé seul (`0x1109FC`) quand le test mémoire de la puce échoue (`0x110B16`), ce qui arrive aussi quand il n'y en a pas : c'est le même test que le bit 0 de `21 20`. Rejoué à l'émulateur. Sur un calculateur sans CAN, `24-8` revient donc à chaque remise sous tension : **sans conséquence** (probable), et l'effacer ne le fait pas disparaître durablement.
 
 ## Test du compte-tours
 
