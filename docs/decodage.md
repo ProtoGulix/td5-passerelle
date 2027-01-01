@@ -211,6 +211,21 @@ Lu dans le programme (probable), aucune n'a été envoyée. **Plusieurs écriven
 | `DC` | Écrit deux valeurs internes (`0x0648`, `0x064A`), rôle inconnu |
 | `C0`, `D0`, `D1`, `D7` | Antidémarrage, non étudiées |
 
+## Liste de tous les services acceptés
+
+Exécuté à l'émulateur, tous les codes de 0x00 à 0x3E en premier octet, jamais envoyé à la voiture.
+
+Le programme répond à tout code non dans la table des services (reçu tel quel, `+0x40`), ce qui n'a aucun sens réel : une vraie K-line a son propre filtre. Seuls les codes ci-après ont un comportement particulier :
+
+* `21` et `1A` (identification) : refusés tant que l'accès sécurisé n'a pas été fait, comme `21 43` (confirmé).
+* `30`, `31`, `32` (actionneurs et routines) : une combinaison d'états internes les refuse selon le type de session en cours ; le détail de ces états n'est pas éclairci (probable : incompatible avec un certain niveau de sécurité).
+* `33` : toujours refusé dans mes essais ; il demande un format de requête particulier (une routine déjà lancée), pas testé.
+* `3B`, `3D` : refusés avec une requête générique ; ils exigent un sous-code précis, déjà documenté plus haut pour `3D`.
+
+**Point sensible repéré, non creusé** : une valeur particulière du sous-code de `10` (changement de session) fait sauter le programme à une adresse lue dans le code de base (`0x100004`), avant de lire la mémoire à cette adresse et d'y exécuter ce qu'elle contient. C'est très probablement l'entrée d'un mode de reprogrammation ou d'un bootloader. Cela confirme qu'il existe un chemin de reprogrammation derrière la session `34/36/37/A0` déjà écartée ; je n'ai pas exploré plus loin, ce terrain est hors de ce qui a été demandé.
+
+Rien de nouveau côté options, organes ou capteurs dans cette liste : elle recoupe surtout ce qui était déjà noté sur les sessions et l'accès sécurisé.
+
 ## Conditions des défauts
 
 Lu dans le programme (probable), seuils en carto, voir [donnees/reglages-a5.csv](donnees/reglages-a5.csv). « Repli » : le calculateur remplace la mesure par la valeur de carto indiquée.
