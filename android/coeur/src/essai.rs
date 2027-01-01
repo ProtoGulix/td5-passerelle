@@ -7,6 +7,7 @@ use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::carto;
+use crate::direct;
 use td5_protocole::defauts::{CarteDefauts, Etat};
 use td5_protocole::liste_blanche::MEMOIRE_DEBUT;
 use td5_protocole::{Erreur, Journal, LigneK, PortK, Session, donnees, liste_blanche};
@@ -53,6 +54,14 @@ pub enum Mode {
     Effacement,
     /// Une étape de la série de tests : toutes les entrées du service 21, une fois.
     Serie,
+    /// Relit les options (`21 20`).
+    Options,
+    /// Contacteurs (`21 1E`), en boucle jusqu'à l'arrêt demandé.
+    Contacteurs,
+    /// Air mesuré et attendu (`21 1D`), en boucle jusqu'à l'arrêt demandé.
+    Air,
+    /// Commande le compte-tours, moteur arrêté.
+    CompteTours,
 }
 
 /// Méthode de l'impulsion basse d'initialisation.
@@ -105,7 +114,7 @@ pub trait Sortie {
 }
 
 #[derive(Clone, Default)]
-struct Tampon(Rc<RefCell<Vec<Echange>>>);
+pub(crate) struct Tampon(Rc<RefCell<Vec<Echange>>>);
 
 pub fn hexa(octets: &[u8]) -> String {
     let mut s = String::new();
@@ -129,7 +138,7 @@ impl Tampon {
         });
     }
 
-    fn vider(&self, sortie: &mut impl Sortie) {
+    pub(crate) fn vider(&self, sortie: &mut impl Sortie) {
         for e in self.0.borrow_mut().drain(..) {
             sortie.trace(&e);
         }
@@ -255,6 +264,10 @@ pub fn executer<P: PortEssai, S: Sortie>(
         Mode::Sauvegarde => memoire(&mut session, MEMOIRE_DEBUT, &generer_cle, &tampon, sortie),
         Mode::Effacement => effacement(&mut session, &tampon, sortie),
         Mode::Serie => serie(&mut session, &generer_cle, &tampon, sortie),
+        Mode::Options => options(&mut session, &tampon, sortie),
+        Mode::Contacteurs => direct::contacteurs(&mut session, &tampon, sortie),
+        Mode::Air => direct::air(&mut session, &tampon, sortie),
+        Mode::CompteTours => direct::compte_tours(&mut session, &tampon, sortie),
     };
     // Sans cela, le calculateur refuse l'ouverture suivante.
     session.fermer();
@@ -427,17 +440,31 @@ fn injecteurs<P: PortK, S: Sortie>(
     }
 }
 
-/// Options en octets bruts, à décoder. Un échec n'invalide pas la connexion.
-fn options<P: PortK, S: Sortie>(session: &mut Session<P, Tampon>, tampon: &Tampon, sortie: &mut S) {
+/// Options (`21 20`). Un échec n'invalide pas la connexion.
+fn options<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    tampon: &Tampon,
+    sortie: &mut S,
+) -> bool {
     session.ligne.port.attendre_ms(ATTENTE_LECTURE_FRAGILE_MS);
     let resultat = session.lire(liste_blanche::LECTURE_OPTIONS);
     tampon.vider(sortie);
     match resultat {
-        Ok(r) => sortie.ligne(&format!(
-            "✓ Options du calculateur (21 20, non décodées) : {}",
-            hexa(r.octets())
-        )),
-        Err(e) => sortie.ligne(&format!("✗ Options du calculateur non lues : {e}")),
+        Ok(r) => {
+            sortie.ligne(&format!(
+                "✓ Options du calculateur (21 20) : {}",
+                hexa(r.octets())
+            ));
+            match direct::options(r.octets()) {
+                Some(t) => sortie.tableau(&t),
+                None => return false,
+            }
+            true
+        }
+        Err(e) => {
+            sortie.ligne(&format!("✗ Options du calculateur non lues : {e}"));
+            false
+        }
     }
 }
 
@@ -557,7 +584,7 @@ fn effacement<P: PortK, S: Sortie>(
 
 /// Régime en tr/min, relu jusqu'à [`ESSAIS_REGIME`] fois : demandé trop tôt après
 /// les défauts, le calculateur ne répond pas toujours.
-fn regime<P: PortK, S: Sortie>(
+pub(crate) fn regime<P: PortK, S: Sortie>(
     session: &mut Session<P, Tampon>,
     tampon: &Tampon,
     sortie: &mut S,

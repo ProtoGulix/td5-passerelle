@@ -42,7 +42,11 @@ Toutes celles de ce tableau sont des lectures ou des ouvertures et fermetures de
 | --- | --- | --- | --- |
 | `14 31 DD` + 18 octets à zéro | 1 | Efface les défauts mémorisés (ajoutée le 01/01/2027) | [protocole-td5.md](protocole-td5.md#défauts) |
 
-Elle ne figure pas dans la liste blanche ci-dessus : la bibliothèque Rust ne la compile qu'avec l'option `effacement` (application Android, ni le boîtier ni l'outil Python) et seule la fonction d'effacement l'envoie. Conditions : confirmation, moteur arrêté, défauts relus et enregistrés avant, relecture après.
+| `03 30 B7 FF` | 1 | Test du compte-tours : environ 3 000 tr/min pendant environ 0,5 s (ajoutée le 01/01/2027), réponse `02 70 B7` | [decodage.md](decodage.md#test-du-compte-tours) |
+
+Le test du compte-tours n'est compilé qu'avec l'option `actionneurs` (application Android seulement) et seule sa fonction l'envoie, une fois. Conditions : confirmation à chaque envoi, régime relu juste avant, refus si le moteur tourne ou si le régime est inconnu. Aucun autre actionneur n'est admis.
+
+L'effacement ne figure pas dans la liste blanche ci-dessus : la bibliothèque Rust ne la compile qu'avec l'option `effacement` (application Android, ni le boîtier ni l'outil Python) et seule la fonction d'effacement l'envoie. Conditions : confirmation, moteur arrêté, défauts relus et enregistrés avant, relecture après.
 
 ## Niveaux d'écriture
 

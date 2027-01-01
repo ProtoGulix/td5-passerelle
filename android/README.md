@@ -1,6 +1,6 @@
 # Application Android
 
-Application de test du cœur Td5 sur téléphone, **en lecture seule sauf l'effacement des défauts** : détection du câble KKL, test de compatibilité, lecture des défauts et des valeurs. Elle s'appuie sur [td5-protocole](../firmware/td5-protocole/) (Rust), et pilote le câble par les API USB hôte d'Android, sans root.
+Application de test du cœur Td5 sur téléphone, **en lecture seule sauf l'effacement des défauts et le test du compte-tours** ([sécurité](../docs/securite.md)) : détection du câble KKL, test de compatibilité, lecture des défauts et des valeurs. Elle s'appuie sur [td5-protocole](../firmware/td5-protocole/) (Rust), et pilote le câble par les API USB hôte d'Android, sans root.
 
 Rien n'a encore été essayé sur téléphone avec le câble ni sur le véhicule.
 

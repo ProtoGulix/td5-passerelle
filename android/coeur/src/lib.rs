@@ -5,6 +5,7 @@
 //! simulé ; [`pont`] le relie à Java par JNI.
 
 pub mod carto;
+mod direct;
 pub mod essai;
 mod pont;
 pub mod scenario;

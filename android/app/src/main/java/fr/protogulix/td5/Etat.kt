@@ -32,7 +32,7 @@ enum class Etape(val libelle: String, val icone: Int) {
     PORT("Port et impulsion", R.drawable.ic_port),
     ECHO("Écho K-line (12 V)", R.drawable.ic_echo),
     SESSION("Session et clé", R.drawable.ic_key),
-    OPTIONS("Options du calculateur", R.drawable.ic_chip),
+    OPTIONS("Options et contacteurs", R.drawable.ic_chip),
 }
 
 /** Dernière connexion. */
@@ -48,13 +48,9 @@ object Validation {
         if (c.size == 5) carto = Carto(c[0], c[1], c[2], c[3], c[4])
     }
 
-    /** Réponse brute à la lecture des options, vide tant qu'elle n'a pas abouti. */
-    @Volatile var options = ""
-
     /** Ligne du cœur : le résultat de l'étape des options. */
     fun recevoirLigne(texte: String) {
         if (texte.startsWith("✓ Options du calculateur")) {
-            options = texte.substringAfter(" : ")
             noter(Etape.OPTIONS)
         } else if (texte.startsWith("✗ Options du calculateur")) {
             noter(Etape.OPTIONS, Pas.ECHEC)
@@ -70,7 +66,6 @@ object Validation {
         pas.clear()
         conseil = ""
         carto = null
-        options = ""
     }
 }
 

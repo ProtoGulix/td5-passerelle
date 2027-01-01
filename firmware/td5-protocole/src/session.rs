@@ -106,6 +106,17 @@ impl<P: PortK, J: Journal> Session<P, J> {
         }
     }
 
+    /// Fait afficher environ 3 000 tr/min au compte-tours pendant environ 0,5 s
+    /// (`30 B7 FF`). L'appelant a vérifié que le moteur est arrêté.
+    #[cfg(feature = "actionneurs")]
+    pub fn tester_compte_tours(&mut self) -> Result<(), Erreur> {
+        let reponse = self.ligne.tester_compte_tours()?;
+        match reponse.octets() {
+            [0x02, 0x70, 0xB7, _] => Ok(()),
+            _ => Err(Erreur::ReponseInvalide),
+        }
+    }
+
     /// Lit la carte des défauts (`02 21 3B`).
     pub fn lire_defauts(&mut self) -> Result<CarteDefauts, Erreur> {
         let reponse = self.ligne.echanger(liste_blanche::LECTURE_DEFAUTS)?;

@@ -160,6 +160,12 @@ impl<P: PortK, J: Journal> LigneK<P, J> {
         )
     }
 
+    /// Envoie la commande du test du compte-tours, une seule fois.
+    #[cfg(feature = "actionneurs")]
+    pub(crate) fn tester_compte_tours(&mut self) -> Result<Reponse, Erreur> {
+        self.emettre(&liste_blanche::TEST_COMPTE_TOURS, "Test du compte-tours", 5)
+    }
+
     fn emettre(
         &mut self,
         requete: &[u8],

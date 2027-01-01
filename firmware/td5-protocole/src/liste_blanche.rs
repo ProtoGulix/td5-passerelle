@@ -57,6 +57,12 @@ pub const EFFACEMENT_DEFAUTS: [u8; 21] = {
     trame
 };
 
+/// Test du compte-tours (`30 B7 FF`), seule commande d'actionneur (niveau 1,
+/// docs/securite.md). Absente de [`verifier`] : seule
+/// `Session::tester_compte_tours` l'envoie.
+#[cfg(feature = "actionneurs")]
+pub const TEST_COMPTE_TOURS: [u8; 4] = [0x03, 0x30, 0xB7, 0xFF];
+
 /// Lecture de la mémoire flash (`05 23`, adresse sur 3 octets, nombre d'octets),
 /// lecture seule (docs/securite.md). Plages de `read_NNN_Flash.py` (Ekaitza_Itzali).
 pub const PREFIXE_LECTURE_MEMOIRE: [u8; 2] = [0x05, 0x23];
@@ -193,6 +199,7 @@ mod tests {
         let interdites: &[&[u8]] = &[
             &[0x02, 0x21, 0x02],
             &[0x02, 0x3E, 0x01],
+            &[0x03, 0x30, 0xB7, 0xFF],
             &[0x04, 0x27, 0x02, 0xAB],
             &[0x14, 0x31, 0xDD, 0x00],
             &[0x02, 0x21, 0x09, 0x00],

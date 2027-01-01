@@ -167,9 +167,9 @@ Seuils et bits confirmés à l'émulateur, libellés concordants avec [donnees/d
 
 ## Test du compte-tours
 
-Lu dans le programme et rejoué à l'émulateur ; **jamais envoyé à un véhicule**, absent de la liste blanche.
+Lu dans le programme et rejoué à l'émulateur. Implémenté dans l'application (moteur arrêté, confirmation), **jamais envoyé à un véhicule** par ce projet. La trame et sa réponse `02 70 B7 29` figurent dans un [relevé sur MSB](https://github.com/EA2EGA/Ekaitza_Itzali/tree/master/Sniffing).
 
-* Trame : `03 30 B7 xx` + somme (`E9` pour `FF`).
+* Trame : `03 30 B7 xx` + somme (`E9` pour `FF`). L'application n'envoie que `FF`, puis attend 0,7 s avant de fermer la session.
 * `FF` : sortie forcée à 3 000 tr/min, soit 100 Hz avec 20 impulsions par 600 tr (2 par tour). `F0` : sortie forcée à 0. `00` : rend la main au calculateur.
 * Durée : environ **0,5 s** (50 pas d'environ 10 ms, a5+`0x54C`), puis relâchement automatique. Renvoyer la trame relance la temporisation. Une demande de session ou d'accès l'interrompt.
 * Conditions : aucun contrôle du régime dans ce chemin, donc accepté moteur tournant ou arrêté. La session doit avoir passé l'accès sécurisé (probable).
@@ -240,7 +240,7 @@ Le calculateur reçoit et rend des **nombres** (`31 DF`, `21 3D`) : la conversio
 * La polarité et le comportement de chaque contacteur (`21 1E`, `1F`, `39`) : série de tests.
 * Que les bits 16, 27, 28 de `21 20` passent à 1 en actionnant clim, embrayage, régulateur après une mise du contact.
 * Les sorties `21 36` moteur tournant.
-* La fréquence réelle en broche 19 pendant un test compte-tours (commande non implémentée).
+* La fréquence réelle en broche 19 pendant un test compte-tours (jamais envoyé).
 * La cause réelle de 14-3 / 14-4 (câblage, instrument) : mesure sur le circuit.
 
 Étapes utiles de la série : Repos ×2, Frein, Embrayage, Accélérateur, Ralenti ; Climatisation et Régulateur si montés. Les autres sont facultatives.

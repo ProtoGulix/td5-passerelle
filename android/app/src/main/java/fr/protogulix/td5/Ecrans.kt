@@ -34,6 +34,10 @@ interface Actions {
     fun tester()
     fun lireDefauts()
     fun lireEtape()
+    /** Options, contacteurs ou air ([Coeur]). */
+    fun lire(mode: Int)
+    /** Demande confirmation, puis commande le compte-tours. */
+    fun testerCompteTours()
     /** Demande confirmation, puis efface. */
     fun effacerDefauts()
     fun demarrerTrajet()
@@ -76,7 +80,10 @@ enum class Page(val libelle: String, val icone: Int) {
     ROUTE_CHOIX("Valeur", R.drawable.ic_rpm),
     VALEUR("Valeur", R.drawable.ic_rpm),
     JOURNAL("Journal", R.drawable.ic_list),
-    SERIE("Série de tests", R.drawable.ic_list);
+    SERIE("Série de tests", R.drawable.ic_list),
+    OPTIONS("Options", R.drawable.ic_chip),
+    AIR("Air du moteur", R.drawable.ic_air),
+    COMPTE_TOURS("Test compte-tours", R.drawable.ic_rpm);
 
     val onglet get() = ordinal <= TRACES.ordinal
 }
@@ -255,7 +262,7 @@ class EcranCable(a: Actions) : Ecran(a) {
     }
 
     override fun empreinte(): Any =
-        listOf(Etape.values().map { etat(it) }, a.cleImportee(), Validation.conseil, Validation.carto, Validation.options, Calculateur.phase)
+        listOf(Etape.values().map { etat(it) }, a.cleImportee(), Validation.conseil, Validation.carto, Calculateur.phase)
 
     private fun teinte(p: Pas) = when (p) {
         Pas.OK -> Teinte.BON
@@ -334,10 +341,12 @@ class EcranCable(a: Actions) : Ecran(a) {
                 pastille(signe(pas), teinte(pas), 30),
             ).apply { minimumHeight = dp(46) }
             if (pas == Pas.ECHEC) rang.setBackgroundColor(Teinte.FOND_ERREUR)
-            val bloc = colonne(rang)
-            if (e == Etape.OPTIONS && pas == Pas.OK) {
-                bloc.addView(texte("Non décodées : ${Validation.options}", 13f, Teinte.DISCRET).place(gauche = 36))
+            // L'étape des options mène à leur écran.
+            if (e == Etape.OPTIONS) {
+                rang.addView(texte("›", 22f, Teinte.DISCRET).place(WRAP_CONTENT, gauche = 10))
+                rang.setOnClickListener { a.aller(Page.OPTIONS) }
             }
+            val bloc = colonne(rang)
             bloc.addView(filet())
             ajouter(bloc, 0)
         }
@@ -352,6 +361,7 @@ class EcranCable(a: Actions) : Ecran(a) {
         )
         if (Validation.carto != null || Calculateur.phase != Phase.ACCUEIL) carte()
         if (!a.simule && echec() && Validation.conseil.isNotEmpty()) note(Validation.conseil.removePrefix("✗ "))
+        ajouter(rang(R.drawable.ic_air, "Air du moteur") { a.aller(Page.AIR) })
         ajouter(rang(R.drawable.ic_list, "Série de tests") { a.aller(Page.SERIE) })
         ajouter(rang(R.drawable.ic_warn, "Signaler un problème") { a.aller(Page.RAPPORT) })
     }
