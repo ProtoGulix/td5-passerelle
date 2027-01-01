@@ -312,9 +312,10 @@ Programme (`0x12676C`).
 | `A2` | Voyant moteur | 1.4 | aucun |
 | `A3` | Compresseur de clim | 1.3 | faible |
 | `A4` | Ventilateur | 0.1 | pales en rotation |
-| `A5` | non identifié | 1.1 | inconnu |
+| `A5` | ventilateur de radiateur (déduit) | 1.1 | inconnu |
 | `AB` | Voyant de préchauffage | 1.5 | aucun |
-| `AC`, `AE` | non identifiés | 0.2, aucun | inconnu |
+| `AC` | support moteur actif (déduit) | 0.2 | inconnu |
+| `AE` | aiguillage des sondes de température (déduit) | aucun | fausse les températures : ne pas commander |
 | `B3` | Relais de préchauffage | 1.6 | bougies sous tension tant que la commande est répétée, sans limite dans le programme |
 | `B7` | Compte-tours | aucun | aucun moteur arrêté |
 | `B9`, `BA`, `BF`, `C0` | non identifiés ou jauge (`BA` force la valeur affichée) | aucun | inconnu |
