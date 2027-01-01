@@ -106,3 +106,27 @@ Bit 0 = poids faible du mot de 32 bits (dernier octet de la réponse). Les drape
 * **Défaut présent 14-3 / 14-4** (prouvé pour la mécanique) : bits 2 et 3 du mot RAM `0x622`, rempli par la lecture QSPI des étages de sortie (`0x117E14`). C'est une **mesure en direct** du circuit. La carto ne la masque pas à cet endroit.
 * **Défaut mémorisé 10-3 / 10-4** : mot `0xF6A`, copie du précédent après confirmation (`0x118414`). L'effacement le remet à zéro ; il revient tant que le présent reste.
 * **Inconnu** : mettre a5+`0x58E` à zéro ferait-il disparaître 14-3 ? Quel bit de `21 20` commande la sortie boîte / ABS ?
+
+## Bits de `21 20` venant de la carto : comparaison des 49 cartos de base
+
+Cartos de [Td5MapEditor](https://github.com/Luca72/Td5MapEditor), rangées d'après ses libellés, programme exécuté avec l'émulateur (PR 28), mémoire vive à zéro.
+
+**Prouvé** (sur le programme émulé) : chacun des bits 1, 20, 24, 25, 26 suit un seul mot de carto (1 s'il est > 0) ; changer ce mot ne change que ce bit. Les bits fixes et les sources en mémoire vive sont les mêmes dans les 49 cartos.
+
+| Bit | Mot (sttlp) | Mis sur | Ce que c'est |
+|---|---|---|---|
+| 1 | a5+`0x43A` (8) | tous les Discovery, aucun Defender | inconnu ; le mot sert au traitement d'un signal à impulsions (`0x113FA4`-`0x1142E6`) |
+| 20 | a5+`0x48A` (250) | les 49 | inconnu |
+| 24 | a5+`0x58E` (20) | les 49 | compte-tours (probable, voir plus haut) |
+| 25 | a5+`0x60C` (16) | tous les Discovery, aucun Defender | inconnu |
+| 26 | a5+`0x4A6` (250) | toutes les EU3 (Defender compris), aucune EU2 | équipement EU3 (probable), lequel : inconnu |
+
+Boîte manuelle ou automatique, Europe, reste du monde ou Corée : aucun de ces cinq bits ne change. La valeur des mots varie aussi d'une carto à l'autre par leur adresse (`--bits` la donne).
+
+### Conséquence pour la série sur voiture
+
+`21 20` est une configuration : les étapes ne sont pas attendues la faire bouger, et ne nommeront pas ses bits. Elles restent utiles pour les contacteurs (`21 1E`, `1F`, `36`, `39`), que l'émulateur ne peut pas deviner.
+
+* Utiles : Repos ×2, Frein, Embrayage, Accélérateur, Ralenti.
+* Si monté : Climatisation.
+* Facultatives : Régulateur, Ralenti + clim et phares, 2500 tr/min, Après arrêt.
