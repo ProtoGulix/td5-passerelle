@@ -9,13 +9,15 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.EditText
 import android.widget.FrameLayout
 
-/** Traces : partage, renommage, suppression et purge. */
+/** Trajets enregistrés : partage, renommage, suppression et purge. */
 class EcranTraces(a: Actions) : Ecran(a) {
     private var traces: List<FichierTrace> = emptyList()
+    /** Avec les échanges des tests et lectures, qu'on ouvre depuis le journal. */
+    private var toutes: List<FichierTrace> = emptyList()
     private var choix: Set<String>? = null
     private var version = 0
 
-    private val purger = ui.bouton("Purger les traces…", R.drawable.ic_trash) { demanderPurge() }
+    private val purger = ui.bouton("Purger…", R.drawable.ic_trash) { demanderPurge() }
     private val renommer = ui.bouton("Renommer", R.drawable.ic_edit, taille = 15f) { demanderNom() }
     private val partager = ui.bouton("Partager", R.drawable.ic_share, taille = 15f) { a.partager(choisies()) }
     private val supprimer = ui.bouton("Supprimer", R.drawable.ic_trash, couleur = Teinte.ERREUR, taille = 15f) {
@@ -28,7 +30,8 @@ class EcranTraces(a: Actions) : Ecran(a) {
 
     /** La liste est relue à chaque ouverture de l'écran et après un changement. */
     fun relire() {
-        traces = a.traces()
+        toutes = a.traces()
+        traces = toutes.filter { it.genre == "trajet" }
         choix = null
         version++
     }
@@ -44,9 +47,9 @@ class EcranTraces(a: Actions) : Ecran(a) {
     private fun choisies() = traces.filter { choix?.contains(it.nom) == true }
 
     override fun bandeau(): Bandeau {
-        if (traces.isEmpty()) return Bandeau("Traces", "0 trace")
-        val n = choix?.size ?: return Bandeau("Traces", "${traces.size} fichiers · ${taille(traces.sumOf { it.octets })}")
-        return Bandeau("Traces", "$n sélectionnée${if (n > 1) "s" else ""}")
+        if (traces.isEmpty()) return Bandeau("Trajets", "Aucun")
+        val n = choix?.size ?: return Bandeau("Trajets", "${traces.size} fichiers · ${taille(traces.sumOf { it.octets })}")
+        return Bandeau("Trajets", "$n sélectionné${if (n > 1) "s" else ""}")
     }
 
     override fun commandes() {
@@ -57,7 +60,7 @@ class EcranTraces(a: Actions) : Ecran(a) {
         renommer.actif(n == 1)
         partager.actif(n > 0)
         supprimer.actif(n > 0)
-        purger.actif(traces.isNotEmpty())
+        purger.actif(toutes.isNotEmpty())
     }
 
     override fun empreinte(): Any = listOf(version, choix ?: "aucun")
@@ -71,7 +74,7 @@ class EcranTraces(a: Actions) : Ecran(a) {
     override fun dessiner() = with(ui) {
         corps.removeAllViews()
         if (traces.isEmpty()) {
-            vide(R.drawable.ic_file, "Aucune trace", "Elles arrivent après un trajet.")
+            vide(R.drawable.ic_file, "Aucun trajet", "Enregistre-en un depuis Trajet.")
             return
         }
         val bascule = texte(if (choix == null) "Sélectionner" else "Annuler", 17f, police = gras)
@@ -111,14 +114,14 @@ class EcranTraces(a: Actions) : Ecran(a) {
             ajouter(colonne(rang, filet()))
         }
         note("Toucher : partager. Appui long : sélectionner.")
-        note("Les traces contiennent les seeds et clés échangés : ne pas les publier telles quelles.", 6)
+        note("Les fichiers contiennent les seeds et clés échangés : ne pas les publier telles quelles.", 6)
     }
 
     private fun demanderNom() {
         val t = choisies().singleOrNull() ?: return
         val champ = EditText(ui.context).apply {
             setText(t.surnom)
-            hint = "Nom de la trace"
+            hint = "Nom du trajet"
             setSingleLine()
             filters = arrayOf<InputFilter>(InputFilter.LengthFilter(60))
         }
@@ -137,7 +140,7 @@ class EcranTraces(a: Actions) : Ecran(a) {
 
     private fun confirmer(liste: List<FichierTrace>) {
         if (liste.isEmpty()) return
-        val quoi = liste.singleOrNull()?.let { "« ${it.titre} »" } ?: "${liste.size} traces"
+        val quoi = liste.singleOrNull()?.let { "« ${it.titre} »" } ?: "${liste.size} fichiers"
         AlertDialog.Builder(ui.context)
             .setTitle("Supprimer $quoi ?")
             .setMessage("Les fichiers sont effacés du téléphone. C'est définitif.")
@@ -149,9 +152,9 @@ class EcranTraces(a: Actions) : Ecran(a) {
     private fun demanderPurge() {
         val limite = java.time.LocalDateTime.now().minusDays(30)
         val lots = listOf(
-            "Les tests de câble" to traces.filter { it.genre == "test" },
-            "Plus de 30 jours" to traces.filter { it.date?.isBefore(limite) == true },
-            "Toutes les traces" to traces,
+            "Les échanges (tests, lectures)" to toutes.filter { it.genre != "trajet" },
+            "Plus de 30 jours" to toutes.filter { it.date?.isBefore(limite) == true },
+            "Tous les trajets" to traces,
         )
         AlertDialog.Builder(ui.context)
             .setTitle("Purger")

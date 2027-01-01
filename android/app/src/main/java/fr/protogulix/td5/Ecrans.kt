@@ -63,7 +63,7 @@ enum class Page(val libelle: String, val icone: Int) {
     VALEURS("Valeurs", R.drawable.ic_rpm),
     TRAJET("Trajet", R.drawable.ic_trip),
     DEFAUTS("Défauts", R.drawable.ic_warn),
-    TRACES("Traces", R.drawable.ic_file),
+    TRACES("Trajets", R.drawable.ic_file),
     PARAMETRES("Paramètres", R.drawable.ic_gear),
     REFERENCES("Références", R.drawable.ic_book),
     CALCULATEUR("Calculateur", R.drawable.ic_chip),
@@ -71,7 +71,8 @@ enum class Page(val libelle: String, val icone: Int) {
     ROUTE("Route", R.drawable.ic_road),
     ROUTE_REGLAGE("Mode route", R.drawable.ic_gear),
     ROUTE_CHOIX("Valeur", R.drawable.ic_rpm),
-    VALEUR("Valeur", R.drawable.ic_rpm);
+    VALEUR("Valeur", R.drawable.ic_rpm),
+    JOURNAL("Journal", R.drawable.ic_list);
 
     val onglet get() = ordinal <= TRACES.ordinal
 }
