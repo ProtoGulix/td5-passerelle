@@ -208,7 +208,7 @@ class EcranRapport(a: Actions) : Ecran(a) {
             ),
         )
         note(
-            "Le rapport contient le modèle du téléphone, les codes défaut et le nom de la carto. " +
+            "Le rapport contient le modèle du téléphone, les codes d'erreur et le nom de la carto. " +
                 "Les seeds, les clés et le VIN sont masqués. N'écrivez pas de nom, d'adresse ni de code " +
                 "antidémarrage.",
         )

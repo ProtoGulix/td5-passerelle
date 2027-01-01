@@ -264,7 +264,10 @@ pub fn executer<P: PortEssai, S: Sortie>(
         Mode::Sauvegarde => memoire(&mut session, MEMOIRE_DEBUT, &generer_cle, &tampon, sortie),
         Mode::Effacement => effacement(&mut session, &tampon, sortie),
         Mode::Serie => serie(&mut session, &generer_cle, &tampon, sortie),
-        Mode::Options => options(&mut session, &tampon, sortie),
+        Mode::Options => {
+            injecteurs(&mut session, &tampon, sortie);
+            options(&mut session, &tampon, sortie)
+        }
         Mode::Contacteurs => direct::contacteurs(&mut session, &tampon, sortie),
         Mode::Air => direct::air(&mut session, &tampon, sortie),
         Mode::CompteTours => direct::compte_tours(&mut session, &tampon, sortie),
@@ -432,10 +435,15 @@ fn injecteurs<P: PortK, S: Sortie>(
     let resultat = session.lire(liste_blanche::LECTURE_INJECTEURS);
     tampon.vider(sortie);
     match resultat {
-        Ok(r) => sortie.ligne(&format!(
-            "✓ Codage des injecteurs (21 3D, brut) : {}",
-            hexa(r.octets())
-        )),
+        Ok(r) => {
+            sortie.ligne(&format!(
+                "✓ Codage des injecteurs (21 3D, brut) : {}",
+                hexa(r.octets())
+            ));
+            if let Some(t) = direct::injecteurs(r.octets()) {
+                sortie.tableau(&t);
+            }
+        }
         Err(e) => sortie.ligne(&format!("✗ Codage des injecteurs non lu : {e}")),
     }
 }

@@ -9,14 +9,14 @@ object Synthese {
     private const val LIGNES = 30
     private const val ETAPES = 10
     private const val ENVOI = "Envoyer un rapport"
-    private const val LIRE = "Lire les défauts"
-    private const val EFFACER = "Effacer les défauts"
+    private const val LIRE = "Lire les erreurs"
+    private const val EFFACER = "Effacer les erreurs"
     private const val BILAN = "Bilan du trajet"
     /** Début des notes de changement d'écran. */
     const val ECRAN = "Écran "
     private val OPERATIONS = setOf(
         "Connexion", "Série de tests", "Lire les options", "Lire les contacteurs", "Lire l'air",
-        "Tester le compte-tours", LIRE, EFFACER, "Démarrer le trajet", "Lire la carto", "Copier la mémoire",
+        "Tester le compte-tours", LIRE, EFFACER, "Démarrer l'enregistrement", "Lire la carto", "Copier la mémoire",
         "Choisir un fichier de carto", "Importer la table des clés",
     )
     private val RANGEMENT = listOf("Partager", "Supprimer", "Renommer")
@@ -24,7 +24,7 @@ object Synthese {
     private val REFUS = Regex("service ([0-9A-Fa-f]{2}), code ([0-9A-Fa-f]{2})")
 
     private val SERVICES = mapOf(
-        "10" to "ouverture de session", "14" to "effacement des défauts", "20" to "fin de session",
+        "10" to "ouverture de session", "14" to "effacement des erreurs", "20" to "fin de session",
         "21" to "lecture d'une donnée", "23" to "lecture mémoire", "27" to "accès sécurisé",
     )
 

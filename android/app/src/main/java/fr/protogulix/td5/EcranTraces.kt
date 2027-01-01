@@ -9,8 +9,9 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.EditText
 import android.widget.FrameLayout
 
-/** Trajets enregistrés : partage, renommage, suppression et purge. */
+/** Enregistrements : partage, renommage, suppression et purge. */
 class EcranTraces(a: Actions) : Ecran(a) {
+    override val retour = true
     private var traces: List<FichierTrace> = emptyList()
     /** Avec les échanges des tests et lectures, qu'on ouvre depuis le journal. */
     private var toutes: List<FichierTrace> = emptyList()
@@ -47,9 +48,9 @@ class EcranTraces(a: Actions) : Ecran(a) {
     private fun choisies() = traces.filter { choix?.contains(it.nom) == true }
 
     override fun bandeau(): Bandeau {
-        if (traces.isEmpty()) return Bandeau("Trajets", "Aucun")
-        val n = choix?.size ?: return Bandeau("Trajets", "${traces.size} fichiers · ${taille(traces.sumOf { it.octets })}")
-        return Bandeau("Trajets", "$n sélectionné${if (n > 1) "s" else ""}")
+        if (traces.isEmpty()) return Bandeau("Enregistrements", "Aucun")
+        val n = choix?.size ?: return Bandeau("Enregistrements", "${traces.size} fichiers · ${taille(traces.sumOf { it.octets })}")
+        return Bandeau("Enregistrements", "$n sélectionné${if (n > 1) "s" else ""}")
     }
 
     override fun commandes() {
@@ -74,7 +75,7 @@ class EcranTraces(a: Actions) : Ecran(a) {
     override fun dessiner() = with(ui) {
         corps.removeAllViews()
         if (traces.isEmpty()) {
-            vide(R.drawable.ic_file, "Aucun trajet", "Enregistre-en un depuis Trajet.")
+            vide(R.drawable.ic_file, "Aucun enregistrement", "Lance-en un depuis Valeurs.")
             return
         }
         val bascule = texte(if (choix == null) "Sélectionner" else "Annuler", 17f, police = gras)
@@ -121,7 +122,7 @@ class EcranTraces(a: Actions) : Ecran(a) {
         val t = choisies().singleOrNull() ?: return
         val champ = EditText(ui.context).apply {
             setText(t.surnom)
-            hint = "Nom du trajet"
+            hint = "Nom de l'enregistrement"
             setSingleLine()
             filters = arrayOf<InputFilter>(InputFilter.LengthFilter(60))
         }
@@ -154,7 +155,7 @@ class EcranTraces(a: Actions) : Ecran(a) {
         val lots = listOf(
             "Les échanges (connexions, lectures)" to toutes.filter { it.genre != "trajet" },
             "Plus de 30 jours" to toutes.filter { it.date?.isBefore(limite) == true },
-            "Tous les trajets" to traces,
+            "Tous les enregistrements" to traces,
         )
         AlertDialog.Builder(ui.context)
             .setTitle("Purger")

@@ -116,7 +116,7 @@ class EcranReferences(a: Actions) : Ecran(a) {
         reference("Sources", "SOURCES.md")
         ajouter(rubrique("Sources"))
         reference("ISO 14230", "Protocole K-line")
-        reference("Ekaitza_Itzali · Td5OpenDiag-android", "Session, lectures, défauts")
+        reference("Ekaitza_Itzali · Td5OpenDiag-android", "Session, lectures, erreurs")
         reference("Td5-Diagnostic-App", "Mesures, matériel")
         reference("discovery2-diag", "Fin de session, débit d'air")
         reference("DiscoTd5.com (archive)", "Clé, cartographies NNN")

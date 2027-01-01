@@ -58,6 +58,16 @@ pub(crate) fn options(reponse: &[u8]) -> Option<String> {
     Some(t)
 }
 
+/// `injecteurs`, puis `place⇥début⇥fin⇥ralenti` en nombres bruts, cinq places.
+pub(crate) fn injecteurs(reponse: &[u8]) -> Option<String> {
+    let d = donnees(reponse, 0x3D, 18)?;
+    let mut t = "injecteurs\n".to_string();
+    for i in 0..5 {
+        let _ = writeln!(t, "{}\t{}\t{}\t{}", i + 1, d[i], d[6 + i], d[12 + i]);
+    }
+    Some(t)
+}
+
 /// `contacteurs`, puis `nom⇥0|1` par ligne (1 : actionné).
 fn lire_contacteurs(reponse: &[u8]) -> Option<String> {
     let d = donnees(reponse, 0x1E, 2)?;
@@ -332,9 +342,21 @@ mod tests {
     }
 
     #[test]
+    fn injecteurs_ranges_par_place() {
+        let mut reponse = vec![0x14, 0x61, 0x3D];
+        reponse.extend(1..=18);
+        reponse.push(0);
+        let t = injecteurs(&reponse).unwrap();
+        assert!(t.starts_with("injecteurs\n1\t1\t7\t13\n"), "{t}");
+        assert!(t.ends_with("5\t5\t11\t17\n"), "{t}");
+    }
+
+    #[test]
     fn options_et_contacteurs() {
         let mut r = Recueil::default();
         assert!(lancer(Rejeu::new(), Mode::Options, &mut r));
+        // Le simulateur rend un codage à zéro ; il vient avant les options.
+        assert!(r.tableaux.remove(0).starts_with("injecteurs\n1\t0\t0\t0\n"));
         assert_eq!(
             r.tableaux,
             [

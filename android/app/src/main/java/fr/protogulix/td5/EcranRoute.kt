@@ -41,7 +41,7 @@ private fun bandeauRoute(a: Actions, titre: String): Bandeau {
         .firstOrNull { (id, _) -> s.depasse(Historique.derniere(id, maintenant())) != null }
     return when {
         alarme != null -> Bandeau("Alarme : ${alarme.second}", couleur = Teinte.ERREUR)
-        !Trajet.actif -> Bandeau(titre, "À l'arrêt", Teinte.TEXTE)
+        !Trajet.actif -> Bandeau(titre, if (a.valeursEnDirect()) "En direct, non enregistré" else "À l'arrêt", Teinte.TEXTE)
         !Trajet.liaison() -> Bandeau("Connexion…", couleur = Teinte.ATTENTION)
         else -> Bandeau(titre, "● ${Trajet.duree()}", Teinte.TEXTE)
     }
@@ -53,7 +53,7 @@ class EcranRoute(a: Actions) : Ecran(a) {
     override val reglage = Page.ROUTE_REGLAGE
     private var tuiles: List<Tuile> = emptyList()
     private var disposition: Any? = null
-    private val demarrer = ui.bouton("Démarrer l'enregistrement", R.drawable.ic_play, true) { a.demarrerTrajet() }
+    private val demarrer = ui.bouton("Démarrer l'enregistrement", R.drawable.ic_play, true) { a.enregistrer() }
 
     init {
         commander(demarrer)
@@ -65,7 +65,7 @@ class EcranRoute(a: Actions) : Ecran(a) {
 
     override fun commandes() {
         pied.visibility = if (Trajet.actif) View.GONE else View.VISIBLE
-        demarrer.actif(!a.enEssai())
+        demarrer.actif(!a.enEssai() || a.valeursEnDirect())
     }
 
     override fun empreinte(): Any = listOf(Historique.version, a.route, a.seuils, paysage(ui), Trajet.duree())

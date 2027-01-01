@@ -26,7 +26,7 @@ class SyntheseTest {
 
     @Test
     fun lesDefautsNeSontPasRepetes() {
-        val a = Synthese.actions(listOf(lancement, n(Qui.APP, "22-1  mémorisé  Signal"), n(Qui.VOUS, "Lire les défauts")))
+        val a = Synthese.actions(listOf(lancement, n(Qui.APP, "22-1  mémorisé  Signal"), n(Qui.VOUS, "Lire les erreurs")))
         assertEquals(1, a.size)
     }
 
@@ -57,10 +57,10 @@ class SyntheseTest {
     }
 
     private val trajetApresEffacement = listOf(
-        lancement, n(Qui.VOUS, "Activer le mode simulé"), n(Qui.VOUS, "Lire les défauts"),
-        n(Qui.VOUS, "Effacer les défauts"), n(Qui.APP, "Échanges enregistrés", f = "a_android_effacement.jsonl"),
-        n(Qui.VOUS, "Démarrer le trajet"), n(Qui.APP, "Échanges enregistrés", f = "b_android_trajet.jsonl"),
-        n(Qui.VOUS, "Écran mode route"), n(Qui.VOUS, "Arrêter le trajet"),
+        lancement, n(Qui.VOUS, "Activer le mode simulé"), n(Qui.VOUS, "Lire les erreurs"),
+        n(Qui.VOUS, "Effacer les erreurs"), n(Qui.APP, "Échanges enregistrés", f = "a_android_effacement.jsonl"),
+        n(Qui.VOUS, "Démarrer l'enregistrement"), n(Qui.APP, "Échanges enregistrés", f = "b_android_trajet.jsonl"),
+        n(Qui.VOUS, "Écran mode route"), n(Qui.VOUS, "Arrêter l'enregistrement"),
         n(Qui.VOUS, "Partager 1 trace(s)"), n(Qui.VOUS, "Supprimer 1 trace(s)"),
     )
 
@@ -68,7 +68,7 @@ class SyntheseTest {
     fun seuleLaDerniereOperationCompte() {
         assertEquals("b_android_trajet.jsonl", Synthese.fichier(trajetApresEffacement))
         assertEquals(
-            listOf("Activer le mode simulé", "Démarrer le trajet", "Écran mode route", "Arrêter le trajet"),
+            listOf("Activer le mode simulé", "Démarrer l'enregistrement", "Écran mode route", "Arrêter l'enregistrement"),
             Synthese.etapes(trajetApresEffacement),
         )
     }
@@ -76,10 +76,10 @@ class SyntheseTest {
     @Test
     fun uneRelectureApresEffacementEnFaitPartie() {
         val s = trajetApresEffacement.take(5) +
-            listOf(n(Qui.VOUS, "Lire les défauts"), n(Qui.APP, "Échanges enregistrés", f = "c_android_defauts.jsonl"))
+            listOf(n(Qui.VOUS, "Lire les erreurs"), n(Qui.APP, "Échanges enregistrés", f = "c_android_defauts.jsonl"))
         assertEquals("a_android_effacement.jsonl", Synthese.fichier(s))
         assertEquals(
-            listOf("Activer le mode simulé", "Lire les défauts", "Effacer les défauts", "Lire les défauts"),
+            listOf("Activer le mode simulé", "Lire les erreurs", "Effacer les erreurs", "Lire les erreurs"),
             Synthese.etapes(s),
         )
     }

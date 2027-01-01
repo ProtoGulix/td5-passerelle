@@ -136,7 +136,7 @@ object Rapport {
         if (Calculateur.erreur.isNotEmpty()) ligne("Lecture de la carto : ${Synthese.traduire(Calculateur.erreur)}")
 
         Trajet.defauts?.let { defauts ->
-            rubrique("Défauts lus à ${Trajet.heureDefauts}")
+            rubrique("Erreurs lues à ${Trajet.heureDefauts}")
             if (defauts.isEmpty()) ligne("Aucun.")
             defauts.forEach { ligne("${it.code} ${it.etat} : ${it.libelle}") }
         }

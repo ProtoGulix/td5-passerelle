@@ -19,17 +19,12 @@ private fun signe(v: Int) = if (v < 0) "−${-v}" else "+$v"
 /** Rien à lire pendant un enregistrement : la liaison est prise. */
 private fun Actions.libre() = !enEssai() && !Trajet.actif
 
-/** Équipements (`21 20`) et contacteurs (`21 1E`). */
-class EcranOptions(a: Actions) : Ecran(a) {
+/** Contacteurs (`21 1E`) en direct. */
+class EcranContacteurs(a: Actions) : Ecran(a) {
     override val retour = true
-    private var contacteurs = false
 
     private val commande = ui.bouton("Lire", R.drawable.ic_play, true) {
-        when {
-            a.enEssai() -> a.arreterLecture()
-            contacteurs -> a.lire(Coeur.CONTACTEURS)
-            else -> a.lire(Coeur.OPTIONS)
-        }
+        if (a.enEssai()) a.arreterLecture() else a.lire(Coeur.CONTACTEURS)
     }
 
     init {
@@ -37,81 +32,27 @@ class EcranOptions(a: Actions) : Ecran(a) {
     }
 
     override fun bandeau() = when {
-        a.enEssai() && contacteurs -> Bandeau("Options", "En direct", Teinte.BON)
-        a.enEssai() -> Bandeau("Options", "Lecture…", Teinte.ATTENTION)
-        !contacteurs && Direct.options != null -> Bandeau("Options", "Lecture seule")
-        contacteurs && Direct.contacteurs != null -> Bandeau("Options", "Lecture arrêtée")
-        else -> Bandeau("Options", "Pas lues")
+        a.enEssai() && Direct.contacteurs != null -> Bandeau("Contacteurs", "En direct", Teinte.BON)
+        a.enEssai() -> Bandeau("Contacteurs", "Connexion…", Teinte.ATTENTION)
+        Direct.contacteurs != null -> Bandeau("Contacteurs", "Lecture arrêtée")
+        else -> Bandeau("Contacteurs", "Prêt")
     }
 
     override fun commandes() {
-        val lues = if (contacteurs) Direct.contacteurs else Direct.options
-        when {
-            a.enEssai() -> commande.montrer("Arrêter la lecture", R.drawable.ic_stop, true)
-            contacteurs -> commande.montrer("Lire en direct", R.drawable.ic_play, true)
-            lues != null -> commande.montrer("Relire", R.drawable.ic_redo, true)
-            else -> commande.montrer("Lire", R.drawable.ic_play, true)
+        if (a.enEssai()) {
+            commande.montrer("Arrêter la lecture", R.drawable.ic_stop)
+        } else {
+            commande.montrer("Lire", R.drawable.ic_play)
         }
         commande.actif(!Trajet.actif)
     }
 
-    override fun empreinte(): Any = listOf(Direct.version, contacteurs, a.enEssai(), Trajet.actif)
+    override fun empreinte(): Any = listOf(Direct.version, a.enEssai(), Trajet.actif)
 
     override fun dessiner() = with(ui) {
         corps.removeAllViews()
-        fun choix(libelle: String, vaut: Boolean) = texte(libelle, 17f, if (contacteurs == vaut) Teinte.FOND else Teinte.TEXTE, gras)
-            .apply {
-                gravity = Gravity.CENTER
-                minHeight = dp(52)
-                background = fond(if (contacteurs == vaut) Teinte.TEXTE else Teinte.BOUTON)
-                setOnClickListener {
-                    if (a.enEssai()) a.arreterLecture()
-                    contacteurs = vaut
-                    a.actualiser()
-                }
-            }
-        ajouter(ligne(choix("Équipements", false).place(0, poids = 1f), choix("Contacteurs", true).place(0, poids = 1f, gauche = 8)), 10)
-        if (contacteurs) contacteurs() else equipements()
         if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
-    }
-
-    private fun rang(libelle: String, valeur: String, actif: Boolean, detail: String = "", essai: Boolean = false) = with(ui) {
-        val noms = colonne(texte(libelle))
-        if (detail.isNotEmpty()) noms.addView(texte(detail, 14f, Teinte.DISCRET).place(haut = 2))
-        val contenu = ligne(noms.place(0, poids = 1f)).apply { minimumHeight = dp(52) }
-        if (essai) {
-            contenu.addView(
-                texte("Tester", 16f, Teinte.REPERE, gras).apply {
-                    setPadding(dp(14), dp(14), dp(14), dp(14))
-                    background = fond(Teinte.FOND_REPERE)
-                    setOnClickListener { a.aller(Page.COMPTE_TOURS) }
-                }.place(WRAP_CONTENT, gauche = 8),
-            )
-        }
-        contenu.addView(texte(valeur, 16f, if (actif) Teinte.BON else Teinte.DISCRET, gras).place(WRAP_CONTENT, gauche = 10))
-        ajouter(colonne(contenu, filet()))
-    }
-
-    private fun equipements() {
-        val o = Direct.options ?: return vide(R.drawable.ic_chip, "Rien de lu", DEMARRAGE)
-        fun prevu(cle: String, libelle: String, detail: String = "", essai: Boolean = false) =
-            rang(libelle, if (o[cle] == true) "Prévu" else "Non", o[cle] == true, detail, essai)
-        ajouter(ui.rubrique("Prévu par la carto"), 4)
-        prevu("compte_tours", "Compte-tours", essai = true)
-        prevu("boite_auto", "Boîte automatique")
-        prevu("wastegate", "Turbo piloté", "Wastegate")
-        prevu("volet_egr", "Volet d'air", "Admission EGR")
-        fun recu(cle: String, libelle: String) =
-            rang(libelle, if (o[cle] == true) "Reçu" else "Pas reçu", o[cle] == true)
-        ajouter(ui.rubrique("Signal reçu depuis le contact"), 4)
-        recu("embrayage", "Embrayage")
-        recu("climatisation", "Climatisation")
-        recu("regulateur", "Régulateur de vitesse")
-        note("Reçu ne veut pas dire monté. Un seul signal suffit à l'allumer.")
-    }
-
-    private fun contacteurs() {
-        val c = Direct.contacteurs ?: return vide(R.drawable.ic_list, "Rien de lu", DEMARRAGE)
+        val c = Direct.contacteurs ?: return@with vide(R.drawable.ic_play, "Rien de lu", "Lance la lecture.")
         fun etat(cle: String, libelle: String, oui: String, non: String) =
             rang(libelle, if (c[cle] == true) oui else non, c[cle] == true)
         ajouter(ui.rubrique("Pédales"), 4)
@@ -126,6 +67,86 @@ class EcranOptions(a: Actions) : Ecran(a) {
         ajouter(ui.rubrique("Transmission"), 4)
         etat("gamme_courte", "Gamme courte", "Oui", "Non")
         note("Noms pas tous vérifiés. Actionne pour contrôler.")
+    }
+}
+
+/** Une lecture unique des options et des injecteurs, relançable. */
+abstract class EcranDeclare(a: Actions, private val titre: String) : Ecran(a) {
+    override val retour = true
+
+    private val commande = ui.bouton("Lire", R.drawable.ic_play, true) {
+        if (a.enEssai()) a.arreterLecture() else a.lire(Coeur.OPTIONS)
+    }
+
+    init {
+        commander(commande)
+    }
+
+    protected abstract fun lu(): Boolean
+
+    override fun bandeau() = when {
+        a.enEssai() -> Bandeau(titre, "Lecture…", Teinte.ATTENTION)
+        lu() -> Bandeau(titre, "Lecture seule")
+        else -> Bandeau(titre, "Pas lus")
+    }
+
+    override fun commandes() {
+        when {
+            a.enEssai() -> commande.montrer("Arrêter la lecture", R.drawable.ic_stop)
+            lu() -> commande.montrer("Relire", R.drawable.ic_redo)
+            else -> commande.montrer("Lire", R.drawable.ic_play)
+        }
+        commande.actif(!Trajet.actif)
+    }
+
+    override fun empreinte(): Any = listOf(Direct.version, a.enEssai(), Trajet.actif)
+}
+
+/** Équipements (`21 20`). */
+class EcranOptions(a: Actions) : EcranDeclare(a, "Équipements") {
+    override fun lu() = Direct.options != null
+
+    override fun dessiner() = with(ui) {
+        corps.removeAllViews()
+        if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
+        val o = Direct.options ?: return@with vide(R.drawable.ic_chip, "Rien de lu", DEMARRAGE)
+        fun prevu(cle: String, libelle: String, detail: String = "") =
+            rang(libelle, if (o[cle] == true) "Prévu" else "Non", o[cle] == true, detail)
+        ajouter(ui.rubrique("Prévu par la carto"), 4)
+        prevu("compte_tours", "Compte-tours")
+        prevu("boite_auto", "Boîte automatique")
+        prevu("wastegate", "Turbo piloté", "Wastegate")
+        prevu("volet_egr", "Volet d'air", "Admission EGR")
+        fun recu(cle: String, libelle: String) =
+            rang(libelle, if (o[cle] == true) "Reçu" else "Pas reçu", o[cle] == true)
+        ajouter(ui.rubrique("Signal reçu depuis le contact"), 4)
+        recu("embrayage", "Embrayage")
+        recu("climatisation", "Climatisation")
+        recu("regulateur", "Régulateur de vitesse")
+        note("Reçu ne veut pas dire monté. Un seul signal suffit à l'allumer.")
+    }
+}
+
+/** Codage des injecteurs (`21 3D`), en nombres bruts. */
+class EcranInjecteurs(a: Actions) : EcranDeclare(a, "Injecteurs") {
+    override fun lu() = Direct.injecteurs != null
+
+    override fun dessiner() = with(ui) {
+        corps.removeAllViews()
+        if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
+        val places = Direct.injecteurs ?: return@with vide(R.drawable.ic_inj, "Rien de lu", DEMARRAGE)
+        fun rangee(cases: List<String>, entete: Boolean) {
+            val r = ligne().apply { minimumHeight = dp(if (entete) 40 else 56) }
+            cases.forEachIndexed { i, c ->
+                val t = texte(c, if (entete) 15f else if (i == 0) 17f else 26f, police = if (entete || i == 0) gras else chiffres)
+                if (i > 0) t.gravity = Gravity.END
+                r.addView(t.place(0, poids = 1f))
+            }
+            ajouter(colonne(r, filet(if (entete) Teinte.TRAIT_FORT else Teinte.TRAIT)))
+        }
+        rangee(listOf("Place", "Début", "Fin", "Ralenti"), true)
+        places.forEachIndexed { i, p -> rangee(listOf("${i + 1}") + p.map { "$it" }, false) }
+        note("Pas les 5 lettres gravées.\nNombres bruts du calculateur.\nPlace 1 n'est pas forcément le cylindre 1.", 14)
     }
 }
 
@@ -148,7 +169,7 @@ class EcranAir(a: Actions) : Ecran(a) {
             a.enEssai() && air != null -> Bandeau("Air du moteur", "En direct", Teinte.BON)
             a.enEssai() -> Bandeau("Air du moteur", "Connexion…", Teinte.ATTENTION)
             air != null -> Bandeau("Air du moteur", "Lecture arrêtée")
-            else -> Bandeau("Air du moteur", "Non connecté")
+            else -> Bandeau("Air du moteur", "Prêt")
         }
     }
 
@@ -167,7 +188,7 @@ class EcranAir(a: Actions) : Ecran(a) {
         corps.removeAllViews()
         val air = Direct.air
         if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
-        if (air == null) return@with vide(R.drawable.ic_air, "Rien de lu", DEMARRAGE)
+        if (air == null) return@with vide(R.drawable.ic_play, "Rien de lu", "Lance la lecture.")
         if (air.regime == 0) return@with vide(R.drawable.ic_air, "Démarre le moteur", "Rien à mesurer à l'arrêt.")
         fun masse(titre: String, valeur: Float, origine: String) = ajouter(
             colonne(

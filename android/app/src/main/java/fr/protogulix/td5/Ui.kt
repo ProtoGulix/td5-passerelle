@@ -216,6 +216,8 @@ class Bouton(
     fun montrer(libelle: String, ressource: Int, fort: Boolean = principal) {
         libelleVue.text = libelle
         image.setImageResource(ressource)
+        image.visibility = View.VISIBLE
+        (libelleVue.layoutParams as LinearLayout.LayoutParams).leftMargin = ui.dp(8)
         if (fort != principal) {
             principal = fort
             peindre()

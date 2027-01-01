@@ -19,6 +19,9 @@ object Direct {
         private set
     @Volatile var contacteurs: Map<String, Boolean>? = null
         private set
+    /** Par place : correction de début, de fin et au ralenti, en nombres bruts. */
+    @Volatile var injecteurs: List<List<Int>>? = null
+        private set
     @Volatile var air: Air? = null
         private set
     @Volatile var tacho: TestTacho? = null
@@ -38,6 +41,7 @@ object Direct {
         val tete = lignes.firstOrNull()?.split('\t') ?: return
         when (tete[0]) {
             "options" -> options = drapeaux(lignes)
+            "injecteurs" -> injecteurs = lignes.drop(1).map { l -> l.split('\t').drop(1).mapNotNull { it.toIntOrNull() } }
             "contacteurs" -> contacteurs = drapeaux(lignes)
             "air" -> {
                 val a = Air(
@@ -67,12 +71,16 @@ object Direct {
             Coeur.COMPATIBILITE -> {
                 options = null
                 contacteurs = null
+                injecteurs = null
                 air = null
                 points.clear()
                 tacho = null
                 aBouge = null
             }
-            Coeur.OPTIONS -> options = null
+            Coeur.OPTIONS -> {
+                options = null
+                injecteurs = null
+            }
             Coeur.CONTACTEURS -> contacteurs = null
             Coeur.AIR -> {
                 air = null
