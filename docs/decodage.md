@@ -238,7 +238,9 @@ Lu dans le programme (probable), seuils en carto, voir [donnees/reglages-a5.csv]
 
 ## Réglages de la carto
 
-[donnees/reglages-a5.csv](donnees/reglages-a5.csv) : les 77 tables de l'index (`0x13E8E2`, numéros identiques à ceux de [Td5MapEditor](https://github.com/Luca72/Td5MapEditor)) avec taille et entrées, et les scalaires lus à travers a5. Adresses et rôles seulement, aucune valeur. Les 19 tables dont le rôle est connu de Td5MapEditor, ou qui linéarisent un capteur, sont marquées prouvées ; leurs entrées dans le programme concordent.
+[donnees/reglages-a5.csv](donnees/reglages-a5.csv) : les 77 tables de l'index (`0x13E8E2`, numéros identiques à ceux de [Td5MapEditor](https://github.com/Luca72/Td5MapEditor)) avec taille et entrées, et les scalaires lus à travers a5. Adresses et rôles seulement, aucune valeur. Tables : 19 prouvées (rôle connu de Td5MapEditor ou linéarisation de capteur, entrées concordantes), 42 probables, 16 inconnues.
+
+Les rôles « probables » viennent du seul suivi des sorties dans le programme, jusqu'à une lecture du service 21 ou un bloc de fonctions reconnu. Aucun n'a été vérifié au simulateur ni sur véhicule, et les unités ne sont pas établies. Les tables 40, 43 et 44 sont lues mais aucun effet n'a été trouvé.
 
 ## Test du compte-tours
 

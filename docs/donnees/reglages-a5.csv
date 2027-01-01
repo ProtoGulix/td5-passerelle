@@ -4,7 +4,7 @@ adresse_a5;type;taille;entrees;role;etat;lu_a
 0x086C;table 3;22x1;tension sonde carburant;Linéarisation de sonde de température;prouvé;0x11A29C 0x11A356
 0x229C;table 4;22x1;tension sonde d'air;Linéarisation de sonde de température;prouvé;0x11A2B8 0x11A320
 0x0818;table 5;20x1;tension débitmètre;Linéarisation du débitmètre;prouvé;0x11A40E 0x11A42E
-0x08FA;table 6;2x1;0x0A8A;;inconnu;0x11C178
+0x08FA;table 6;2x1;0x0A8A;Amortissement des à-coups selon le rapport engagé;probable;0x11C178
 0x0A90;table 7;3x1;masse d'air (probable);;inconnu;0x11CA98
 0x098A;table 8;3x1;température de liquide;;inconnu;0x11CAEA
 0x0E44;table 9;17x1;régime;Limiteur de couple;prouvé;0x11CDF4
@@ -12,67 +12,67 @@ adresse_a5;type;taille;entrees;role;etat;lu_a
 0x099A;table 11;4x1;régime;;inconnu;0x11CD26
 0x0E8C;table 12;2x1;régime;;inconnu;0x11CDD4
 0x0DF2;table 13;5x1;régime;;inconnu;0x11D21A
-0x1088;table 14;2x1;régime;;inconnu;0x11D330
+0x1088;table 14;2x1;régime;Composantes du calage d'injection (aboutissent à 21 1D, octets 16-17);probable;0x11D330
 0x1E36;table 15;4x1;température de liquide;;inconnu;0x11DCE2
-0x1E4A;table 16;7x1;0x0B74;;inconnu;0x11E492
-0x1A44;table 17;5x1;régime;;inconnu;0x11EA82
-0x1A7E;table 18;2x1;régime;;inconnu;0x11EF18
-0x1A10;table 19;12x1;régime;;inconnu;0x11EA96
+0x1E4A;table 16;7x1;0x0B74;Commande de la vanne EGR (aboutit à 21 37);probable;0x11E492
+0x1A44;table 17;5x1;régime;Composantes du calage d'injection (aboutissent à 21 1D, octets 16-17);probable;0x11EA82
+0x1A7E;table 18;2x1;régime;Calcul d'injection (angle, durée);probable;0x11EF18
+0x1A10;table 19;12x1;régime;Calcul d'injection (angle, durée);probable;0x11EA96
 0x1A8A;table 20;2x1;régime;;inconnu;0x11EE40
-0x1F2A;table 21;2x1;température de liquide;;inconnu;0x11F660
-0x1F36;table 22;5x1;température de liquide × tension batterie;;inconnu;0x11F638
+0x1F2A;table 21;2x1;température de liquide;Durée de préchauffage;probable;0x11F660
+0x1F36;table 22;5x1;température de liquide × tension batterie;Durée de préchauffage;probable;0x11F638
 0x2014;table 23;7x1;0x0BEC;;inconnu;0x11F9B6
 0x1F7A;table 24;2x1;température de liquide;Ralenti;prouvé;0x11FB26 0x11FB4A
-0x1F4E;table 25;7x1;demande pédale (probable);;inconnu;0x11FAE6
+0x1F4E;table 25;7x1;demande pédale (probable);Régulation du ralenti (70 aboutit à 21 1D);probable;0x11FAE6
 0x1F6E;table 26;2x1;température de liquide;Ralenti;prouvé;0x11FB08
 0x2034;table 27;2x1;température de liquide;;inconnu;0x123254
-0x20CE;table 28;2x1;régime;;inconnu;0x1242EA
-0x2070;table 29;7x1;régime;;inconnu;0x1246A0
-0x2040;table 30;5x1;vitesse;;inconnu;0x124648
-0x2058;table 31;5x1;vitesse;;inconnu;0x12467A
-0x213E;table 32;2x1;0x0CB2;;inconnu;0x124CAA
+0x20CE;table 28;2x1;régime;Régulateur de vitesse (gains selon régime et vitesse);probable;0x1242EA
+0x2070;table 29;7x1;régime;Régulateur de vitesse (gains selon régime et vitesse);probable;0x1246A0
+0x2040;table 30;5x1;vitesse;Régulateur de vitesse (gains selon régime et vitesse);probable;0x124648
+0x2058;table 31;5x1;vitesse;Régulateur de vitesse (gains selon régime et vitesse);probable;0x12467A
+0x213E;table 32;2x1;0x0CB2;Régulation de la wastegate (écart de suralimentation);probable;0x124CAA
 0x1F0A;table 33;2x1;température de liquide;;inconnu;0x124FB4
-0x20DA;table 34;11x1;régime;;inconnu;0x125678
-0x0906;table 35;7x2;0x0A7A × 0x0BD6;;inconnu;0x11BF2A
-0x08C8;table 36;7x2;0x0A7A × 0x0BD6;;inconnu;0x11C002
-0x0938;table 37;4x2;régime × pression de collecteur;;inconnu;0x11BDFA
-0x0A64;table 38;6x2;régime × température de carburant;;inconnu;0x11CA6A
-0x09AE;table 39;7x9;régime × température de liquide;;inconnu;0x11CA82
+0x20DA;table 34;11x1;régime;Limite de débit de protection;probable;0x125678
+0x0906;table 35;7x2;0x0A7A × 0x0BD6;Amortissement des à-coups selon le rapport engagé;probable;0x11BF2A
+0x08C8;table 36;7x2;0x0A7A × 0x0BD6;Amortissement des à-coups selon le rapport engagé;probable;0x11C002
+0x0938;table 37;4x2;régime × pression de collecteur;Amortissement des à-coups selon le rapport engagé;probable;0x11BDFA
+0x0A64;table 38;6x2;régime × température de carburant;Débit au démarrage;probable;0x11CA6A
+0x09AE;table 39;7x9;régime × température de liquide;Débit au démarrage;probable;0x11CA82
 0x0A50;table 40;2x2;0x07BE × température de liquide;;inconnu;0x11CAB8
 0x0CD6;table 41;8x14;masse d'air (probable) × régime;Limiteur de fumée;prouvé;0x11CCB6
-0x0C5C;table 42;9x5;0x0B00 × pression de collecteur;;inconnu;0x11CCE2
+0x0C5C;table 42;9x5;0x0B00 × pression de collecteur;Correction du limiteur de fumée;probable;0x11CCE2
 0x0958;table 43;5x3;régime × 0x0B04;;inconnu;0x11D152
-0x0BEA;table 44;7x6;régime × pression atmosphérique;;inconnu;0x11CD02
-0x0EFC;table 45;9x13;débit de carburant (probable) × régime;;inconnu;0x11D318
-0x114C;table 46;7x7;régime × température de liquide;;inconnu;0x11D388
-0x1016;table 47;7x6;température de liquide × débit de carburant (probable);;inconnu;0x11D358
-0x1094;table 48;5x7;température d'air × demande pédale (probable);;inconnu;0x11D342
-0x11CE;table 49;4x4;0x0A1A × pression atmosphérique;;inconnu;0x11D3A0
-0x10F6;table 50;6x5;régime × pression de collecteur;;inconnu;0x11D2D8
-0x0E98;table 51;6x6;régime × pression atmosphérique;;inconnu;0x11D2F8
+0x0BEA;table 44;7x6;régime × pression atmosphérique;Correction du limiteur de fumée;probable;0x11CD02
+0x0EFC;table 45;9x13;débit de carburant (probable) × régime;Composantes du calage d'injection (aboutissent à 21 1D, octets 16-17);probable;0x11D318
+0x114C;table 46;7x7;régime × température de liquide;Composantes du calage d'injection (aboutissent à 21 1D, octets 16-17);probable;0x11D388
+0x1016;table 47;7x6;température de liquide × débit de carburant (probable);Composantes du calage d'injection (aboutissent à 21 1D, octets 16-17);probable;0x11D358
+0x1094;table 48;5x7;température d'air × demande pédale (probable);Composantes du calage d'injection (aboutissent à 21 1D, octets 16-17);probable;0x11D342
+0x11CE;table 49;4x4;0x0A1A × pression atmosphérique;Composantes du calage d'injection (aboutissent à 21 1D, octets 16-17);probable;0x11D3A0
+0x10F6;table 50;6x5;régime × pression de collecteur;Composantes du calage d'injection (aboutissent à 21 1D, octets 16-17);probable;0x11D2D8
+0x0E98;table 51;6x6;régime × pression atmosphérique;Composantes du calage d'injection (aboutissent à 21 1D, octets 16-17);probable;0x11D2F8
 0x0AA0;table 52;8x10;demande pédale (probable) × régime;Demande conducteur;prouvé;0x11D468 0x11D4B8
 0x0B68;table 53;7x7;demande pédale (probable) × régime;Demande conducteur;prouvé;0x11D490
-0x0E0A;table 54;5x2;température de liquide × vitesse;;inconnu;0x11DC44
+0x0E0A;table 54;5x2;température de liquide × vitesse;Limite de débit de protection;probable;0x11DC44
 0x1B14;table 55;12x14;débit de carburant (probable) × régime;EGR;prouvé;0x11DF9E
-0x1C9C;table 56;7x2;température de liquide × régime;;inconnu;0x11E0D6
-0x1E6A;table 57;6x5;température d'air × pression atmosphérique;;inconnu;0x11E0EC
-0x1EC0;table 58;5x5;0x0B5E × régime;;inconnu;0x11E1D4
-0x1CE2;table 59;12x12;débit de carburant (probable) × régime;;inconnu;0x11E842
-0x1CCE;table 60;2x2;0x0B52 × régime;;inconnu;0x11E3EE
+0x1C9C;table 56;7x2;température de liquide × régime;Corrections de la consigne d'air EGR;probable;0x11E0D6
+0x1E6A;table 57;6x5;température d'air × pression atmosphérique;Corrections de la consigne d'air EGR;probable;0x11E0EC
+0x1EC0;table 58;5x5;0x0B5E × régime;Corrections de la consigne d'air EGR;probable;0x11E1D4
+0x1CE2;table 59;12x12;débit de carburant (probable) × régime;Commande du volet d'admission (aboutit à 21 45);probable;0x11E842
+0x1CCE;table 60;2x2;0x0B52 × régime;Commande de la vanne EGR (aboutit à 21 37);probable;0x11E3EE
 0x19D2;table 61;5x4;débit de carburant (probable) × température de carburant;Densité du carburant;prouvé;0x11E8C6
 0x19A0;table 62;5x3;débit de carburant (probable) × température de carburant;Densité du carburant;prouvé;0x11E8DC
 0x1202;table 63;17x17;débit de carburant (probable) × régime;Durées d'injection;prouvé;0x11E98E 0x11E9B8
 0x148C;table 64;17x17;débit de carburant (probable) × régime;Durées d'injection;prouvé;0x11E9CE 0x11EA14
 0x1716;table 65;17x17;débit de carburant (probable) × régime;Durées d'injection;prouvé;0x11EA2A 0x11EA66
-0x1A5C;table 66;3x3;0x0BA2 × régime;;inconnu;0x11EECC
-0x1A96;table 67;5x5;0x0BA2 × régime;;inconnu;0x11EEEE
-0x1AE0;table 68;2x4;0x0B1C × régime;;inconnu;0x11ED1C
+0x1A5C;table 66;3x3;0x0BA2 × régime;Calcul d'injection (angle, durée);probable;0x11EECC
+0x1A96;table 67;5x5;0x0BA2 × régime;Calcul d'injection (angle, durée);probable;0x11EEEE
+0x1AE0;table 68;2x4;0x0B1C × régime;Calcul d'injection (angle, durée);probable;0x11ED1C
 0x1B00;table 69;2x2;température d'air × pression atmosphérique;;inconnu;0x11EE52
-0x1F86;table 70;9x6;0x0BEC × température de liquide;;inconnu;0x11FA2A
-0x2090;table 71;4x5;0x0CAC × 0x0C80;;inconnu;0x1248BC
+0x1F86;table 70;9x6;0x0BEC × température de liquide;Régulation du ralenti (70 aboutit à 21 1D);probable;0x11FA2A
+0x2090;table 71;4x5;0x0CAC × 0x0C80;Régulateur de vitesse (gains selon régime et vitesse);probable;0x1248BC
 0x210A;table 72;2x2;0x0D08 × régime;Rapport cyclique wastegate;prouvé;0x124E46
-0x211E;table 73;4x2;régime × 0x0CB2;;inconnu;0x124D5C
-0x21AC;table 74;8x2;0x0CCC × tension batterie;;inconnu;0x124EEE
+0x211E;table 73;4x2;régime × 0x0CB2;Régulation de la wastegate (écart de suralimentation);probable;0x124D5C
+0x21AC;table 74;8x2;0x0CCC × tension batterie;Sortie modulée selon une température et la tension batterie (jauge de température ?);probable;0x124EEE
 0x0E30;table 75;2x2;0x0CFA × régime;;inconnu;0x1250EA
 0x1F16;table 76;2x2;0x0CD8 × régime;;inconnu;0x124FFE 0x125062 0x125090
 0x214A;table 77;5x7;débit de carburant (probable) × régime;Consigne de suralimentation;prouvé;0x125650
