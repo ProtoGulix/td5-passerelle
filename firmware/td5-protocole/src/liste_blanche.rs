@@ -37,6 +37,12 @@ pub const LECTURE_OPTIONS: &[u8] = &[0x02, 0x21, 0x20];
 /// Codage des injecteurs, octets bruts : ajoutée le 01/01/2027, lecture seule.
 pub const LECTURE_INJECTEURS: &[u8] = &[0x02, 0x21, 0x3D];
 
+/// Temps de charge des cinq injecteurs et secondes sous tension : deux lectures de
+/// la mémoire vive (service `23`), adresse et longueur figées, ajoutées le
+/// 01/01/2027 (docs/securite.md). Aucune autre adresse : `23` lit aussi le VIN.
+pub const LECTURE_CHARGE_INJECTEURS: &[u8] = &[0x05, 0x23, 0x00, 0x0D, 0xAA, 0x0A];
+pub const LECTURE_TEMPS_SOUS_TENSION: &[u8] = &[0x05, 0x23, 0x00, 0x0F, 0x5C, 0x04];
+
 /// Identifiants du service 21 lus par la série de tests : ceux de la table d'un
 /// programme NNN (docs/decodage.md), ajoutés le 01/01/2027. Lectures seules.
 pub const LIDS_SERIE: [u8; 38] = [
@@ -126,6 +132,11 @@ pub const TRAMES_FIXES: &[(&[u8], &str)] = &[
     (STOP_DIAGNOSTIC_SESSION, "StopDiagnosticSession"),
     (STOP_COMMUNICATION, "StopCommunication"),
     (LECTURE_REGIME, "Lecture régime"),
+    (
+        LECTURE_CHARGE_INJECTEURS,
+        "Lecture temps de charge des injecteurs",
+    ),
+    (LECTURE_TEMPS_SOUS_TENSION, "Lecture temps sous tension"),
     (LECTURE_BATTERIE, "Lecture tension batterie"),
     (LECTURE_TEMPERATURES, "Lecture températures"),
     (LECTURE_VITESSE, "Lecture vitesse"),
@@ -226,6 +237,17 @@ mod tests {
         // La liste générale ne les laisse pas passer.
         assert_eq!(verifier(&[0x03, 0x30, 0xA1, 0xFF]), None);
         assert_eq!(verifier(&[0x03, 0x31, 0xC2, 0x01]), None);
+    }
+
+    #[test]
+    fn lectures_de_memoire_vive_figees() {
+        assert!(verifier(LECTURE_CHARGE_INJECTEURS).is_some());
+        assert!(verifier(LECTURE_TEMPS_SOUS_TENSION).is_some());
+        // Adresse voisine, longueur différente, écriture `3D` : refusées.
+        assert_eq!(verifier(&[0x05, 0x23, 0x00, 0x0D, 0xAA, 0x0C]), None);
+        assert_eq!(verifier(&[0x05, 0x23, 0x00, 0x0D, 0xAB, 0x0A]), None);
+        assert_eq!(verifier(&[0x05, 0x23, 0x00, 0x0F, 0x5C, 0x40]), None);
+        assert_eq!(verifier(&[0x05, 0x3D, 0x00, 0x0F, 0x5C, 0x04]), None);
     }
 
     #[test]

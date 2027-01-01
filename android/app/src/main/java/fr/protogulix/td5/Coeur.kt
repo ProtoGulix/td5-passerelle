@@ -26,6 +26,8 @@ object Coeur {
     const val ORGANES = 11
     /** Tensions des capteurs en direct, jusqu'à l'arrêt. */
     const val CAPTEURS = 12
+    /** Temps de charge des injecteurs et temps sous tension, jusqu'à l'arrêt. */
+    const val CHARGE = 13
     /** Plus l'identifiant : force un actionneur jusqu'à l'arrêt demandé. */
     const val MAINTIEN = 1000
     /** Plus le numéro : une impulsion sur un injecteur. */

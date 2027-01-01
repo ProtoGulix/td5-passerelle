@@ -179,6 +179,42 @@ fn lire_tensions(reponse: &[u8]) -> Option<String> {
     Some(t)
 }
 
+/// `charge`, `n⇥valeur` par injecteur (sans unité établie), puis `compteur⇥secondes`.
+fn lire_charge(temps: &[u8], compteur: &[u8]) -> Option<String> {
+    // `longueur 63 données somme`.
+    let [0x0B, 0x63, d @ .., _] = temps else {
+        return None;
+    };
+    let [0x05, 0x63, a, b, c, e, _] = *compteur else {
+        return None;
+    };
+    if d.len() != 10 {
+        return None;
+    }
+    let mut t = "charge\n".to_string();
+    for (i, mot) in d.chunks_exact(2).enumerate() {
+        let _ = writeln!(t, "{}\t{}", i + 1, u16::from_be_bytes([mot[0], mot[1]]));
+    }
+    let _ = writeln!(t, "compteur\t{}", u32::from_be_bytes([a, b, c, e]));
+    Some(t)
+}
+
+pub(crate) fn charge<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    tampon: &Tampon,
+    sortie: &mut S,
+) -> bool {
+    en_direct(session, tampon, sortie, |session, tampon, sortie| {
+        let temps = session.lire(liste_blanche::LECTURE_CHARGE_INJECTEURS);
+        tampon.vider(sortie);
+        let temps = temps?;
+        session.ligne.port.attendre_ms(ATTENTE_LECTURE_FRAGILE_MS);
+        let compteur = session.lire(liste_blanche::LECTURE_TEMPS_SOUS_TENSION);
+        tampon.vider(sortie);
+        Ok(lire_charge(temps.octets(), compteur?.octets()))
+    })
+}
+
 pub(crate) fn organes<P: PortK, S: Sortie>(
     session: &mut Session<P, Tampon>,
     tampon: &Tampon,
@@ -551,6 +587,19 @@ mod tests {
         let mut r = Recueil::default();
         assert!(!lancer(Rejeu::atelier(25, false), Mode::Injecteur(3), &mut r));
         assert_eq!(impulsions(&r), 0);
+    }
+
+    #[test]
+    fn charge_et_compteur() {
+        let mut r = Recueil {
+            arret_apres: Some(1),
+            ..Recueil::default()
+        };
+        assert!(lancer(Rejeu::atelier(0, false), Mode::Charge, &mut r));
+        assert_eq!(
+            r.tableaux[0],
+            "charge\n1\t342\n2\t338\n3\t351\n4\t461\n5\t340\ncompteur\t4623450\n"
+        );
     }
 
     #[test]

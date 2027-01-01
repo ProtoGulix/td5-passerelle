@@ -44,6 +44,7 @@ class EcranDiagnostic(a: Actions) : EcranMenu(a) {
         entree(Page.CONTACTEURS, "Pédales, commandes")
         entree(Page.AIR, "Mesuré et attendu")
         entree(Page.CAPTEURS, "16 tensions")
+        entree(Page.CHARGE, "Comparer les cinq")
         section("Tester")
         entree(Page.COMPTE_TOURS, "Envoie une commande")
         entree(Page.ORGANES, "États et commandes")

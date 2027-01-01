@@ -374,3 +374,79 @@ class EcranCapteurs(a: Actions) : Ecran(a) {
         note("Capteur muet : tension collée près de 0 ou 5 V.")
     }
 }
+
+/** Verdict d'un temps de charge, d'après les seuils de la carto d'origine ; `null` : normal. */
+fun defautCharge(v: Int) = when {
+    v == 0x8000 -> "Pas de mesure"
+    v <= 2 -> "Court-circuit"
+    v <= 250 -> "Trop court"
+    v >= 450 -> "Trop long"
+    else -> null
+}
+
+/** Temps de charge des cinq injecteurs et temps sous tension du calculateur, en direct. */
+class EcranCharge(a: Actions) : Ecran(a) {
+    override val retour = true
+
+    private val commande = ui.bouton("Lire", R.drawable.ic_play, true) {
+        if (a.enEssai()) a.arreterLecture() else a.lire(Coeur.CHARGE)
+    }
+
+    init {
+        commander(commande)
+    }
+
+    override fun bandeau() = when {
+        a.enEssai() && Direct.charge != null -> Bandeau("Charge injecteurs", "En direct", Teinte.BON)
+        a.enEssai() -> Bandeau("Charge injecteurs", "Connexion…", Teinte.ATTENTION)
+        Direct.charge != null -> Bandeau("Charge injecteurs", "Lecture arrêtée")
+        else -> Bandeau("Charge injecteurs", "Prêt")
+    }
+
+    override fun commandes() {
+        if (a.enEssai()) {
+            commande.montrer("Arrêter la lecture", R.drawable.ic_stop)
+        } else {
+            commande.montrer("Lire", R.drawable.ic_play)
+        }
+        commande.actif(!Trajet.actif)
+    }
+
+    override fun empreinte(): Any = listOf(Direct.version, a.enEssai(), Trajet.actif)
+
+    override fun dessiner() = with(ui) {
+        corps.removeAllViews()
+        if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
+        val c = Direct.charge
+            ?: return@with vide(R.drawable.ic_play, "Rien de lu", "Moteur au ralenti, puis lance la lecture.")
+        note("Temps de charge, sans unité. Normal : 251 à 449.", 4)
+        val normaux = c.temps.filter { defautCharge(it) == null }.sorted()
+        val mediane = normaux.getOrNull(normaux.size / 2)
+        c.temps.forEachIndexed { i, v ->
+            val defaut = defautCharge(v)
+            val couleur = if (defaut == null) Teinte.TEXTE else Teinte.ERREUR
+            val part = if (v == 0x8000) 0f else (v / 500f).coerceIn(0f, 1f)
+            val barre = ligne(
+                View(context).apply { setBackgroundColor(couleur) }.place(0, dp(12), part),
+                View(context).apply { setBackgroundColor(Teinte.TRAIT) }.place(0, dp(12), 1f - part),
+            )
+            val ecart = mediane?.takeIf { v != 0x8000 }?.let { String.format(Locale.FRANCE, " · écart %+d", v - it) }.orEmpty()
+            ajouter(
+                colonne(
+                    ligne(
+                        texte("Injecteur ${i + 1}", 17f, police = gras).place(0, poids = 1f),
+                        texte(if (v == 0x8000) "—" else "$v", 22f, couleur, gras).place(WRAP_CONTENT),
+                    ),
+                    barre.place(haut = 4),
+                    texte((defaut ?: "Normal") + ecart, 14f, if (defaut == null) Teinte.DISCRET else couleur, gras).place(haut = 3),
+                    filet().apply { (layoutParams as android.widget.LinearLayout.LayoutParams).topMargin = dp(7) },
+                ),
+                7,
+            )
+        }
+        ajouter(rubrique("Temps sous tension"), 4)
+        ajouter(texte(String.format(Locale.FRANCE, "%,d h", c.secondes / 3600), 28f, police = gras), 4)
+        note("Compteur du calculateur, contact mis compris.", 2)
+        note("Seuils et unité lus dans le programme, pas vérifiés sur la voiture.")
+    }
+}

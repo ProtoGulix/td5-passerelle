@@ -42,7 +42,7 @@ Puis, dans l'application : « Importer la table des clés ».
 
 ## Essai
 
-Quatre onglets en bas, parcourus aussi d'un balayage : **Connexion**, **Diagnostic** (valeurs, contacteurs, air, capteurs, compte-tours, organes et injecteurs, série de tests, enregistrements), **Erreurs** (codes défaut) et **Config** (équipements, injecteurs, carto).
+Quatre onglets en bas, parcourus aussi d'un balayage : **Connexion**, **Diagnostic** (valeurs, contacteurs, air, capteurs, charge des injecteurs, compte-tours, organes et injecteurs, série de tests, enregistrements), **Erreurs** (codes défaut) et **Config** (équipements, injecteurs, carto).
 
 1. Sans câble : activer « Mode simulé » dans les paramètres, puis **Diagnostic** > **Valeurs**, « Lire » puis « Enregistrer » : vérifie l'application et le cœur. Les mesures rejouent en boucle un vrai trajet de 13 min, à partir d'un peu avant le premier départ (le débitmètre figé et l'air extérieur à -50 °C viennent du véhicule relevé).
 2. Désactiver le mode simulé, brancher le câble sur le téléphone et sur la prise OBD, contact mis.

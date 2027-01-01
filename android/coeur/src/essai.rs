@@ -68,6 +68,8 @@ pub enum Mode {
     Capteurs,
     /// Force un actionneur tant que le doigt reste, moteur arrêté.
     Maintien(u8),
+    /// Temps de charge des injecteurs et temps sous tension (`23`), en boucle.
+    Charge,
     /// Une impulsion sur un injecteur (1 à 5), moteur arrêté.
     Injecteur(u8),
 }
@@ -281,6 +283,7 @@ pub fn executer<P: PortEssai, S: Sortie>(
         Mode::CompteTours => direct::compte_tours(&mut session, &tampon, sortie),
         Mode::Organes => direct::organes(&mut session, &tampon, sortie),
         Mode::Capteurs => direct::capteurs(&mut session, &tampon, sortie),
+        Mode::Charge => direct::charge(&mut session, &tampon, sortie),
         Mode::Maintien(id) => {
             let max = direct::duree_max(id);
             direct::maintenir(&mut session, &tampon, sortie, id, max)

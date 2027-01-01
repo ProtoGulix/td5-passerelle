@@ -16,6 +16,9 @@ data class TestTacho(val verdict: String, val motif: String)
 /** Issue d'un test d'organe (`A1`) ou d'injecteur (`I3`) ; `ms` : durée commandée. */
 data class TestOrgane(val id: String, val verdict: String, val motif: String, val ms: Int)
 
+/** Temps de charge par injecteur (sans unité établie) et secondes sous tension. */
+data class Charge(val temps: List<Int>, val secondes: Long)
+
 /** Ce que le cœur a lu en clair ; il traduit, les écrans affichent. */
 object Direct {
     @Volatile var options: Map<String, Boolean>? = null
@@ -35,6 +38,8 @@ object Direct {
         private set
     /** Tension par voie du calculateur, en volts. */
     @Volatile var capteurs: Map<Int, Float>? = null
+        private set
+    @Volatile var charge: Charge? = null
         private set
     @Volatile var test: TestOrgane? = null
         private set
@@ -74,6 +79,13 @@ object Direct {
                 val voie = c[0].toIntOrNull() ?: return@mapNotNull null
                 voie to (c.getOrNull(1)?.toFloatOrNull() ?: return@mapNotNull null)
             }.toMap()
+            "charge" -> {
+                val champs = lignes.drop(1).associate { val c = it.split('\t'); c[0] to c.getOrNull(1)?.toLongOrNull() }
+                charge = Charge(
+                    (1..5).map { champs["$it"]?.toInt() ?: return },
+                    champs["compteur"] ?: return,
+                )
+            }
             "test" -> test = TestOrgane(
                 tete.getOrElse(1) { "" },
                 tete.getOrElse(2) { "" },
@@ -104,10 +116,12 @@ object Direct {
                 aBouge = null
                 organes = null
                 capteurs = null
+                charge = null
                 oublierTest()
             }
             Coeur.ORGANES -> organes = null
             Coeur.CAPTEURS -> capteurs = null
+            Coeur.CHARGE -> charge = null
             in Coeur.MAINTIEN until Coeur.INJECTEUR + 256 -> oublierTest()
             Coeur.OPTIONS -> {
                 options = null

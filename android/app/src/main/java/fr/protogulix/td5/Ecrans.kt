@@ -105,7 +105,8 @@ enum class Page(val libelle: String, val icone: Int) {
     CAPTEURS("Capteurs", R.drawable.ic_pulse),
     ORGANES("Organes", R.drawable.ic_gear),
     ORGANE("Test d'organe", R.drawable.ic_gear),
-    TEST_INJECTEURS("Test des injecteurs", R.drawable.ic_inj);
+    TEST_INJECTEURS("Test des injecteurs", R.drawable.ic_inj),
+    CHARGE("Charge injecteurs", R.drawable.ic_inj);
 
     val onglet get() = ordinal <= CONFIG.ordinal
 }
