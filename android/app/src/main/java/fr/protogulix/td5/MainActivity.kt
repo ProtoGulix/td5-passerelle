@@ -451,7 +451,7 @@ class MainActivity : Activity(), Actions {
 
     private fun controler(map: ByteArray): Somme? {
         val c = Coeur.controler(map)?.split('\t') ?: return null
-        return Somme.de(c[0], c[1])
+        return if (c.size == 2) Somme.de(c[0], c[1]) else null
     }
 
     override fun sommeReference(): Somme? {
@@ -472,6 +472,7 @@ class MainActivity : Activity(), Actions {
         val octets = contentResolver.openInputStream(source)?.use { it.readNBytesCompat(TAILLE_MAP + 1) }
         if (octets == null || controler(octets) == null) {
             Calculateur.refuse = true
+            Calculateur.abime = octets != null && Coeur.controler(octets) == "abime"
             actualiser()
             return
         }

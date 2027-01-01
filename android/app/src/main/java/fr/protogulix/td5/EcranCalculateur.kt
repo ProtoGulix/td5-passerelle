@@ -47,6 +47,8 @@ object Calculateur {
     @Volatile var explication = false
     /** Le dernier fichier choisi n'est pas un .map. */
     @Volatile var refuse = false
+    /** Le fichier refusé a la forme d'un .map mais sa somme Nanocom est fausse. */
+    @Volatile var abime = false
 
     fun commencer(toute: Boolean) {
         complete = toute
@@ -157,7 +159,11 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
         val n = Calculateur.carburant
         return when {
             Calculateur.explication -> Bandeau("Somme de contrôle", "En deux mots")
-            Calculateur.refuse -> Bandeau("Fichier refusé", "Ce n'est pas un .map reconnu", Teinte.ERREUR)
+            Calculateur.refuse -> if (Calculateur.abime) {
+                Bandeau("Fichier abîmé", "Le fichier ne se vérifie pas", Teinte.ERREUR)
+            } else {
+                Bandeau("Fichier refusé", "Ce n'est pas un .map reconnu", Teinte.ERREUR)
+            }
             Calculateur.phase == Phase.ACCUEIL ->
                 if (a.nomReference() == null) {
                     Bandeau("Calculateur", "Vérifier les réglages du moteur")
@@ -355,15 +361,14 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
         etapes(1)
         if (nom == null) {
             schema(Teinte.TEXTE, Teinte.TRAIT_FORT, "Pas encore comparés", Teinte.TRAIT_FORT)
+            vide(R.drawable.ic_file, "Aucun fichier", "Importe ton .map pour comparer.")
             val carto = Validation.carto
-            texte("Carto annoncée", 16f, 18)
             val annonce = when {
-                carto == null -> "Pas lue : tester le câble"
-                carto.moteur.isEmpty() -> "Code inconnu"
+                carto == null -> "pas lue, tester le câble"
+                carto.moteur.isEmpty() -> "code inconnu"
                 else -> "${carto.famille.substringBefore(',')}, moteur ${carto.moteur}"
             }
-            texte(annonce, 19f, 4, gras = true)
-            texte("Importe ton fichier .map pour la comparer.", 17f, 14)
+            texte("Carto annoncée : $annonce", 16f, 12)
             return@with
         }
         val somme = a.sommeReference()
@@ -406,15 +411,18 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
     private fun echec() {
         etapes(2)
         schema(Teinte.TRAIT_FORT, Teinte.ERREUR, "Pas de lecture", Teinte.TRAIT_FORT)
-        texte("La voiture refuse la lecture.", 19f, 18, gras = true)
-        texte("Vérifie contact et cordon.", 16f, 6)
+        vide(R.drawable.ic_ko, "La voiture refuse", "Vérifie contact et cordon.")
         ajouter(ui.texte(Calculateur.erreur, 13f, Teinte.DISCRET, ui.console), 14)
     }
 
     private fun refus() {
         etapes(0)
         schema(Teinte.TRAIT_FORT, Teinte.ERREUR, "Rien à comparer", Teinte.ERREUR)
-        texte("Il faut un .map Nanocom.", 19f, 18, gras = true)
+        vide(
+            R.drawable.ic_file,
+            if (Calculateur.abime) "Fichier abîmé" else "Pas un .map Nanocom",
+            "Choisis un autre fichier.",
+        )
     }
 
     private fun explication() {

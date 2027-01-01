@@ -197,9 +197,27 @@ pub fn somme_lecture(image: &[u8]) -> Option<Somme> {
     Somme::de(partie_carburant(image)?)
 }
 
-/// Somme de la partie carburant d'un `.map` ; `None` si ce n'en est pas un.
+/// Taille et signature d'un `.map` Nanocom.
+pub fn forme_map(map: &[u8]) -> bool {
+    map.len() == TAILLE_MAP && map.starts_with(b"TD5map")
+}
+
+/// Somme Nanocom : les deux derniers octets valent la somme, sur 16 bits, de
+/// tous les précédents. Fausse, le fichier est abîmé.
+pub fn map_intact(map: &[u8]) -> bool {
+    forme_map(map) && {
+        let (corps, fin) = map.split_at(map.len() - 2);
+        let somme = corps
+            .iter()
+            .fold(0u16, |s, &o| s.wrapping_add(u16::from(o)));
+        somme == mot(fin, 0)
+    }
+}
+
+/// Somme de la partie carburant d'un `.map` ; `None` si ce n'en est pas un ou
+/// s'il est abîmé.
 pub fn somme_map(map: &[u8]) -> Option<Somme> {
-    if map.len() != TAILLE_MAP || !map.starts_with(b"TD5map") {
+    if !map_intact(map) {
         return None;
     }
     Somme::de(&map[MAP_CARBURANT..TAILLE_MAP - 2])
@@ -220,8 +238,11 @@ pub struct Ecarts {
 
 pub fn comparer(image: &[u8], map: &[u8]) -> Result<Ecarts, &'static str> {
     let carburant = partie_carburant(image).ok_or("lecture incomplète")?;
-    if map.len() != TAILLE_MAP || !map.starts_with(b"TD5map") {
+    if !forme_map(map) {
         return Err("ce n'est pas un fichier .map Nanocom");
+    }
+    if !map_intact(map) {
+        return Err("fichier .map abîmé");
     }
     // Sans la somme Nanocom en fin de fichier.
     let carburant_map = &map[MAP_CARBURANT..TAILLE_MAP - 2];
@@ -269,7 +290,16 @@ mod tests {
         {
             *o = octet_simule(CARBURANT + i as u32);
         }
+        sceller(&mut map);
         map
+    }
+
+    /// Recalcule la somme Nanocom.
+    fn sceller(map: &mut [u8]) {
+        let somme = map[..TAILLE_MAP - 2]
+            .iter()
+            .fold(0u16, |s, &o| s.wrapping_add(u16::from(o)));
+        map[TAILLE_MAP - 2..].copy_from_slice(&somme.to_be_bytes());
     }
 
     #[test]
@@ -284,6 +314,8 @@ mod tests {
         let ecarts = comparer(&image, &map).unwrap();
         assert_eq!((ecarts.programme, ecarts.carburant), (None, 0));
         map[MAP_CARBURANT + 0x100] ^= 1;
+        assert!(comparer(&image, &map).is_err(), "fichier abîmé");
+        sceller(&mut map);
         assert_eq!(comparer(&image, &map).unwrap().carburant, 1);
         assert!(comparer(&image, &map[1..]).is_err());
     }
@@ -308,6 +340,8 @@ mod tests {
         assert_eq!(somme_map(&map), Some(voiture));
         // Un réglage changé sans recalcul : la valeur inscrite ne bouge pas.
         map[MAP_CARBURANT + 0x101] ^= 1;
+        assert_eq!(somme_map(&map), None, "somme Nanocom fausse");
+        sceller(&mut map);
         let fichier = somme_map(&map).unwrap();
         assert!(!fichier.juste());
         assert_eq!(fichier.inscrite, voiture.inscrite);

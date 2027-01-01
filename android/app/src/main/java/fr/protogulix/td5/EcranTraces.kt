@@ -44,6 +44,7 @@ class EcranTraces(a: Actions) : Ecran(a) {
     private fun choisies() = traces.filter { choix?.contains(it.nom) == true }
 
     override fun bandeau(): Bandeau {
+        if (traces.isEmpty()) return Bandeau("Traces", "0 trace")
         val n = choix?.size ?: return Bandeau("Traces", "${traces.size} fichiers · ${taille(traces.sumOf { it.octets })}")
         return Bandeau("Traces", "$n sélectionnée${if (n > 1) "s" else ""}")
     }
@@ -70,7 +71,7 @@ class EcranTraces(a: Actions) : Ecran(a) {
     override fun dessiner() = with(ui) {
         corps.removeAllViews()
         if (traces.isEmpty()) {
-            note("Aucune trace.", 16)
+            vide(R.drawable.ic_file, "Aucune trace", "Elles arrivent après un trajet.")
             return
         }
         val bascule = texte(if (choix == null) "Sélectionner" else "Annuler", 17f, police = gras)

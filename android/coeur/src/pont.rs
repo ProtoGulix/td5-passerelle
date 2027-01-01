@@ -282,7 +282,7 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_comparer<'l>(
 }
 
 /// `Coeur.controler(map)` : `total⇥inscrite` de la partie carburant d'un `.map`,
-/// `null` si ce n'en est pas un.
+/// `abime` si sa somme Nanocom est fausse, `null` si ce n'en est pas un.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_fr_protogulix_td5_Coeur_controler<'l>(
     env: JNIEnv<'l>,
@@ -291,12 +291,13 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_controler<'l>(
 ) -> jni::sys::jstring {
     catch_unwind(AssertUnwindSafe(|| {
         let map = env.convert_byte_array(&map).unwrap_or_default();
-        match carto::somme_map(&map) {
-            Some(somme) => env
-                .new_string(champs(Some(somme)))
-                .map_or(std::ptr::null_mut(), |s| s.into_raw()),
-            None => std::ptr::null_mut(),
-        }
+        let texte = match carto::somme_map(&map) {
+            Some(somme) => champs(Some(somme)),
+            None if carto::forme_map(&map) && !carto::map_intact(&map) => "abime".into(),
+            None => return std::ptr::null_mut(),
+        };
+        env.new_string(texte)
+            .map_or(std::ptr::null_mut(), |s| s.into_raw())
     }))
     .unwrap_or(std::ptr::null_mut())
 }
