@@ -18,6 +18,11 @@ interface Actions {
     var simule: Boolean
     var ecranAllume: Boolean
     var seuils: Seuils
+    var route: ReglageRoute
+    /** Grandeur affichée en plein écran. */
+    var valeurChoisie: String
+    var caseChoisie: Int
+    fun voir(id: String)
     fun enEssai(): Boolean
     fun cableBranche(): Boolean
     fun cableAutorise(): Boolean
@@ -57,7 +62,11 @@ enum class Page(val libelle: String, val icone: Int) {
     PARAMETRES("Paramètres", R.drawable.ic_gear),
     REFERENCES("Références", R.drawable.ic_book),
     CALCULATEUR("Calculateur", R.drawable.ic_chip),
-    RAPPORT("Signaler un problème", R.drawable.ic_warn);
+    RAPPORT("Signaler un problème", R.drawable.ic_warn),
+    ROUTE("Route", R.drawable.ic_road),
+    ROUTE_REGLAGE("Mode route", R.drawable.ic_gear),
+    ROUTE_CHOIX("Valeur", R.drawable.ic_rpm),
+    VALEUR("Valeur", R.drawable.ic_rpm);
 
     val onglet get() = ordinal <= TRACES.ordinal
 }
@@ -76,6 +85,8 @@ abstract class Ecran(protected val a: Actions) {
     private val tete = ui.ligne()
     private var vu: Any? = null
     protected open val retour = false
+    /** Page ouverte par l'engrenage d'un écran avec retour. */
+    protected open val reglage: Page? = null
 
     val vue: View by lazy {
         with(ui) {
@@ -121,7 +132,9 @@ abstract class Ecran(protected val a: Actions) {
         val titres = colonne(texte(b.titre.uppercase(), 22f, Teinte.FOND, gras))
         if (b.detail.isNotEmpty()) titres.addView(texte(b.detail, 15f, Teinte.FOND).place(haut = 4))
         tete.addView(titres.place(0, poids = 1f))
-        if (!retour) tete.addView(touche(R.drawable.ic_gear, "Paramètres") { a.aller(Page.PARAMETRES) })
+        if (!retour) tete.addView(touche(R.drawable.ic_road, "Mode route") { a.aller(Page.ROUTE) })
+        val cible = if (retour) reglage else Page.PARAMETRES
+        if (cible != null) tete.addView(touche(R.drawable.ic_gear, cible.libelle) { a.aller(cible) })
     }
 
     protected fun commander(vararg boutons: Bouton) = with(ui) {
@@ -149,44 +162,6 @@ abstract class Ecran(protected val a: Actions) {
                 addView(rangee.place(haut = 8))
             }
         }
-    }
-
-    protected fun case(
-        libelle: String,
-        valeur: String,
-        unite: String,
-        taille: Float,
-        icone: Int = 0,
-        alarme: String? = null,
-        reserve: Boolean = false,
-    ): View = with(ui) {
-        val fg = if (alarme != null) Teinte.FOND else Teinte.TEXTE
-        val titre = ligne()
-        if (icone != 0) titre.addView(icone(icone, if (alarme != null) fg else Teinte.REPERE).place(dp(20), dp(20)))
-        titre.addView(texte(libelle, 16f, fg).place(0, poids = 1f, gauche = if (icone != 0) 6 else 0))
-        if (reserve) titre.addView(texte("?", 16f, if (alarme != null) fg else Teinte.ATTENTION, gras).place(WRAP_CONTENT))
-        // Les valeurs longues sont réduites pour tenir avec leur unité.
-        val corpsChiffre = if (valeur.length >= 5) taille * 0.68f else taille
-        val chiffre = ligne(
-            texte(valeur, corpsChiffre, fg, chiffres).apply { maxLines = 1 }.place(WRAP_CONTENT),
-            texte(unite.replace("mg/coup", "mg/cp"), 14f, if (alarme != null) fg else Teinte.DISCRET)
-                .apply { maxLines = 1 }.place(WRAP_CONTENT, gauche = 5),
-        )
-        chiffre.isBaselineAligned = true
-        chiffre.gravity = Gravity.BOTTOM
-        val case = colonne(titre.place(), chiffre.place(haut = 4))
-        if (alarme != null) case.addView(texte(alarme, 14f, fg, gras).place(haut = 2))
-        case.background = if (alarme != null) fond(Teinte.ERREUR, Teinte.ERREUR) else fond(Teinte.CASE, Teinte.TRAIT)
-        case.marges(10, 8)
-    }
-
-    /** Case d'une mesure reçue, ou un tiret. */
-    protected fun mesure(id: String, libelle: String, unite: String, taille: Float, icone: Int): View {
-        val m = Trajet.mesures[id]
-        return case(
-            libelle, m?.lisible ?: "—", m?.unite ?: unite, taille, icone,
-            a.seuils.depasse(m), m?.reserve?.isNotEmpty() == true,
-        )
     }
 
     protected fun alarme(): String? = a.seuils.let { s ->
@@ -383,37 +358,41 @@ class EcranValeurs(a: Actions) : Ecran(a) {
 
     override fun commandes() = commande.enregistrement(a)
 
-    override fun empreinte(): Any = listOf(Trajet.mesures, a.seuils)
+    override fun empreinte(): Any = listOf(Historique.version, a.seuils)
+
+    private var tuiles: List<Tuile> = emptyList()
+    private var disposition: List<String>? = null
 
     override fun dessiner() = with(ui) {
-        corps.removeAllViews()
-        ajouter(grille(listOf(mesure("regime", "Régime", "tr/min", 72f, R.drawable.ic_rpm))))
-        ajouter(
-            grille(
-                listOf(
-                    mesure("vitesse", "Vitesse", "km/h", 42f, R.drawable.ic_speed),
-                    mesure("liquide", "Liquide refroid.", "°C", 42f, R.drawable.ic_temp),
-                    mesure("pression_collecteur", "Pression turbo", "kPa", 42f, R.drawable.ic_turbo),
-                    mesure("air_admission", "Air admission", "°C", 42f, R.drawable.ic_air),
-                    mesure("batterie", "Batterie", "V", 42f, R.drawable.ic_batt),
-                    mesure("debit_air", "Débit d'air", "kg/h", 42f, R.drawable.ic_air),
-                    mesure("carburant", "Carburant", "°C", 42f, R.drawable.ic_fuel),
-                    mesure("debit_injecte", "Débit injecté", "mg/cp", 42f, R.drawable.ic_inj),
-                ),
-            ),
-        )
-        val suite = SUITE.mapNotNull { Trajet.mesures[it] }
-        if (suite.isNotEmpty()) {
-            ajouter(rubrique("Autres mesures"))
-            ajouter(
-                grille(
-                    suite.map {
-                        case(it.nom, it.lisible, it.unite, 28f, reserve = it.reserve.isNotEmpty())
-                    },
-                ),
+        val suite = SUITE.filter { Historique.connue(it) }
+        if (suite != disposition) {
+            disposition = suite
+            corps.removeAllViews()
+            fun tuile(id: String, libelle: String, taille: Float, icone: Int) = Tuile(a, id, libelle, icone, taille)
+            val regime = tuile("regime", "Régime", 72f, R.drawable.ic_rpm)
+            val moteur = listOf(
+                tuile("vitesse", "Vitesse", 42f, R.drawable.ic_speed),
+                tuile("liquide", "Liquide refroid.", 42f, R.drawable.ic_temp),
+                tuile("pression_collecteur", "Pression turbo", 42f, R.drawable.ic_turbo),
+                tuile("air_admission", "Air admission", 42f, R.drawable.ic_air),
+                tuile("batterie", "Batterie", 42f, R.drawable.ic_batt),
+                tuile("debit_air", "Débit d'air", 42f, R.drawable.ic_air),
+                tuile("carburant", "Carburant", 42f, R.drawable.ic_fuel),
+                tuile("debit_injecte", "Débit injecté", 42f, R.drawable.ic_inj),
             )
-            if (Trajet.mesures.values.any { it.reserve.isNotEmpty() }) note("? : valeur à vérifier (source unique ou incertaine).")
+            val autres = suite.map { tuile(it, Historique.derniere(it, null)?.nom ?: it, 28f, 0) }
+            tuiles = listOf(regime) + moteur + autres
+            ajouter(grille(listOf(regime.vue)))
+            ajouter(grille(moteur.map { it.vue }))
+            if (autres.isNotEmpty()) {
+                ajouter(rubrique("Autres mesures"))
+                ajouter(grille(autres.map { it.vue }))
+                if (suite.any { Historique.derniere(it, null)?.reserve?.isNotEmpty() == true }) {
+                    note("? : valeur à vérifier (source unique ou incertaine).")
+                }
+            }
         }
+        tuiles.forEach { it.maj() }
     }
 }
 
@@ -467,6 +446,15 @@ private class Journal(private val ui: Ui) : BaseAdapter() {
 class EcranTrajet(a: Actions) : Ecran(a) {
     private var filtre = Filtre.TOUT
     private val mesuresVue = ui.colonne()
+    private val tuiles by lazy {
+        listOf(
+            Tuile(a, "regime", "Régime", R.drawable.ic_rpm, 32f),
+            Tuile(a, "vitesse", "Vitesse", R.drawable.ic_speed, 32f),
+            Tuile(a, "liquide", "Liquide", R.drawable.ic_temp, 32f),
+            Tuile(a, "pression_collecteur", "Turbo", R.drawable.ic_turbo, 32f),
+        )
+    }
+    private val grilleMesures by lazy { grille(tuiles.map { it.vue }) }
     private val filtres = ui.ligne()
     private val journal = Journal(ui)
     private val liste = ListView(ui.context).apply {
@@ -513,21 +501,13 @@ class EcranTrajet(a: Actions) : Ecran(a) {
     }
 
     override fun empreinte(): Any = listOf(
-        Trajet.mesures, a.seuils, filtre, Trajet.cycles, Trajet.erreurs, Trajet.sessions, Trajet.traceur != null,
+        Historique.version, Trajet.mesures, a.seuils, filtre, Trajet.cycles, Trajet.erreurs, Trajet.sessions, Trajet.traceur != null,
     )
 
     override fun dessiner() = with(ui) {
         mesuresVue.removeAllViews()
-        mesuresVue.addView(
-            grille(
-                listOf(
-                    mesure("regime", "Régime", "tr/min", 32f, R.drawable.ic_rpm),
-                    mesure("vitesse", "Vitesse", "km/h", 32f, R.drawable.ic_speed),
-                    mesure("liquide", "Liquide", "°C", 32f, R.drawable.ic_temp),
-                    mesure("pression_collecteur", "Turbo", "kPa", 32f, R.drawable.ic_turbo),
-                ),
-            ),
-        )
+        mesuresVue.addView(grilleMesures)
+        tuiles.forEach { it.maj() }
         val octets = Trajet.traceur?.octets
         val taille = when {
             octets == null -> ""

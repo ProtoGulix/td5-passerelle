@@ -53,6 +53,12 @@ N'ayez aucun autre outil de diagnostic branché. Chaque essai et chaque enregist
 
 Cinq onglets (Câble, Valeurs, Trajet, Défauts, Traces), parcourus aussi d'un balayage gauche ou droite ; l'engrenage du bandeau ouvre les paramètres (seuils d'alarme, table des clés, écran allumé, mode simulé, références).
 
+## Mode route
+
+Icône route du bandeau, à côté de l'engrenage, sur les cinq onglets : trois ou quatre valeurs sur tout l'écran, choisies par l'engrenage (avec l'orientation et la correction de distance). L'écran reste allumé tant qu'il est affiché. Toucher une case, ici ou dans **Valeurs** et **Trajet**, ouvre la valeur en plein écran avec sa courbe.
+
+La consommation est une **estimation** : débit injecté commandé (`02 21 1D`, mg par coup) × régime × 2,5 injections par tour, à 0,835 kg/L. La distance est intégrée d'après la vitesse du calculateur. Aucune des deux n'a été comparée à un plein. À l'arrêt, la conso instantanée s'affiche en L/h.
+
 ## Calculateur
 
 Après un test du câble, toucher la carte « Carto en place » ouvre l'écran **Calculateur**, en lecture seule : import d'un `.map` Nanocom et comparaison de la partie carburant, ou sauvegarde de toute la mémoire lisible. La copie contient le VIN et le codage antidémarrage : elle reste dans le stockage privé de l'application (hors sauvegarde Android) jusqu'à « Exporter la copie ». Durées non mesurées sur véhicule.

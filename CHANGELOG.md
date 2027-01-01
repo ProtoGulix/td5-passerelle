@@ -11,6 +11,7 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 
 ### Ajouté
 
+- Application Android 0.6.1 : mode route (ouvert par une icône du bandeau ; 3 ou 4 valeurs au choix sur tout l'écran, portrait ou paysage), consommation instantanée et du trajet estimées d'après le débit injecté, courbe en fond de chaque case, valeur en plein écran avec courbe sur 1 min, 5 min ou le trajet. Essayé hors téléphone seulement.
 - Application Android 0.5.0 : « Signaler un problème » réunit véhicule, téléphone, cordon, journal des étapes et traces dans un fichier texte relu avant envoi, seeds, clés et VIN masqués ; après un plantage, l'erreur est gardée et le rapport proposé. Essayé hors téléphone seulement.
 - Application Android, écran « Calculateur » ouvert depuis la page Câble : lecture de la carto (partie carburant ou mémoire lisible en entier), comparaison à un fichier `.map` et sauvegarde dans le stockage privé, contenu lu exclu des traces. Essayé sur simulateur seulement.
 - Application Android : le test du câble lit le nom de la carto (`02 21 32`, lecture seule) et affiche le véhicule et le moteur (10P ou 15P) pour lesquels elle est prévue. Essayé sur simulateur seulement.

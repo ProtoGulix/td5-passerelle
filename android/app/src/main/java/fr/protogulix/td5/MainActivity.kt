@@ -10,6 +10,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -72,6 +74,7 @@ class MainActivity : Activity(), Actions {
     private lateinit var contenu: FrameLayout
     private lateinit var bandeauSimule: View
     private lateinit var barre: LinearLayout
+    private lateinit var filetBarre: View
     private lateinit var ecrans: Map<Page, Ecran>
     private var page = Page.CABLE
     private var onglet = Page.CABLE
@@ -112,6 +115,40 @@ class MainActivity : Activity(), Actions {
             e.apply()
         }
 
+    override var route: ReglageRoute
+        get() {
+            val defaut = ReglageRoute()
+            val cases = preferences.getString("route_cases", null)?.split(',')?.takeIf { it.size == 4 } ?: defaut.cases
+            return ReglageRoute(
+                preferences.getInt("route_nombre", defaut.nombre),
+                cases,
+                preferences.getInt("route_orientation", defaut.orientation),
+                preferences.getFloat("route_correction", defaut.correction),
+            )
+        }
+        set(valeur) {
+            preferences.edit()
+                .putInt("route_nombre", valeur.nombre)
+                .putString("route_cases", valeur.cases.joinToString(","))
+                .putInt("route_orientation", valeur.orientation)
+                .putFloat("route_correction", valeur.correction)
+                .apply()
+            Historique.correction = valeur.correction
+        }
+
+    override var valeurChoisie = "regime"
+    override var caseChoisie = 0
+    /** Page d'où la valeur en plein écran a été ouverte. */
+    private var avantValeur = Page.VALEURS
+    /** Onglet d'où le mode route a été ouvert. */
+    private var avantRoute = Page.TRAJET
+
+    override fun voir(id: String) {
+        valeurChoisie = id
+        avantValeur = page
+        aller(Page.VALEUR)
+    }
+
     private fun seuil(nom: String) = if (preferences.contains(nom)) preferences.getFloat(nom, 0f) else null
 
     private val minuterie = Handler(Looper.getMainLooper())
@@ -143,6 +180,7 @@ class MainActivity : Activity(), Actions {
         super.onCreate(savedInstanceState)
         usb = getSystemService(UsbManager::class.java)
         ui = Ui(this)
+        Historique.correction = route.correction
         simule = Trajet.actif && Trajet.simule
         construireEcran()
         val filtre = IntentFilter(ACTION_PERMISSION).apply {
@@ -201,6 +239,10 @@ class MainActivity : Activity(), Actions {
             Page.REFERENCES to EcranReferences(this@MainActivity),
             Page.CALCULATEUR to EcranCalculateur(this@MainActivity),
             Page.RAPPORT to EcranRapport(this@MainActivity),
+            Page.ROUTE to EcranRoute(this@MainActivity),
+            Page.ROUTE_REGLAGE to EcranRouteReglage(this@MainActivity),
+            Page.ROUTE_CHOIX to EcranRouteChoix(this@MainActivity),
+            Page.VALEUR to EcranValeur(this@MainActivity),
         )
         bandeauSimule = texte("MODE SIMULÉ · aucune donnée de la voiture", 16f, police = gras).apply {
             gravity = android.view.Gravity.CENTER
@@ -210,10 +252,11 @@ class MainActivity : Activity(), Actions {
             if (page.onglet) Page.values().getOrNull(page.ordinal + sens)?.takeIf { it.onglet }?.let { aller(it) }
         }
         barre = ligne().apply { setBackgroundColor(Teinte.BOUTON) }
+        filetBarre = filet(Teinte.TRAIT_FORT, 2)
         val racine = colonne(
             bandeauSimule.place(),
             contenu.place(MATCH_PARENT, 0, 1f),
-            filet(Teinte.TRAIT_FORT, 2),
+            filetBarre,
             barre.place(),
         )
         racine.setBackgroundColor(Teinte.FOND)
@@ -241,6 +284,7 @@ class MainActivity : Activity(), Actions {
 
     override fun aller(page: Page) {
         if (page == Page.RAPPORT && this.page != Page.RAPPORT) origine = this.page
+        if (page == Page.ROUTE && this.page.onglet) avantRoute = this.page
         this.page = page
         if (page.onglet) onglet = page
         val ecran = ecrans.getValue(page)
@@ -249,6 +293,20 @@ class MainActivity : Activity(), Actions {
         contenu.removeAllViews()
         contenu.addView(ecran.vue, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         dessinerBarre()
+        // Le mode route et le plein écran prennent toute la hauteur.
+        val plein = page == Page.ROUTE || page == Page.VALEUR
+        barre.visibility = if (plein) View.GONE else View.VISIBLE
+        filetBarre.visibility = barre.visibility
+        requestedOrientation = when {
+            !plein || route.orientation == 0 -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            route.orientation == 1 -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+        actualiser()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
         actualiser()
     }
 
@@ -258,6 +316,10 @@ class MainActivity : Activity(), Actions {
             when (page) {
                 Page.REFERENCES -> Page.PARAMETRES
                 Page.RAPPORT -> origine
+                Page.ROUTE -> avantRoute
+                Page.ROUTE_REGLAGE -> Page.ROUTE
+                Page.ROUTE_CHOIX -> Page.ROUTE_REGLAGE
+                Page.VALEUR -> avantValeur
                 else -> onglet
             },
         )
@@ -279,7 +341,7 @@ class MainActivity : Activity(), Actions {
         bandeauSimule.visibility = if (simule) View.VISIBLE else View.GONE
         surveiller()
         ecrans.getValue(page).actualiser()
-        if (enCours || (ecranAllume && Trajet.actif)) {
+        if (enCours || (ecranAllume && Trajet.actif) || page == Page.ROUTE || page == Page.VALEUR) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

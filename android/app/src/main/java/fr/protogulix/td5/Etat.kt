@@ -101,6 +101,7 @@ object Trajet {
     fun oublier() {
         mesures = emptyMap()
         defauts = null
+        Historique.vider()
     }
 
     fun commencer(avecSimulateur: Boolean) {
@@ -142,6 +143,7 @@ object Trajet {
         }.associateBy { it.id }
         if (recues.isEmpty()) return
         mesures = recues
+        Historique.recevoir(SystemClock.elapsedRealtime(), recues)
         // Le cœur repart de 1 à chaque nouvelle session.
         val cycle = texte.substringBefore(',').substringAfter("Cycle ").toIntOrNull() ?: return
         if (cycle == 1) cyclesAvant = cycles
