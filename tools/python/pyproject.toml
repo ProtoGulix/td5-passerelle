@@ -12,6 +12,7 @@ dependencies = ["pyserial>=3.5"]
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
+emulation = ["unicorn>=2"]
 
 [project.scripts]
 td5 = "td5.__main__:main"

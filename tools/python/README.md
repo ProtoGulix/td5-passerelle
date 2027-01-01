@@ -16,6 +16,18 @@ python -m venv .venv
 pip install -e ".[test]"
 ```
 
+## Calculateur émulé à partir d'une sauvegarde
+
+Les réponses du service 21 sortent du vrai programme d'une sauvegarde `.bin` (ou d'une carto `.map` au format Nanocom), exécuté sur PC. La table et les bits de `21 20` sont retrouvés dans le fichier ; un programme de structure inconnue est refusé.
+
+```
+pip install -e ".[emulation]"
+python -m td5.emulation sauvegarde.bin 20 3D --etat rapport.txt --carto 58E=0
+python -m td5.emulation autre.map --bits
+```
+
+La mémoire vive est supposée : zéro, sauf ce que donnent `--etat` (journal ou rapport avec de vraies réponses) et `--ram F72=D6`. Les capteurs, les sorties et les défauts électriques ne sont pas simulés. La sauvegarde contient le VIN : ne jamais la mettre dans le dépôt.
+
 ## Commandes
 
 L'ouverture de session de `lire` et `defauts` est tentée trois fois, à 6 s d'intervalle ; une clé refusée n'est jamais retentée. Sur un NNN (ou sans `--ecu`), les libellés de défauts 1-x à 6-x et 24-7 sont signalés comme peu fiables.

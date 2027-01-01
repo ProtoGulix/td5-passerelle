@@ -100,6 +100,18 @@ Champ de 32 bits en RAM (`0x09BC`), **recalculé** vers `0x123006`–`0x1230D0` 
 
 Bit 0 = poids faible du mot de 32 bits (dernier octet de la réponse). Les drapeaux `0xF72` sont eux-mêmes posés à partir d'autres drapeaux en RAM : origine non remontée.
 
+### Vérifié en exécutant le programme
+
+`python -m td5.emulation sauvegarde.bin` (tools/python) exécute le traitement du service 21 sur PC, à partir d'un `.bin` ou d'un `.map`. Avec la mémoire vive à zéro, 25 bits de `21 20` sur 32 sortent identiques à la réponse réelle : les 11 fixes, les 5 bits de carto (1, 20, 24, 25, 26) et 9 bits jamais posés. Les 7 autres (0, 3, 16, 19, 27, 28, 31) dépendent de drapeaux en RAM, qu'on ne peut que déduire d'une réponse.
+
+Pistes pour ces drapeaux, lues au désassemblage sans exécution (probable) : bit 19 (`0xF72` bit 7) posé si le mot a5+`0x434` est nul (`0x114164`) ; bit 16 suit `0x9AD` bit 1 (`0x1137A8`) ; bit 27 suit `0xF57` bit 4 ou `0x9AD` bit 6 (`0x11389C`) ; bit 28 suit `0x9A7` bits 2-3 ou `0x9AC` bit 1 (`0x113666`).
+
+### Autres programmes
+
+Essayé sur les 49 cartos de base de [Td5MapEditor](https://github.com/Luca72/Td5MapEditor) (préfixes `sthd`, `sthl`, `suhd`, `surd`, `svd`, `svl`, `swd`) : table et traitement retrouvés partout, 37 identifiants répondent, et `21 20` a la même forme (mêmes bits fixes, mêmes sources). Seules les adresses RAM et les décalages dans la carto changent : `--bits` les donne pour un fichier. Réponses non comparées à un véhicule, sauf `sttlp009`. Aucun programme MSB essayé.
+
+Les codes injecteurs (`21 3D`) viennent d'une mémoire absente de la sauvegarde. `21 33` lit le code de base, absent aussi.
+
 ### Compte-tours
 
 * **Réglage** (probable) : a5+`0x58E`, dans la partie carburant de la carto. La fréquence de sortie vaut régime × cette valeur / 600 Hz (`0x117C5C`), remplacée par 3000 tr/min en test d'actionneur, d'où l'identification. Nul : pas de signal.
