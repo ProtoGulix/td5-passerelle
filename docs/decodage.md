@@ -210,6 +210,36 @@ Lu dans le programme (probable), aucune n'a été envoyée. **Plusieurs écriven
 | `DC` | Écrit deux valeurs internes (`0x0648`, `0x064A`), rôle inconnu |
 | `C0`, `D0`, `D1`, `D7` | Antidémarrage, non étudiées |
 
+## Conditions des défauts
+
+Lu dans le programme (probable), seuils en carto, voir [donnees/reglages-a5.csv](donnees/reglages-a5.csv). « Repli » : le calculateur remplace la mesure par la valeur de carto indiquée.
+
+| Défauts | Condition | Code |
+| --- | --- | --- |
+| `01`-`06` | Tension de capteur hors des seuils (détail plus haut) | `0x1105D6` |
+| `01-7`, `03-7`, `05-7` | Débitmètre hors de a5+`0x29E`/`0x2A0` sous le régime a5+`0x29A`, `0x2A2`/`0x2A4` au-dessus ; minimum 0 = pas de contrôle bas | `0x11A6A8` |
+| `16-n` mémorisé, `18-n` présent | Repli après un défaut de capteur : 1 atmosphère, 2 liquide, 3 air, 4 carburant, 5 batterie, 6 alimentation de pédale, 7 débitmètre, 8 collecteur | `0x11A06C`-`0x11A480` |
+| `25-3`, `24-7` | Même mécanisme pour la voie 2 (libellé « boîte automatique » de `24-7` douteux) | `0x11A3B6` |
+| `15-2` | Survitesse moteur (a5+`0x168`) | `0x111FF4` |
+| `17-1`, `15-3`, `15-5` / `17-2`, `15-4`, `15-6` | Température de liquide / de carburant au-dessus (a5+`0x5A4`) ou en dessous (a5+`0x5A6`) d'un seuil | `0x1235F0` |
+| `19-7`, `23-7` | Moteur arrêté, pression de collecteur et atmosphérique écartées de plus de a5+`0x2B6` | `0x11A78C` |
+| `19-6`, `23-6` | Signal vilebrequin parasité au-delà de a5+`0x286` | `0x11A8A0` |
+| `20-1`, `24-1`, `23-5` | Pression sous la consigne (table 77) de plus de a5+`0x63C` pendant a5+`0x638` ; contrôle actif au-delà d'un régime et d'un débit (a5+`0x644`-`0x64A`) | `0x125440`-`0x125550` |
+| `20-2`, `24-2`, `24-3` | Pression de collecteur − atmosphère au-dessus de a5+`0x63E` pendant a5+`0x642` | `0x125350` |
+| `21-2`, `25-2`, `27`-`35` | Temps de charge de chaque injecteur : plus long que a5+`0x56E`, plus court que a5+`0x570`, court-circuit sous a5+`0x572`, absent = circuit ouvert ; commutateur haut après 5 défauts | `0x11776C`-`0x1178E0` |
+| `21-4`/`25-4`, `21-5`/`25-5` | Piste 1 / 2 de pédale hors de a5+`0x374`-`0x376` / `0x37A`-`0x37C` | `0x11C500`-`0x11C620` |
+| `25-7` | Pistes de pédale incohérentes (a5+`0x36E`, variante à trois pistes) | `0x11C3B0` |
+| `16-6`, `18-6`, `21-6`, `25-6` | Alimentation de pédale hors plage ; défaut de pédale combiné | `0x11C750` |
+| `22-1`, `26-1` | Signal de vitesse absent (a5+`0x436`, `0x44C`) | `0x1141F0` |
+| `22-3`/`26-3`, `22-7`/`26-7`, `22-8`/`26-8`, `26-2` | Régulateur : accélération trop forte, bouton bloqué (durées a5+`0x2FA`, `0x2FC`) ; `26-2` résume | `0x11B000`-`0x11B590` |
+| `25-8`, `21-8` | Codage injecteurs illisible cinq fois de suite | `0x117180` |
+
+* **Aucune condition étudiée** : bus CAN `19-1` à `19-3`, `23-1` à `23-4` ; `21-1`, `25-1` (lié à la vitesse, sens inconnu) ; `16-1`/`16-2` de la table publiée (« relais de pompe », « vilebrequin ») ne collent pas au programme.
+
+## Réglages de la carto
+
+[donnees/reglages-a5.csv](donnees/reglages-a5.csv) : les 77 tables de l'index (`0x13E8E2`, numéros identiques à ceux de [Td5MapEditor](https://github.com/Luca72/Td5MapEditor)) avec taille et entrées, et les scalaires lus à travers a5. Adresses et rôles seulement, aucune valeur. Les 19 tables dont le rôle est connu de Td5MapEditor, ou qui linéarisent un capteur, sont marquées prouvées ; leurs entrées dans le programme concordent.
+
 ## Test du compte-tours
 
 Lu dans le programme et rejoué à l'émulateur. Implémenté dans l'application (moteur arrêté, confirmation), **jamais envoyé à un véhicule** par ce projet. La trame et sa réponse `02 70 B7 29` figurent dans un [relevé sur MSB](https://github.com/EA2EGA/Ekaitza_Itzali/tree/master/Sniffing).

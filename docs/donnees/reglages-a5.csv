@@ -1,0 +1,634 @@
+adresse_a5;type;taille;entrees;role;etat;lu_a
+0x21E4;table 1;22x1;tension sonde 4F6;Linéarisation de sonde de température;prouvé;0x11A3D0
+0x2240;table 2;22x1;tension sonde 4EE;Linéarisation de sonde de température;prouvé;0x11A2E2
+0x086C;table 3;22x1;tension sonde carburant;Linéarisation de sonde de température;prouvé;0x11A29C 0x11A356
+0x229C;table 4;22x1;tension sonde d'air;Linéarisation de sonde de température;prouvé;0x11A2B8 0x11A320
+0x0818;table 5;20x1;tension débitmètre;Linéarisation du débitmètre;prouvé;0x11A40E 0x11A42E
+0x08FA;table 6;2x1;0x0A8A;;inconnu;0x11C178
+0x0A90;table 7;3x1;masse d'air (probable);;inconnu;0x11CA98
+0x098A;table 8;3x1;température de liquide;;inconnu;0x11CAEA
+0x0E44;table 9;17x1;régime;Limiteur de couple;prouvé;0x11CDF4
+0x0DE6;table 10;2x1;régime;;inconnu;0x11CE06
+0x099A;table 11;4x1;régime;;inconnu;0x11CD26
+0x0E8C;table 12;2x1;régime;;inconnu;0x11CDD4
+0x0DF2;table 13;5x1;régime;;inconnu;0x11D21A
+0x1088;table 14;2x1;régime;;inconnu;0x11D330
+0x1E36;table 15;4x1;température de liquide;;inconnu;0x11DCE2
+0x1E4A;table 16;7x1;0x0B74;;inconnu;0x11E492
+0x1A44;table 17;5x1;régime;;inconnu;0x11EA82
+0x1A7E;table 18;2x1;régime;;inconnu;0x11EF18
+0x1A10;table 19;12x1;régime;;inconnu;0x11EA96
+0x1A8A;table 20;2x1;régime;;inconnu;0x11EE40
+0x1F2A;table 21;2x1;température de liquide;;inconnu;0x11F660
+0x1F36;table 22;5x1;température de liquide × tension batterie;;inconnu;0x11F638
+0x2014;table 23;7x1;0x0BEC;;inconnu;0x11F9B6
+0x1F7A;table 24;2x1;température de liquide;Ralenti;prouvé;0x11FB26 0x11FB4A
+0x1F4E;table 25;7x1;demande pédale (probable);;inconnu;0x11FAE6
+0x1F6E;table 26;2x1;température de liquide;Ralenti;prouvé;0x11FB08
+0x2034;table 27;2x1;température de liquide;;inconnu;0x123254
+0x20CE;table 28;2x1;régime;;inconnu;0x1242EA
+0x2070;table 29;7x1;régime;;inconnu;0x1246A0
+0x2040;table 30;5x1;vitesse;;inconnu;0x124648
+0x2058;table 31;5x1;vitesse;;inconnu;0x12467A
+0x213E;table 32;2x1;0x0CB2;;inconnu;0x124CAA
+0x1F0A;table 33;2x1;température de liquide;;inconnu;0x124FB4
+0x20DA;table 34;11x1;régime;;inconnu;0x125678
+0x0906;table 35;7x2;0x0A7A × 0x0BD6;;inconnu;0x11BF2A
+0x08C8;table 36;7x2;0x0A7A × 0x0BD6;;inconnu;0x11C002
+0x0938;table 37;4x2;régime × pression de collecteur;;inconnu;0x11BDFA
+0x0A64;table 38;6x2;régime × température de carburant;;inconnu;0x11CA6A
+0x09AE;table 39;7x9;régime × température de liquide;;inconnu;0x11CA82
+0x0A50;table 40;2x2;0x07BE × température de liquide;;inconnu;0x11CAB8
+0x0CD6;table 41;8x14;masse d'air (probable) × régime;Limiteur de fumée;prouvé;0x11CCB6
+0x0C5C;table 42;9x5;0x0B00 × pression de collecteur;;inconnu;0x11CCE2
+0x0958;table 43;5x3;régime × 0x0B04;;inconnu;0x11D152
+0x0BEA;table 44;7x6;régime × pression atmosphérique;;inconnu;0x11CD02
+0x0EFC;table 45;9x13;débit de carburant (probable) × régime;;inconnu;0x11D318
+0x114C;table 46;7x7;régime × température de liquide;;inconnu;0x11D388
+0x1016;table 47;7x6;température de liquide × débit de carburant (probable);;inconnu;0x11D358
+0x1094;table 48;5x7;température d'air × demande pédale (probable);;inconnu;0x11D342
+0x11CE;table 49;4x4;0x0A1A × pression atmosphérique;;inconnu;0x11D3A0
+0x10F6;table 50;6x5;régime × pression de collecteur;;inconnu;0x11D2D8
+0x0E98;table 51;6x6;régime × pression atmosphérique;;inconnu;0x11D2F8
+0x0AA0;table 52;8x10;demande pédale (probable) × régime;Demande conducteur;prouvé;0x11D468 0x11D4B8
+0x0B68;table 53;7x7;demande pédale (probable) × régime;Demande conducteur;prouvé;0x11D490
+0x0E0A;table 54;5x2;température de liquide × vitesse;;inconnu;0x11DC44
+0x1B14;table 55;12x14;débit de carburant (probable) × régime;EGR;prouvé;0x11DF9E
+0x1C9C;table 56;7x2;température de liquide × régime;;inconnu;0x11E0D6
+0x1E6A;table 57;6x5;température d'air × pression atmosphérique;;inconnu;0x11E0EC
+0x1EC0;table 58;5x5;0x0B5E × régime;;inconnu;0x11E1D4
+0x1CE2;table 59;12x12;débit de carburant (probable) × régime;;inconnu;0x11E842
+0x1CCE;table 60;2x2;0x0B52 × régime;;inconnu;0x11E3EE
+0x19D2;table 61;5x4;débit de carburant (probable) × température de carburant;Densité du carburant;prouvé;0x11E8C6
+0x19A0;table 62;5x3;débit de carburant (probable) × température de carburant;Densité du carburant;prouvé;0x11E8DC
+0x1202;table 63;17x17;débit de carburant (probable) × régime;Durées d'injection;prouvé;0x11E98E 0x11E9B8
+0x148C;table 64;17x17;débit de carburant (probable) × régime;Durées d'injection;prouvé;0x11E9CE 0x11EA14
+0x1716;table 65;17x17;débit de carburant (probable) × régime;Durées d'injection;prouvé;0x11EA2A 0x11EA66
+0x1A5C;table 66;3x3;0x0BA2 × régime;;inconnu;0x11EECC
+0x1A96;table 67;5x5;0x0BA2 × régime;;inconnu;0x11EEEE
+0x1AE0;table 68;2x4;0x0B1C × régime;;inconnu;0x11ED1C
+0x1B00;table 69;2x2;température d'air × pression atmosphérique;;inconnu;0x11EE52
+0x1F86;table 70;9x6;0x0BEC × température de liquide;;inconnu;0x11FA2A
+0x2090;table 71;4x5;0x0CAC × 0x0C80;;inconnu;0x1248BC
+0x210A;table 72;2x2;0x0D08 × régime;Rapport cyclique wastegate;prouvé;0x124E46
+0x211E;table 73;4x2;régime × 0x0CB2;;inconnu;0x124D5C
+0x21AC;table 74;8x2;0x0CCC × tension batterie;;inconnu;0x124EEE
+0x0E30;table 75;2x2;0x0CFA × régime;;inconnu;0x1250EA
+0x1F16;table 76;2x2;0x0CD8 × régime;;inconnu;0x124FFE 0x125062 0x125090
+0x214A;table 77;5x7;débit de carburant (probable) × régime;Consigne de suralimentation;prouvé;0x125650
+0x0014;scalaire;;;Liste des voies analogiques surveillées;probable;0x11055C
+0x0016;scalaire;;;;inconnu;0x1106BA 0x1106C4 0x11070A
+0x0018;scalaire;;;;inconnu;0x1104D6
+0x001A;scalaire;;;;inconnu;0x1107D0
+0x001C;scalaire;;;Liste des voies analogiques surveillées;probable;0x110492 0x110526
+0x001E;scalaire;;;Anti-rebond des défauts de capteur : incrément;probable;0x11061E 0x110654 0x11A6BE
+0x0020;scalaire;;;Anti-rebond : seuil de mémorisation;probable;0x110634 0x11066A 0x11A6D4
+0x0022;scalaire;;;Anti-rebond : plafond;probable;0x110626 0x11065C 0x11A6C6
+0x0024;scalaire;;;;inconnu;0x112086 0x11208E 0x114010
+0x0026;scalaire;;;;inconnu;0x114868 0x1148AE 0x1148F8
+0x0028;scalaire;;;;inconnu;0x115158
+0x002A;scalaire;;;;inconnu;0x115186 0x11518C
+0x002C;scalaire;;;;inconnu;0x115190 0x11519C
+0x002E;scalaire;;;;inconnu;0x115130 0x1151A4
+0x0036;scalaire;;;;inconnu;0x1104A6
+0x004B;scalaire;;;;inconnu;0x1273FC
+0x0056;scalaire;;;Liste des voies analogiques surveillées;probable;0x110576
+0x0076;scalaire;;;;inconnu;0x110724 0x110768
+0x0096;scalaire;;;Liste des voies analogiques surveillées;probable;0x1104F0
+0x00B6;scalaire;;;;inconnu;0x1107EA
+0x00BA;scalaire;;;;inconnu;0x115164
+0x010A;scalaire;;;;inconnu;0x11516C
+0x0112;scalaire;;;;inconnu;0x118AD0 0x1191C6 0x119246
+0x011A;scalaire;;;;inconnu;0x118CFA 0x118D44
+0x0122;scalaire;;;;inconnu;0x118B1C 0x118B62 0x118BD8
+0x0168;scalaire;;;Survitesse moteur (15-2);probable;0x111FD4
+0x016C;scalaire;;;;inconnu;0x113236 0x113248
+0x0170;scalaire;;;;inconnu;0x1175CE
+0x0178;scalaire;;;;inconnu;0x124606 0x124612
+0x01A8;scalaire;;;;inconnu;0x124626 0x124632 0x12463E
+0x01F0;scalaire;;;;inconnu;0x1245B8 0x1245C4
+0x0220;scalaire;;;;inconnu;0x1245D8 0x1245E4 0x1245F0
+0x0268;scalaire;;;;inconnu;0x119C5A
+0x026A;scalaire;;;;inconnu;0x119C34
+0x026C;scalaire;;;;inconnu;0x119C86
+0x026E;scalaire;;;;inconnu;0x119C80
+0x0270;scalaire;;;;inconnu;0x119C62
+0x0272;scalaire;;;;inconnu;0x119C38
+0x0274;scalaire;;;;inconnu;0x119E94
+0x0276;scalaire;;;;inconnu;0x119C3C
+0x0278;scalaire;;;;inconnu;0x119C8A
+0x027A;scalaire;;;;inconnu;0x119C8E
+0x027C;scalaire;;;;inconnu;0x119C5E
+0x027E;scalaire;;;;inconnu;0x119F50
+0x0280;scalaire;;;;inconnu;0x11A132 0x11A1D6 0x11A260
+0x0282;scalaire;;;;inconnu;0x11A162 0x11A1AA 0x11A226
+0x0284;scalaire;;;;inconnu;0x11A252
+0x0286;scalaire;;;Signal vilebrequin parasité : seuil (19-6, 23-6);probable;0x11A892
+0x0288;scalaire;;;;inconnu;0x11A800 0x11A82A
+0x028A;scalaire;;;Valeur de repli : pression atmosphérique;probable;0x11A0BA
+0x028C;scalaire;;;Valeur de repli : température (liquide ou carburant);probable;0x11A2CC
+0x028E;scalaire;;;Valeur de repli : température d'air;probable;0x11A312
+0x0290;scalaire;;;Valeur de repli : température de carburant;probable;0x11A348
+0x0292;scalaire;;;Valeur de repli : tension batterie;probable;0x11A37E
+0x0294;scalaire;;;Valeur de repli : voie 2;probable;0x11A3C2
+0x0296;scalaire;;;Valeur de repli : débitmètre;probable;0x11A3F8
+0x0298;scalaire;;;Valeur de repli : pression de collecteur;probable;0x11A452
+0x029A;scalaire;;;Débitmètre : régime qui change de seuils;probable;0x11A64E 0x11A66C
+0x029C;scalaire;;;Débitmètre : hystérésis de ce régime;probable;0x11A670
+0x029E;scalaire;;;Débitmètre : tension minimale plausible (0 = pas de contrôle);prouvé;0x11A68C
+0x02A0;scalaire;;;Débitmètre : tension maximale plausible;prouvé;0x11A692
+0x02A2;scalaire;;;Débitmètre : tension minimale plausible (0 = pas de contrôle);prouvé;0x11A69A
+0x02A4;scalaire;;;Débitmètre : tension maximale plausible;prouvé;0x11A6A0
+0x02A6;scalaire;;;;inconnu;0x11A494
+0x02A8;scalaire;;;;inconnu;0x11A4BC
+0x02AA;scalaire;;;;inconnu;0x11A4E4
+0x02AC;scalaire;;;;inconnu;0x11A510
+0x02AE;scalaire;;;;inconnu;0x11A538
+0x02B0;scalaire;;;;inconnu;0x11A560
+0x02B2;scalaire;;;;inconnu;0x11A588
+0x02B4;scalaire;;;;inconnu;0x11A5B0
+0x02B6;scalaire;;;Écart atmosphère / collecteur, moteur arrêté (défaut 19-7);prouvé;0x11A77E
+0x02BA;scalaire;;;;inconnu;0x1108B0
+0x02BC;scalaire;;;;inconnu;0x1108B8
+0x02BE;scalaire;;;;inconnu;0x110870
+0x02C0;scalaire;;;;inconnu;0x110856
+0x02C2;scalaire;;;;inconnu;0x111542
+0x02C4;scalaire;;;;inconnu;0x111144
+0x02C8;scalaire;;;;inconnu;0x110E72
+0x02CA;scalaire;;;;inconnu;0x110F20
+0x02CC;scalaire;;;;inconnu;0x110E88
+0x02CE;scalaire;;;;inconnu;0x110F36
+0x02D0;scalaire;;;;inconnu;0x110FBA
+0x02D2;scalaire;;;;inconnu;0x110AC2 0x110B02 0x111068
+0x02D4;scalaire;;;;inconnu;0x11107E
+0x02D6;scalaire;;;;inconnu;0x1110A6
+0x02D8;scalaire;;;;inconnu;0x1110B2
+0x02DC;scalaire;;;;inconnu;0x11AC2A 0x11AC32
+0x02DE;scalaire;;;;inconnu;0x11AC1E 0x11AC26
+0x02E0;scalaire;;;;inconnu;0x11AC14
+0x02E2;scalaire;;;;inconnu;0x11AB00 0x11AB32
+0x02E4;scalaire;;;;inconnu;0x11A980
+0x02E6;scalaire;;;;inconnu;0x11A984
+0x02E8;scalaire;;;;inconnu;0x11A938 0x11A93C
+0x02EA;scalaire;;;;inconnu;0x11A95C 0x11A960
+0x02EC;scalaire;;;;inconnu;0x11A9A6
+0x02EE;scalaire;;;;inconnu;0x11A9A2
+0x02F0;scalaire;;;;inconnu;0x11AB3C 0x11ABA2
+0x02F4;scalaire;;;;inconnu;0x11AEFA
+0x02F6;scalaire;;;;inconnu;0x11AC68 0x11AD9A
+0x02F8;scalaire;;;;inconnu;0x11AFE6
+0x02FA;scalaire;;;Bouton de régulateur bloqué : durée (26-7, 26-8);probable;0x11B09C
+0x02FC;scalaire;;;Bouton de régulateur bloqué : durée (26-7, 26-8);probable;0x11B03A 0x11B0BE 0x11B168
+0x02FE;scalaire;;;;inconnu;0x11B328 0x11B374 0x11B3FC
+0x0300;scalaire;;;Plage de régime du régulateur (26-4);probable;0x11B3BE
+0x0302;scalaire;;;Plage de régime du régulateur (26-4);probable;0x11B3C2
+0x0304;scalaire;;;Accélération maximale du régulateur (26-3);probable;0x11B442
+0x0306;scalaire;;;;inconnu;0x11B48A
+0x0308;scalaire;;;;inconnu;0x11B1F4
+0x030A;scalaire;;;;inconnu;0x11B1E2
+0x030C;scalaire;;;;inconnu;0x11B402
+0x0310;scalaire;;;;inconnu;0x11B71A 0x11B8A8
+0x0312;scalaire;;;Plage de vitesse du régulateur (26-6);probable;0x11B392 0x11BCE0
+0x0314;scalaire;;;Plage de vitesse du régulateur (26-6);probable;0x11B38E 0x11BCE4 0x11BD24
+0x0316;scalaire;;;;inconnu;0x11BCFC 0x11BD20 0x11BD34
+0x0318;scalaire;;;;inconnu;0x11BD62 0x11BD74
+0x031A;scalaire;;;;inconnu;0x11BD0A
+0x031C;scalaire;;;;inconnu;0x11BD82
+0x031E;scalaire;;;;inconnu;0x11BD38
+0x0320;scalaire;;;;inconnu;0x11B962 0x11B9A0 0x11B9CA
+0x0324;scalaire;;;;inconnu;0x11BD9C 0x11BDB0 0x11BDC6
+0x0326;scalaire;;;;inconnu;0x11BBD4 0x11BC22
+0x0328;scalaire;;;;inconnu;0x11BECE
+0x032A;scalaire;;;;inconnu;0x11BF8A
+0x032C;scalaire;;;;inconnu;0x11BEEC 0x11BEF8
+0x032E;scalaire;;;;inconnu;0x11C020
+0x0330;scalaire;;;;inconnu;0x11C046
+0x0332;scalaire;;;;inconnu;0x11C0A6
+0x0334;scalaire;;;;inconnu;0x11C0B8
+0x0336;scalaire;;;;inconnu;0x11C0DE
+0x0338;scalaire;;;;inconnu;0x11C100
+0x033A;scalaire;;;;inconnu;0x11C112
+0x033C;scalaire;;;;inconnu;0x11C0F2
+0x033E;scalaire;;;;inconnu;0x11C0EC
+0x0340;scalaire;;;;inconnu;0x11C15C
+0x0342;scalaire;;;;inconnu;0x11BFE2
+0x0344;scalaire;;;;inconnu;0x11BE6C
+0x0346;scalaire;;;;inconnu;0x11BE5C
+0x0348;scalaire;;;;inconnu;0x111930
+0x034A;scalaire;;;;inconnu;0x1117FC 0x111E64
+0x034C;scalaire;;;;inconnu;0x112016
+0x034E;scalaire;;;;inconnu;0x1120D8
+0x0350;scalaire;;;;inconnu;0x1122D2
+0x0352;scalaire;;;;inconnu;0x1122D8
+0x0354;scalaire;;;;inconnu;0x1123CE
+0x0356;scalaire;;;;inconnu;0x112444
+0x035A;scalaire;;;;inconnu;0x112620
+0x035C;scalaire;;;;inconnu;0x11263E
+0x035E;scalaire;;;;inconnu;0x112638
+0x0360;scalaire;;;;inconnu;0x11258E
+0x0362;scalaire;;;;inconnu;0x1125AC
+0x0364;scalaire;;;;inconnu;0x1125A6
+0x0366;scalaire;;;;inconnu;0x11C34A 0x11C35A 0x11C7F4
+0x0368;scalaire;;;;inconnu;0x11C352 0x11C362 0x11C7F8
+0x036A;scalaire;;;;inconnu;0x11C5AC 0x11C686
+0x036C;scalaire;;;;inconnu;0x11C36A 0x11C382 0x11C388
+0x036E;scalaire;;;Écart admis entre les deux pistes (25-7);probable;0x11C3C4 0x11C3D0
+0x0370;scalaire;;;;inconnu;0x11C4CA 0x11C4D2
+0x0372;scalaire;;;;inconnu;0x11C4E2 0x11C4EA
+0x0374;scalaire;;;Pédale piste 1 : plage admise;probable;0x11C522
+0x0376;scalaire;;;Pédale piste 1 : plage admise;probable;0x11C51E
+0x0378;scalaire;;;;inconnu;0x11C55C 0x11C588 0x11C636
+0x037A;scalaire;;;Pédale piste 2 : plage admise;probable;0x11C5FA
+0x037C;scalaire;;;Pédale piste 2 : plage admise;probable;0x11C5F6
+0x037E;scalaire;;;Alimentation de pédale : plage admise;probable;0x11C75E
+0x0380;scalaire;;;Alimentation de pédale : plage admise;probable;0x11C75A
+0x0382;scalaire;;;;inconnu;0x11C71C
+0x0384;scalaire;;;Défaut de pédale combiné (25-6, 21-6);probable;0x11C7B8
+0x0386;scalaire;;;Défaut de pédale combiné (25-6, 21-6);probable;0x11C7BC
+0x0388;scalaire;;;Défaut de pédale combiné (25-6, 21-6);probable;0x11C7C6
+0x038A;scalaire;;;;inconnu;0x11C49C
+0x038C;scalaire;;;;inconnu;0x11C6C0
+0x038E;scalaire;;;;inconnu;0x11C6EE
+0x0390;scalaire;;;;inconnu;0x11C80C 0x11C814
+0x0392;scalaire;;;;inconnu;0x11C830 0x11C838
+0x0394;scalaire;;;;inconnu;0x11C31C
+0x0396;scalaire;;;;inconnu;0x11C866 0x11C87E
+0x0398;scalaire;;;;inconnu;0x11C8A8
+0x039A;scalaire;;;;inconnu;0x11C906
+0x039C;scalaire;;;;inconnu;0x11C974
+0x039E;scalaire;;;;inconnu;0x11C8A4
+0x03A0;scalaire;;;;inconnu;0x11C902
+0x03A2;scalaire;;;;inconnu;0x11C970
+0x03A4;scalaire;;;;inconnu;0x11C8C6 0x11C8D2
+0x03A6;scalaire;;;;inconnu;0x11C924 0x11C930
+0x03A8;scalaire;;;;inconnu;0x11C992 0x11C99E 0x11C9CA
+0x03AA;scalaire;;;;inconnu;0x11C9C0
+0x03AC;scalaire;;;;inconnu;0x11C8E6 0x11C944 0x11C9B6
+0x03AE;scalaire;;;;inconnu;0x11C892 0x11C89A
+0x03B0;scalaire;;;;inconnu;0x11C93C
+0x03B2;scalaire;;;;inconnu;0x11C9AA
+0x03B4;scalaire;;;;inconnu;0x11C8DE
+0x03B6;scalaire;;;;inconnu;0x11C8F0 0x11C8F8
+0x03B8;scalaire;;;;inconnu;0x11C94E 0x11C95A
+0x03BA;scalaire;;;;inconnu;0x11C952 0x11C966
+0x03BC;scalaire;;;;inconnu;0x11C9AE
+0x03BE;scalaire;;;;inconnu;0x11CA60
+0x03C0;scalaire;;;;inconnu;0x11CAFC
+0x03C2;scalaire;;;;inconnu;0x11CC8A
+0x03C4;scalaire;;;;inconnu;0x11CD94
+0x03C6;scalaire;;;;inconnu;0x11CED2 0x11CF04 0x11CF36
+0x03CA;scalaire;;;;inconnu;0x11D032 0x11D130
+0x03CC;scalaire;;;;inconnu;0x11CF62
+0x03CE;scalaire;;;;inconnu;0x11CFD0
+0x03D0;scalaire;;;;inconnu;0x11CF26
+0x03D2;scalaire;;;;inconnu;0x11CF44 0x11CFAE 0x11D00C
+0x03D4;scalaire;;;;inconnu;0x11D0C6 0x11D12A
+0x03D6;scalaire;;;;inconnu;0x11D13C 0x11D142
+0x03D8;scalaire;;;;inconnu;0x11CF84
+0x03DA;scalaire;;;;inconnu;0x11CEDA 0x11D056 0x11D17C
+0x03DC;scalaire;;;;inconnu;0x11D1B8
+0x03DE;scalaire;;;;inconnu;0x11CC08 0x11CC44
+0x03E0;scalaire;;;;inconnu;0x11CBFA 0x11CE22 0x11CE48
+0x03E2;scalaire;;;;inconnu;0x11CBFE 0x11CE32 0x11CE4E
+0x03E4;scalaire;;;;inconnu;0x11CCCC
+0x03E6;scalaire;;;;inconnu;0x11D23E
+0x03E8;scalaire;;;;inconnu;0x11D248
+0x03EA;scalaire;;;;inconnu;0x11D3C0
+0x03EC;scalaire;;;;inconnu;0x11D3C4
+0x03EE;scalaire;;;;inconnu;0x11D2CE
+0x03F0;scalaire;;;;inconnu;0x11D3FC
+0x03F2;scalaire;;;;inconnu;0x11D404
+0x03F4;scalaire;;;;inconnu;0x11D482 0x11D4AA 0x11D4D2
+0x03F6;scalaire;;;;inconnu;0x11D456
+0x03F8;scalaire;;;;inconnu;0x112F5A
+0x03FA;scalaire;;;;inconnu;0x112F7E 0x112FB2
+0x03FC;scalaire;;;;inconnu;0x112FFC
+0x03FE;scalaire;;;;inconnu;0x1130D0
+0x0400;scalaire;;;;inconnu;0x113046
+0x0404;scalaire;;;;inconnu;0x112B0A
+0x0406;scalaire;;;;inconnu;0x1127E8 0x112932 0x113126
+0x0408;scalaire;;;;inconnu;0x1127EC 0x112958 0x11312A
+0x040A;scalaire;;;;inconnu;0x1127F0
+0x040C;scalaire;;;;inconnu;0x11329C
+0x040E;scalaire;;;;inconnu;0x1132A2 0x1132A8
+0x0410;scalaire;;;;inconnu;0x113296
+0x0412;scalaire;;;;inconnu;0x112E02
+0x0414;scalaire;;;;inconnu;0x112E06
+0x0416;scalaire;;;;inconnu;0x112B62
+0x0418;scalaire;;;;inconnu;0x11D5F4 0x11D688
+0x041A;scalaire;;;;inconnu;0x1134D8 0x11352C
+0x041C;scalaire;;;;inconnu;0x1135C0 0x113614
+0x041E;scalaire;;;;inconnu;0x113704 0x113758
+0x0420;scalaire;;;;inconnu;0x1137F8 0x11384C
+0x0422;scalaire;;;;inconnu;0x11392C 0x113980
+0x0424;scalaire;;;;inconnu;0x1138B2
+0x0426;scalaire;;;;inconnu;0x113A12 0x113A66
+0x0428;scalaire;;;;inconnu;0x113B04 0x113B58
+0x042A;scalaire;;;;inconnu;0x113BF0 0x113C44
+0x042C;scalaire;;;;inconnu;0x113CD6 0x113D2A
+0x042E;scalaire;;;;inconnu;0x113DBC 0x113E10
+0x0430;scalaire;;;;inconnu;0x113F1C
+0x0432;scalaire;;;;inconnu;0x1140C4 0x1142CC
+0x0434;scalaire;;;Option vitesse véhicule;probable;
+0x0436;scalaire;;;Signal de vitesse absent : seuils (26-1);probable;0x1141C2 0x114204
+0x0438;scalaire;;;;inconnu;0x11428A
+0x043A;scalaire;;;Option SLABS;prouvé;0x113FA4 0x114094 0x11409E
+0x043C;scalaire;;;;inconnu;0x1142BA
+0x043E;scalaire;;;;inconnu;0x1142A4
+0x0440;scalaire;;;;inconnu;0x114102
+0x0442;scalaire;;;;inconnu;0x113EC2
+0x0444;scalaire;;;;inconnu;0x114068
+0x0446;scalaire;;;;inconnu;0x114078
+0x0448;scalaire;;;;inconnu;0x1140A2
+0x044A;scalaire;;;;inconnu;0x1141D4
+0x044C;scalaire;;;Signal de vitesse absent : seuils (26-1);probable;0x1141F8
+0x044E;scalaire;;;;inconnu;0x114328
+0x0450;scalaire;;;;inconnu;0x11439E
+0x0452;scalaire;;;;inconnu;0x114414
+0x0454;scalaire;;;;inconnu;0x11448A
+0x0456;scalaire;;;;inconnu;0x114536
+0x0458;scalaire;;;;inconnu;0x1145AC
+0x045A;scalaire;;;;inconnu;0x114622
+0x045C;scalaire;;;;inconnu;0x11DAEE
+0x045E;scalaire;;;;inconnu;0x11D776 0x11D806
+0x0460;scalaire;;;;inconnu;0x11D924
+0x0462;scalaire;;;;inconnu;0x11D8C8
+0x0464;scalaire;;;;inconnu;0x11D8F8
+0x0466;scalaire;;;;inconnu;0x11DAA6 0x11DAD0
+0x0468;scalaire;;;;inconnu;0x11D980 0x11D9EC 0x11DA3C
+0x046A;scalaire;;;;inconnu;0x11DA40
+0x046C;scalaire;;;;inconnu;0x11D992
+0x046E;scalaire;;;;inconnu;0x11DC5A
+0x0470;scalaire;;;;inconnu;0x11DEEC
+0x0472;scalaire;;;;inconnu;0x11DE70
+0x0474;scalaire;;;;inconnu;0x11DE7C 0x11DEFC
+0x0476;scalaire;;;;inconnu;0x11DF00
+0x0478;scalaire;;;;inconnu;0x11DE78 0x11DEF4
+0x047A;scalaire;;;;inconnu;0x11DEF8
+0x047C;scalaire;;;;inconnu;0x11DF24
+0x047E;scalaire;;;;inconnu;0x11DE80 0x11DF20
+0x0480;scalaire;;;;inconnu;0x11E06C
+0x0482;scalaire;;;;inconnu;0x11E006 0x11E04E
+0x0484;scalaire;;;;inconnu;0x11DFF0
+0x0486;scalaire;;;;inconnu;0x11E076 0x11E0A0 0x11E0B4
+0x048A;scalaire;;;Option modulateur EGR;probable;0x11E164 0x123060
+0x048C;scalaire;;;;inconnu;0x11DF28
+0x048E;scalaire;;;;inconnu;0x11DE88 0x11E01A 0x11E03E
+0x0490;scalaire;;;;inconnu;0x11DE84 0x11E016 0x11E03A
+0x0492;scalaire;;;;inconnu;0x11DD36
+0x0494;scalaire;;;;inconnu;0x11DD4A 0x11DD8E
+0x0496;scalaire;;;;inconnu;0x11DD54
+0x0498;scalaire;;;;inconnu;0x11E234 0x11E27C 0x11E2BE
+0x049A;scalaire;;;;inconnu;0x11E240 0x11E288 0x11E2C2
+0x049C;scalaire;;;;inconnu;0x11E24C 0x11E2C6
+0x049E;scalaire;;;;inconnu;0x11E294 0x11E31A
+0x04A0;scalaire;;;;inconnu;0x11E258 0x11E2A0
+0x04A2;scalaire;;;;inconnu;0x11DE74
+0x04A4;scalaire;;;;inconnu;0x11DEF0
+0x04A6;scalaire;;;Option volet EGR;prouvé;0x11E88A 0x123096
+0x04A8;scalaire;;;;inconnu;0x11E448
+0x04AA;scalaire;;;;inconnu;0x11E78A
+0x04AC;scalaire;;;;inconnu;0x11E4EC
+0x04AE;scalaire;;;;inconnu;0x11E466 0x11E472
+0x04B0;scalaire;;;;inconnu;0x11E50E
+0x04B2;scalaire;;;;inconnu;0x11E7A8
+0x04B4;scalaire;;;;inconnu;0x11E7DA
+0x04B6;scalaire;;;;inconnu;0x11E534
+0x04B8;scalaire;;;;inconnu;0x11E80E
+0x04BA;scalaire;;;;inconnu;0x11E568
+0x04BC;scalaire;;;;inconnu;0x11E820
+0x04BE;scalaire;;;;inconnu;0x11E57A
+0x04C0;scalaire;;;;inconnu;0x11E7F8
+0x04C2;scalaire;;;;inconnu;0x11E552
+0x04C4;scalaire;;;;inconnu;0x11E7FE
+0x04C6;scalaire;;;;inconnu;0x11E558
+0x04C8;scalaire;;;;inconnu;0x11E5A0
+0x04CA;scalaire;;;;inconnu;0x11E5C2
+0x04CC;scalaire;;;;inconnu;0x11E5D4
+0x04CE;scalaire;;;;inconnu;0x11E5B4
+0x04D0;scalaire;;;;inconnu;0x11E5AE
+0x04D2;scalaire;;;;inconnu;0x11E666 0x11E6E6 0x11E71C
+0x04D4;scalaire;;;;inconnu;0x11E68C 0x11E6B8
+0x04D6;scalaire;;;;inconnu;0x11E5FA 0x11E616 0x11E628
+0x04D8;scalaire;;;;inconnu;0x11E5F6 0x11E620
+0x04DA;scalaire;;;;inconnu;0x11E85C 0x11E870 0x11E882
+0x04DC;scalaire;;;;inconnu;0x11E858 0x11E87A
+0x04DE;scalaire;;;;inconnu;0x11E670 0x11E726
+0x04E0;scalaire;;;;inconnu;0x11E6C2
+0x04E2;scalaire;;;;inconnu;0x11E984 0x11E9F4 0x11E9F8
+0x04E4;scalaire;;;;inconnu;0x11E9AE 0x11E9F0 0x11EA50
+0x04E6;scalaire;;;;inconnu;0x11EA0A 0x11EA4C
+0x04E8;scalaire;;;;inconnu;0x11EB40
+0x04EA;scalaire;;;;inconnu;0x116C3E 0x116C90 0x116CDA
+0x04EC;scalaire;;;;inconnu;0x116C32 0x116C8C 0x116CD6
+0x04EE;scalaire;;;;inconnu;0x11EB44
+0x04F0;scalaire;;;;inconnu;0x11EC4E
+0x04F2;scalaire;;;;inconnu;0x11E904 0x11E91E
+0x04F4;scalaire;;;;inconnu;0x11E8F2 0x11E922 0x11E92A
+0x04F6;scalaire;;;;inconnu;0x11EE7A
+0x04F8;scalaire;;;;inconnu;0x11EE7E
+0x04FA;scalaire;;;;inconnu;0x11EE82
+0x04FC;scalaire;;;;inconnu;0x11EC1E 0x11EDC2
+0x04FE;scalaire;;;;inconnu;0x11EF2C
+0x0500;scalaire;;;;inconnu;0x11EB48
+0x0502;scalaire;;;;inconnu;0x11EC08
+0x0504;scalaire;;;;inconnu;0x11F010
+0x0506;scalaire;;;;inconnu;0x11F016
+0x0508;scalaire;;;;inconnu;0x11F01E
+0x050A;scalaire;;;;inconnu;0x11F024
+0x050C;scalaire;;;;inconnu;0x11F0D6
+0x050E;scalaire;;;;inconnu;0x11F0D2
+0x0510;scalaire;;;;inconnu;0x11F034
+0x0512;scalaire;;;Tolérance sur ces rapports;probable;0x11F2A0
+0x0514;scalaire;;;Tolérance sur ces rapports;probable;0x11F2AC
+0x0518;scalaire;;;;inconnu;0x11F536 0x11F5BE 0x11F60A
+0x051A;scalaire;;;;inconnu;0x11F68C
+0x051C;scalaire;;;;inconnu;0x11F53E 0x11F5B6 0x11F602
+0x051E;scalaire;;;;inconnu;0x11F53A 0x11F5BA 0x11F606
+0x0520;scalaire;;;;inconnu;0x11F674
+0x0522;scalaire;;;;inconnu;0x11F650
+0x0524;scalaire;;;;inconnu;0x11F3FE 0x11F492 0x11F4EC
+0x0526;scalaire;;;;inconnu;0x11F7C4 0x11F7E8
+0x0528;scalaire;;;;inconnu;0x11F7C8 0x11F7EC
+0x052A;scalaire;;;;inconnu;0x11F748
+0x052C;scalaire;;;;inconnu;0x11F828
+0x052E;scalaire;;;;inconnu;0x11FABA
+0x0530;scalaire;;;;inconnu;0x11F9E2
+0x0532;scalaire;;;;inconnu;0x11F9DE
+0x0534;scalaire;;;;inconnu;0x11FA42
+0x0536;scalaire;;;;inconnu;0x11FD1E
+0x0538;scalaire;;;;inconnu;0x11FD8C 0x11FD90 0x11FDA2
+0x053A;scalaire;;;;inconnu;0x11FDB2 0x11FDDA
+0x053C;scalaire;;;;inconnu;0x11FD22 0x11FD2C
+0x053E;scalaire;;;;inconnu;0x11FD6E
+0x0540;scalaire;;;;inconnu;0x11FD78
+0x0542;scalaire;;;;inconnu;0x11FB9C 0x11FC08
+0x0544;scalaire;;;;inconnu;0x11FBAA 0x11FBB4 0x11FC12
+0x0546;scalaire;;;;inconnu;0x11FBE6 0x11FC2C
+0x0548;scalaire;;;;inconnu;0x11FCA4
+0x054A;scalaire;;;;inconnu;0x11FBD8
+0x054C;scalaire;;;;inconnu;0x1218E8 0x12192A
+0x0550;scalaire;;;;inconnu;0x12248A 0x122590 0x12271A
+0x0552;scalaire;;;;inconnu;0x12292A 0x12295A 0x122998
+0x0558;scalaire;;;;inconnu;0x116C42 0x116C9C 0x116CDE
+0x055A;scalaire;;;Sorties modulées : rapport cyclique et fréquence par défaut;probable;0x116D7A
+0x055C;scalaire;;;Sorties modulées : rapport cyclique et fréquence par défaut;probable;0x116D74
+0x055E;scalaire;;;Sorties modulées : rapport cyclique et fréquence par défaut;probable;0x116DA2 0x1268C2
+0x0560;scalaire;;;Sorties modulées : rapport cyclique et fréquence par défaut;probable;0x116DA8 0x1268B0
+0x0562;scalaire;;;;inconnu;0x116D80
+0x0564;scalaire;;;;inconnu;0x116E20
+0x056A;scalaire;;;;inconnu;0x117598
+0x056C;scalaire;;;;inconnu;0x117516 0x11753A
+0x056E;scalaire;;;Temps de charge injecteur maximal;probable;0x117786
+0x0570;scalaire;;;Temps de charge minimal;probable;0x11778A
+0x0572;scalaire;;;Temps de charge : seuil de court-circuit;probable;0x11778E
+0x0574;scalaire;;;;inconnu;0x117792
+0x0576;scalaire;;;;inconnu;0x11791C
+0x0578;scalaire;;;;inconnu;0x117920
+0x057A;scalaire;;;;inconnu;0x117924
+0x057C;scalaire;;;;inconnu;0x11763A
+0x057E;scalaire;;;;inconnu;0x117676
+0x0580;scalaire;;;;inconnu;0x1178EA
+0x0582;scalaire;;;;inconnu;0x117C32
+0x0584;scalaire;;;;inconnu;0x117C9A
+0x0586;scalaire;;;;inconnu;0x117C74 0x117C96
+0x0588;scalaire;;;;inconnu;0x117CB2
+0x058A;scalaire;;;;inconnu;0x117CA6
+0x058C;scalaire;;;;inconnu;0x117CB8
+0x058E;scalaire;;;Option compte-tours;prouvé;0x117C5C 0x117C82 0x12307A
+0x0590;scalaire;;;;inconnu;0x117C8C
+0x0592;scalaire;;;;inconnu;0x111B74 0x111C16 0x111C7C
+0x0594;scalaire;;;;inconnu;0x123270
+0x0596;scalaire;;;;inconnu;0x123274
+0x0598;scalaire;;;;inconnu;0x12326C
+0x059A;scalaire;;;Boîte automatique;prouvé;
+0x059C;scalaire;;;;inconnu;0x1235E8 0x12366A 0x1236EE
+0x059E;scalaire;;;;inconnu;0x12347E 0x1234BA 0x1234F2
+0x05A0;scalaire;;;;inconnu;0x12346C 0x12349C 0x1234E0
+0x05A2;scalaire;;;;inconnu;0x1235B2
+0x05A4;scalaire;;;Température de liquide : seuils haut et bas (17-1, 15-3, 15-5);probable;0x12361C 0x1236A0
+0x05A6;scalaire;;;Température de liquide : seuils haut et bas (17-1, 15-3, 15-5);probable;0x12363A 0x1236BE
+0x05AA;scalaire;;;;inconnu;0x118156 0x11819E 0x1181F0
+0x05AC;scalaire;;;;inconnu;0x118976
+0x05AE;scalaire;;;;inconnu;0x11897A
+0x05B0;scalaire;;;;inconnu;0x1189B8 0x118A10 0x118A5C
+0x05B2;scalaire;;;;inconnu;0x123B40
+0x05B4;scalaire;;;;inconnu;0x124480 0x1244B4 0x1244EA
+0x05B6;scalaire;;;;inconnu;0x1242A6
+0x05B8;scalaire;;;;inconnu;0x124A30
+0x05BA;scalaire;;;;inconnu;0x124A34
+0x05BC;scalaire;;;;inconnu;0x124978 0x1249E8
+0x05BE;scalaire;;;;inconnu;0x1247DC 0x124B46
+0x05C0;scalaire;;;;inconnu;0x124AAC 0x124AB4
+0x05C2;scalaire;;;;inconnu;0x1244B0 0x1244E6
+0x05C4;scalaire;;;;inconnu;0x12447C 0x124536
+0x05C6;scalaire;;;;inconnu;0x124516 0x12451A 0x124566
+0x05C8;scalaire;;;;inconnu;0x124822 0x12484A
+0x05CA;scalaire;;;;inconnu;0x124882
+0x05CC;scalaire;;;;inconnu;0x12440E
+0x05CE;scalaire;;;;inconnu;0x124ADE
+0x05D0;scalaire;;;;inconnu;0x118B68 0x118BDE
+0x05D8;scalaire;;;;inconnu;0x118B22 0x118C82
+0x05E0;scalaire;;;;inconnu;0x118B3A 0x118B80 0x118BB6
+0x05E2;scalaire;;;;inconnu;0x118B5E 0x118CB8 0x1191F8
+0x05E4;scalaire;;;;inconnu;0x118B18 0x118C12 0x1191D0
+0x05E6;scalaire;;;;inconnu;0x118E22
+0x05E8;scalaire;;;;inconnu;0x118E52 0x118EBC
+0x05EA;scalaire;;;;inconnu;0x118F34 0x1190D2
+0x05EC;scalaire;;;;inconnu;0x118ECE
+0x05EE;scalaire;;;;inconnu;0x1193D6
+0x05F0;scalaire;;;;inconnu;0x118D1C 0x118D6A
+0x05F2;scalaire;;;;inconnu;0x124D02
+0x05F4;scalaire;;;;inconnu;0x124D30 0x124D3C
+0x05F6;scalaire;;;;inconnu;0x124D72
+0x05F8;scalaire;;;;inconnu;0x124DB4
+0x05FA;scalaire;;;;inconnu;0x124DC6
+0x05FC;scalaire;;;;inconnu;0x124DE6
+0x05FE;scalaire;;;;inconnu;0x124E08
+0x0600;scalaire;;;;inconnu;0x124E1A
+0x0602;scalaire;;;;inconnu;0x124DFA
+0x0604;scalaire;;;;inconnu;0x124DF4
+0x0606;scalaire;;;;inconnu;0x124D8C
+0x0608;scalaire;;;;inconnu;0x124E70
+0x060A;scalaire;;;;inconnu;0x124E80
+0x060C;scalaire;;;Option wastegate;prouvé;0x123088 0x124C94
+0x060E;scalaire;;;;inconnu;0x124F06
+0x0610;scalaire;;;;inconnu;0x124EE0
+0x0612;scalaire;;;;inconnu;0x124EC8
+0x0614;scalaire;;;;inconnu;0x124ED0
+0x0616;scalaire;;;;inconnu;0x124FD6 0x124FE0
+0x0618;scalaire;;;;inconnu;0x124FE6 0x124FF0
+0x061A;scalaire;;;;inconnu;0x1250B6
+0x061C;scalaire;;;;inconnu;0x1250C4
+0x061E;scalaire;;;;inconnu;0x124FCE 0x12502E 0x125080
+0x0620;scalaire;;;;inconnu;0x125174 0x12519C 0x1251C4
+0x0622;scalaire;;;;inconnu;0x1251EC
+0x0624;scalaire;;;;inconnu;0x119646
+0x0626;scalaire;;;;inconnu;0x1199B6
+0x0628;scalaire;;;;inconnu;0x1199BC
+0x062A;scalaire;;;;inconnu;0x11999E
+0x062C;scalaire;;;;inconnu;0x119A3A
+0x062E;scalaire;;;;inconnu;0x119A34
+0x0630;scalaire;;;;inconnu;0x119A1C
+0x0632;scalaire;;;;inconnu;0x1198D8
+0x0634;scalaire;;;;inconnu;0x1198DE
+0x0636;scalaire;;;;inconnu;0x1198C0
+0x0638;scalaire;;;Sous-pression : durée (20-1);probable;0x1254EA
+0x063A;scalaire;;;Sous-pression : écarts à la consigne;probable;0x125518 0x12555C
+0x063C;scalaire;;;Sous-pression : écarts à la consigne;probable;0x1254DA
+0x063E;scalaire;;;Surpression : seuil (20-2, 24-2);probable;0x125388
+0x0640;scalaire;;;Surpression : hystérésis;probable;0x1253AE 0x1253E2
+0x0642;scalaire;;;Surpression : durée;probable;0x125392
+0x0644;scalaire;;;Sous-pression : régime et débit qui activent le contrôle;probable;0x12547E
+0x0646;scalaire;;;Sous-pression : régime et débit qui activent le contrôle;probable;0x125472
+0x0648;scalaire;;;Sous-pression : régime et débit qui activent le contrôle;probable;0x125458
+0x064A;scalaire;;;Sous-pression : régime et débit qui activent le contrôle;probable;0x12544E
+0x064C;scalaire;;;;inconnu;0x125638
+0x064E;scalaire;;;Seuils bas des 16 voies;prouvé;0x1105FA 0x110644
+0x066E;scalaire;;;Seuils hauts des 16 voies;prouvé;0x1105EA 0x11060E
+0x068E;scalaire;;;Conversion des 16 voies : multiplicateur;prouvé;0x1106A2
+0x06AE;scalaire;;;Conversion : diviseur;prouvé;0x1106A8
+0x06CE;scalaire;;;Conversion : décalage;prouvé;0x1106AE
+0x06EE;scalaire;;;;inconnu;0x111A7C
+0x0710;scalaire;;;;inconnu;0x112144
+0x0712;scalaire;;;;inconnu;0x111874 0x111882 0x111892
+0x0714;scalaire;;;;inconnu;0x11218C
+0x0716;scalaire;;;;inconnu;0x1121B8
+0x0718;scalaire;;;;inconnu;0x1121A4
+0x071A;scalaire;;;;inconnu;0x1121E4
+0x071C;scalaire;;;;inconnu;0x1121D0
+0x0720;scalaire;;;Rapports vitesse / régime des boîtes (six valeurs);prouvé;0x11F282 0x11F298
+0x0738;scalaire;;;;inconnu;0x11517A
+0x0740;scalaire;;;;inconnu;0x115174
+0x0748;scalaire;;;;inconnu;0x11513C 0x115180
+0x0750;scalaire;;;;inconnu;0x11F980
+0x075C;scalaire;;;;inconnu;0x11FDC6 0x11FDEC
+0x0768;scalaire;;;;inconnu;0x1179DE
+0x0778;scalaire;;;;inconnu;0x111C86 0x111D0E 0x117976
+0x0788;scalaire;;;;inconnu;0x1243A6
+0x0794;scalaire;;;;inconnu;0x124216
+0x0796;scalaire;;;;inconnu;0x12422E
+0x0798;scalaire;;;;inconnu;0x124246
+0x079A;scalaire;;;;inconnu;0x12425E
+0x079C;scalaire;;;;inconnu;0x124276
+0x079E;scalaire;;;;inconnu;0x124212
+0x07A0;scalaire;;;;inconnu;0x12422A
+0x07A2;scalaire;;;;inconnu;0x124242
+0x07A4;scalaire;;;;inconnu;0x12425A
+0x07A6;scalaire;;;;inconnu;0x124272
+0x07A8;scalaire;;;;inconnu;0x1246C2
+0x07B4;scalaire;;;;inconnu;0x124302
+0x07C0;scalaire;;;;inconnu;0x11911C 0x119168 0x1192C2
+0x07E0;scalaire;;;;inconnu;0x110C8E
+0x07E1;scalaire;;;;inconnu;0x110C94
+0x07E2;scalaire;;;;inconnu;0x121F68
+0x07E3;scalaire;;;;inconnu;0x121F6C
+0x07E4;scalaire;;;Demandes de remise à zéro au démarrage;probable;0x11861A 0x1186AA 0x1186CC
+0x07E5;scalaire;;;Demandes de remise à zéro au démarrage;probable;0x1185EA 0x118604
+0x07E6;scalaire;;;;inconnu;0x124150
+0x07E7;scalaire;;;;inconnu;0x12414C
+0x07E8;scalaire;;;Codage injecteurs de secours;prouvé;0x116E42 0x117160
+0x07EE;scalaire;;;Codage injecteurs de secours;prouvé;0x116E52 0x1171AC
+0x07F4;scalaire;;;Codage injecteurs de secours;prouvé;0x116E62 0x117234 0x1172C0
+0x112D;scalaire;;;;inconnu;0x127416 0x12741A 0x12741E
+0x1160;scalaire;;;;inconnu;0x127422
