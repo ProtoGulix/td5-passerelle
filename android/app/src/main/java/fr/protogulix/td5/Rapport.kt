@@ -44,12 +44,11 @@ data class Saisie(
 
 /** Le rapport de problème : un seul fichier texte, montré en entier avant tout partage. */
 object Rapport {
-    /** Fichiers joints par défaut : le dernier trajet, la dernière lecture et le dernier test du câble. */
-    fun tracesProposees(traces: List<FichierTrace>): List<FichierTrace> = listOfNotNull(
-        traces.firstOrNull { it.genre == "trajet" },
-        traces.firstOrNull { it.genre != "trajet" && it.genre != "test" },
-        traces.firstOrNull { it.genre == "test" },
-    )
+    /** Fichier joint par défaut : le seul qui concerne le problème. */
+    fun tracesProposees(traces: List<FichierTrace>): List<FichierTrace> {
+        val nom = Synthese.fichier(Synthese.session(JournalApp.notes()))
+        return traces.filter { it.nom == nom }
+    }
 
     fun composer(context: Context, saisie: Saisie, traces: List<FichierTrace>, simule: Boolean): String {
         val t = StringBuilder()
@@ -60,47 +59,71 @@ object Rapport {
             ligne()
             ligne("## $titre")
         }
-        fun dit(v: String) = v.trim().ifEmpty { "non indiqué" }
 
-        ligne("# Rapport de problème Td5 Passerelle")
-        ligne("Date : ${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))}")
-        ligne("Application : ${versionApplication(context)}")
-        ligne("Téléphone : ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-        ligne("Mode simulé : ${if (simule) "OUI, rien ne vient de la voiture" else "non"}")
+        val version = versionApplication(context)
+        val notes = JournalApp.notes()
+        val session = Synthese.session(notes)
+        val plantage = Synthese.plantage(JournalApp.lirePlantage(), version, notes, session)
+        val description = saisie.description.trim()
 
-        rubrique("Ce qui s'est passé")
-        ligne(dit(saisie.description))
+        ligne("# Bug : ${description.lineSequence().first().take(80)}")
+        ligne()
+        ligne(
+            "Application $version · ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} · " +
+                (if (simule) "mode SIMULÉ (rien ne vient de la voiture)" else "sur la voiture ou le câble") +
+                " · " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")),
+        )
+        ligne()
+        ligne("> $description")
 
-        rubrique("Véhicule (saisi par l'utilisateur)")
-        ligne("Calculateur : ${dit(saisie.calculateur)}")
-        ligne("Référence de l'étiquette : ${dit(saisie.reference)}")
-        ligne("Année : ${dit(saisie.annee)}")
-        ligne("Modèle : ${dit(saisie.modele)}")
+        rubrique("Pour comprendre")
+        ligne("Td5 Passerelle : application Android qui dialogue avec le calculateur moteur d'un")
+        ligne("Land Rover Td5 par un câble USB. Code : android/ dans github.com/ProtoGulix/td5-passerelle.")
 
-        rubrique("Cordon et USB")
-        val hote = context.packageManager.hasSystemFeature(PackageManager.FEATURE_USB_HOST)
-        ligne("USB hôte (OTG) : ${if (hote) "oui" else "NON"}")
-        val usb = context.getSystemService(UsbManager::class.java)
-        val appareils = usb.deviceList.values
-        if (appareils.isEmpty()) ligne("Aucun périphérique USB branché au moment du rapport.")
-        appareils.forEach {
-            ligne(
-                "%04X:%04X %s %s, accès %s".format(
-                    it.vendorId, it.productId, it.manufacturerName.orEmpty(), it.productName.orEmpty(),
-                    if (usb.hasPermission(it)) "autorisé" else "non autorisé",
-                ),
-            )
+        val vehicule = listOf(
+            "Calculateur" to saisie.calculateur, "référence" to saisie.reference,
+            "année" to saisie.annee, "modèle" to saisie.modele,
+        ).filter { it.second.isNotBlank() }
+        val carto = Validation.carto
+        val essai = Etape.values().filter { Validation.de(it) != Pas.ATTENTE }
+        if (vehicule.isNotEmpty() || carto != null || !simule) {
+            rubrique("Véhicule et cordon")
+            if (vehicule.isNotEmpty()) ligne(vehicule.joinToString(" · ") { "${it.first} : ${it.second.trim()}" })
+            carto?.let { ligne("Carto : ${it.programme} / ${it.carburant} / ${it.homologation} ${it.famille} ${it.moteur}".trim()) }
+            if (!simule) {
+                val usb = context.getSystemService(UsbManager::class.java)
+                val cordons = usb.deviceList.values.joinToString {
+                    "%04X:%04X %s".format(it.vendorId, it.productId, if (usb.hasPermission(it)) "autorisé" else "non autorisé")
+                }
+                val hote = context.packageManager.hasSystemFeature(PackageManager.FEATURE_USB_HOST)
+                val table = File(context.filesDir, "td5_cle.bin").length() == 0x2_0000L
+                ligne(
+                    "USB : ${cordons.ifEmpty { "rien de branché" }}" + (if (hote) "" else " · pas d'OTG") +
+                        " · table des clés ${if (table) "importée" else "ABSENTE"}",
+                )
+            }
         }
-        val table = File(context.filesDir, "td5_cle.bin")
-        ligne("Table des clés : ${if (table.length() == 0x2_0000L) "importée" else "ABSENTE"}")
 
-        rubrique("Dernier test du câble (depuis le lancement ou le dernier débranchement)")
-        Etape.values().forEach { ligne("${it.libelle} : ${Validation.de(it).name.lowercase()}") }
-        if (Validation.conseil.isNotEmpty()) ligne("Message : ${Validation.conseil}")
-        Validation.carto?.let {
-            ligne("Carto annoncée : ${it.programme} / ${it.carburant} / ${it.homologation} ${it.famille} ${it.moteur}".trim())
+        val etapes = Synthese.etapes(session)
+        if (etapes.isNotEmpty()) {
+            rubrique("Reproduire")
+            etapes.forEachIndexed { i, e -> ligne("${i + 1}. $e") }
+            Synthese.constat(session)?.let { ligne("Constaté : $it") }
         }
-        if (Calculateur.erreur.isNotEmpty()) ligne("Lecture de la carto : ${Calculateur.erreur}")
+
+        rubrique("Dernières actions" + (session.firstOrNull()?.let { " (${it.jour})" } ?: ""))
+        ligne(Synthese.actions(session).joinToString("\n").ifEmpty { "Aucune." })
+
+        if (plantage.isNotEmpty()) {
+            rubrique("Erreur")
+            plantage.forEach { ligne(it) }
+        }
+        if (essai.isNotEmpty()) {
+            rubrique("Test du câble")
+            essai.forEach { ligne("${it.libelle} : ${Validation.de(it).name.lowercase()}") }
+            if (Validation.conseil.isNotEmpty()) ligne(Synthese.traduire(Validation.conseil))
+        }
+        if (Calculateur.erreur.isNotEmpty()) ligne("Lecture de la carto : ${Synthese.traduire(Calculateur.erreur)}")
 
         Trajet.defauts?.let { defauts ->
             rubrique("Défauts lus à ${Trajet.heureDefauts}")
@@ -108,30 +131,20 @@ object Rapport {
             defauts.forEach { ligne("${it.code} ${it.etat} : ${it.libelle}") }
         }
         if (Trajet.mesures.isNotEmpty()) {
-            rubrique("Dernières valeurs reçues")
-            Trajet.mesures.values.forEach { ligne("${it.nom} : ${it.valeur} ${it.unite}") }
+            rubrique("Dernières valeurs")
+            ligne(Trajet.mesures.values.joinToString(" · ") { "${it.nom} ${it.valeur} ${it.unite}".trim() })
         }
-
-        rubrique("Dernier plantage de l'application")
-        ligne(JournalApp.lirePlantage().ifEmpty { "Aucun." }.trimEnd())
-
-        rubrique("Journal de l'application")
-        ligne(Note.rapport(JournalApp.notes()).ifEmpty { "Vide." })
 
         // Tout ce qui précède peut contenir du texte libre.
         val entete = Masque.texte(t.toString())
         t.setLength(0)
-        if (traces.isEmpty()) {
-            rubrique("Trace")
-            ligne("Aucune trace jointe.")
-        }
         traces.forEach { trace ->
-            rubrique("Trace ${Masque.texte(trace.nom)} (seeds et clés masqués)")
+            rubrique("Échanges ${Masque.texte(trace.nom)} (seeds et clés masqués en xx)")
             val lignes = runCatching {
                 context.contentResolver.openInputStream(trace.uri)!!.bufferedReader().use { it.readLines() }
             }
-            lignes.onSuccess { l -> Masque.abreger(Masque.trace(l)).forEach { ligne(it) } }
-                .onFailure { ligne("Trace illisible : ${it.message}") }
+            lignes.onSuccess { l -> Masque.abreger(Synthese.condenser(Masque.trace(l)), 100, 300).forEach { ligne(it) } }
+                .onFailure { ligne("Fichier illisible : ${it.message}") }
         }
         return entete + t
     }

@@ -916,6 +916,8 @@ class MainActivity : Activity(), Actions {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         envoi.clipData = ClipData.newRawUri("", uri)
         startActivity(Intent.createChooser(envoi, "Envoyer le rapport (GitHub est public)"))
+        // La phrase décrit ce problème-ci : le suivant aura la sienne.
+        (ecrans.getValue(Page.RAPPORT) as EcranRapport).oublierDescription()
     }
 
     override fun ouvrirDepot() {

@@ -35,7 +35,7 @@ class EcranRapport(a: Actions) : Ecran(a) {
     private val annee = champ("Ex. : 2001", saisie.annee, 4, InputType.TYPE_CLASS_NUMBER) { saisie = saisie.copy(annee = it) }
     private val modele = champ("Ex. : Defender 110", saisie.modele, 60) { saisie = saisie.copy(modele = it) }
     private val description = champ(
-        "Ce que vous faisiez, ce que vous attendiez, ce qui s'est passé",
+        "Une phrase : ce que vous attendiez, ce qui s'est passé",
         saisie.description, 2000,
         InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
     ) { saisie = saisie.copy(description = it) }.apply {
@@ -105,6 +105,8 @@ class EcranRapport(a: Actions) : Ecran(a) {
         })
     }
 
+    fun oublierDescription() = description.setText("")
+
     /** À chaque ouverture : traces relues, et retour à la saisie. */
     fun ouvrir() {
         traces = a.traces()
@@ -157,19 +159,21 @@ class EcranRapport(a: Actions) : Ecran(a) {
     override fun commandes() {
         val relecture = apercu != null
         relire.visible(!relecture)
-        relire.actif(!preparation)
+        relire.actif(!preparation && saisie.description.isNotBlank())
         modifier.visible(relecture)
         envoyer.visible(relecture)
         liste.visibility = if (relecture) View.VISIBLE else View.GONE
         defilement.visibility = if (relecture) View.GONE else View.VISIBLE
     }
 
-    override fun empreinte(): Any = listOf(saisie.calculateur, jointes, traces.size, JournalApp.datePlantage())
+    override fun empreinte(): Any =
+        listOf(saisie.calculateur, saisie.description.isBlank(), jointes, traces.size, JournalApp.datePlantage())
 
     override fun dessiner() = with(ui) {
         corps.removeAllViews()
         ajouter(rubrique("Le problème"))
         ajouter(description, 10)
+        if (saisie.description.isBlank()) note("Écrivez une phrase pour continuer.", 6)
         ajouter(rubrique("Le véhicule"))
         note("Calculateur (écrit sur son étiquette, sous le siège droit)")
         val choix = ligne()
@@ -195,7 +199,7 @@ class EcranRapport(a: Actions) : Ecran(a) {
 
         ajouter(rubrique("Joint au rapport"))
         ajouter(rang(R.drawable.ic_phone, "Application et téléphone", "Joint", Teinte.BON))
-        ajouter(rang(R.drawable.ic_plug, "Cordon et journal des étapes", "Joint", Teinte.BON))
+        ajouter(rang(R.drawable.ic_plug, "Vos dernières actions", "Joint", Teinte.BON))
         ajouter(
             rang(
                 R.drawable.ic_file, "Fichiers d'échanges",
@@ -203,9 +207,6 @@ class EcranRapport(a: Actions) : Ecran(a) {
                 action = if (traces.isEmpty()) null else ({ choisirTraces() }),
             ),
         )
-        if (JournalApp.datePlantage() > 0) {
-            ajouter(rang(R.drawable.ic_warn, "Erreur du dernier plantage", "Jointe", Teinte.ATTENTION))
-        }
         note(
             "Le rapport contient le modèle du téléphone, les codes défaut et le nom de la carto. " +
                 "Les seeds, les clés et le VIN sont masqués. N'écrivez pas de nom, d'adresse ni de code " +

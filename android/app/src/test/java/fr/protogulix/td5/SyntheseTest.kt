@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package fr.protogulix.td5
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SyntheseTest {
+    private fun n(q: Qui, t: String, e: Etat = Etat.INFO, f: String = "") = Note("01/01 13:00:00", q, e, t, fichier = f)
+    private val lancement = n(Qui.APP, "Lancement 0.8.0, x")
+
+    @Test
+    fun apresUnPlantageOnRevientALaSessionPrecedente() {
+        val notes = listOf(lancement, n(Qui.VOUS, "Lire la carto"), lancement, n(Qui.VOUS, "Envoyer un rapport"))
+        assertEquals("Lire la carto", Synthese.session(notes)[1].texte)
+    }
+
+    @Test
+    fun leFichierEstCeluiDeLEffacementPasDeLaRelecture() {
+        val session = listOf(
+            n(Qui.APP, "Échanges enregistrés", f = "a_android_effacement.jsonl"),
+            n(Qui.APP, "Échanges enregistrés", f = "b_android_defauts.jsonl"),
+        )
+        assertEquals("a_android_effacement.jsonl", Synthese.fichier(session))
+    }
+
+    @Test
+    fun lesDefautsNeSontPasRepetes() {
+        val a = Synthese.actions(listOf(lancement, n(Qui.APP, "22-1  mémorisé  Signal"), n(Qui.VOUS, "Lire les défauts")))
+        assertEquals(1, a.size)
+    }
+
+    @Test
+    fun plantageDUneAncienneVersionOmis() {
+        val notes = listOf(lancement, n(Qui.APP, "Arrêt brutal", Etat.ECHEC))
+        val texte = "01/01 12:06:31, application 0.7.0, fil « main »\nX"
+        assertTrue(Synthese.plantage(texte, "0.8.0", notes, notes).isEmpty())
+        assertEquals(2, Synthese.plantage(texte, "0.7.0", notes, notes).size)
+    }
+
+    @Test
+    fun codesTraduits() {
+        assertTrue(Synthese.traduire("réponse négative au service 21, code 11").endsWith("service non pris en charge)"))
+    }
+
+    @Test
+    fun lecturesMemoireRegroupees() {
+        val l = "{\"etiquette\":\"Lecture mémoire\"}"
+        assertEquals(listOf("(… 2 lectures mémoire, sans données …)", "fin"), Synthese.condenser(listOf(l, l, "fin")))
+    }
+
+    @Test
+    fun unEchecSuiviDUnEssaiReussiNEstPasLeConstat() {
+        val s = listOf(n(Qui.APP, "Aucun câble", Etat.ECHEC), n(Qui.VOUS, "Lire"), n(Qui.APP, "Essai réussi", Etat.FAIT))
+        assertEquals(null, Synthese.constat(s))
+        assertEquals(listOf("Lire"), Synthese.etapes(s))
+    }
+}

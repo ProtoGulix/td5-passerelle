@@ -81,7 +81,7 @@ L'enregistrement continue écran éteint, lit toutes les requêtes de la liste b
 
 Depuis l'écran **Câble** ou les paramètres. L'utilisateur décrit ce qui s'est passé, indique son calculateur (NNN ou MSB, référence, année, modèle), relit le rapport en entier puis choisit comment l'envoyer. Rien ne part tout seul.
 
-Le rapport est un seul fichier texte, écrit dans `Téléchargements/Td5/` : version de l'application, téléphone, périphériques USB, table des clés présente ou non, étapes du dernier test, journal de l'application (gardé d'un lancement à l'autre, échecs avant le dialogue compris), dernier plantage et fichiers d'échanges choisis. Les seeds, les clés (somme de contrôle comprise) et les VIN y sont remplacés ; au-delà de 2000 lignes, seuls le début et la fin d'une trace sont joints. Le texte libre n'est filtré que pour les VIN.
+Le rapport est un seul fichier texte court, écrit dans `Téléchargements/Td5/` : votre phrase (demandée), version et téléphone, étapes pour reproduire et dernières actions de la session concernée, erreur (plantage de cette version seulement), défauts lus, et le fichier d'échanges de l'opération en cause. Les seeds, les clés (somme de contrôle comprise) et les VIN y sont remplacés. Le texte libre n'est filtré que pour les VIN.
 
 Après un plantage, l'erreur est gardée et l'application propose au lancement suivant de préparer un rapport. Un plantage du code natif hors panique Rust n'est pas intercepté.
 
