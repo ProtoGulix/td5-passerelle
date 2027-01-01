@@ -154,22 +154,59 @@ pub fn nom_carburant(image: &[u8]) -> String {
         .collect()
 }
 
-/// Somme de contrôle du calculateur sur la partie carburant : total `0xA5A5`,
-/// le mot de vérification et tout ce qui dépasse la longueur annoncée comptant
-/// `0xFFFF`.
-pub fn somme_carburant_juste(image: &[u8]) -> bool {
-    let Some(partie) = partie_carburant(image) else {
-        return false;
-    };
-    let longueur = usize::from(mot(partie, 0)).min(partie.len()) & !1;
-    let total = (0..0x4000).step_by(2).fold(0u16, |somme, i| {
-        somme.wrapping_add(if i == 0x12 || i >= longueur {
-            0xFFFF
-        } else {
-            mot(partie, i)
+/// Total attendu de la partie carburant.
+pub const TOTAL_ATTENDU: u16 = 0xA5A5;
+
+/// Somme de contrôle du calculateur sur une partie carburant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Somme {
+    /// Total recompté, le mot de vérification et tout ce qui dépasse la longueur
+    /// annoncée comptant `0xFFFF`.
+    pub total: u16,
+    /// Mot de correction inscrit à la fin de la partie.
+    pub inscrite: u16,
+}
+
+impl Somme {
+    pub fn juste(&self) -> bool {
+        self.total == TOTAL_ATTENDU
+    }
+
+    /// `None` si la longueur annoncée en tête ne tient pas dans `partie`.
+    fn de(partie: &[u8]) -> Option<Somme> {
+        let longueur = usize::from(mot(partie, 0)) & !1;
+        if longueur < 0x14 || longueur > partie.len().min(0x4000) {
+            return None;
+        }
+        let total = (0..0x4000).step_by(2).fold(0u16, |somme, i| {
+            somme.wrapping_add(if i == 0x12 || i >= longueur {
+                0xFFFF
+            } else {
+                mot(partie, i)
+            })
+        });
+        Some(Somme {
+            total,
+            inscrite: mot(partie, longueur - 2),
         })
-    });
-    total == 0xA5A5
+    }
+}
+
+/// Somme de la partie carburant d'une lecture.
+pub fn somme_lecture(image: &[u8]) -> Option<Somme> {
+    Somme::de(partie_carburant(image)?)
+}
+
+/// Somme de la partie carburant d'un `.map` ; `None` si ce n'en est pas un.
+pub fn somme_map(map: &[u8]) -> Option<Somme> {
+    if map.len() != TAILLE_MAP || !map.starts_with(b"TD5map") {
+        return None;
+    }
+    Somme::de(&map[MAP_CARBURANT..TAILLE_MAP - 2])
+}
+
+pub fn somme_carburant_juste(image: &[u8]) -> bool {
+    somme_lecture(image).is_some_and(|s| s.juste())
 }
 
 /// Octets différents entre une lecture et un `.map`, mots de vérification et de
@@ -259,6 +296,22 @@ mod tests {
         assert!(somme_carburant_juste(&image));
         let ecarts = comparer(&image, &map_simule()).unwrap();
         assert_eq!((ecarts.programme, ecarts.carburant), (Some(0), 0));
+    }
+
+    #[test]
+    fn somme_de_la_lecture_et_du_fichier() {
+        let mut s = session();
+        let image = lire(&mut s, CARBURANT, |_| Ok(()), |_, _, _| true).unwrap();
+        let mut map = map_simule();
+        let voiture = somme_lecture(&image).unwrap();
+        assert!(voiture.juste());
+        assert_eq!(somme_map(&map), Some(voiture));
+        // Un réglage changé sans recalcul : la valeur inscrite ne bouge pas.
+        map[MAP_CARBURANT + 0x101] ^= 1;
+        let fichier = somme_map(&map).unwrap();
+        assert!(!fichier.juste());
+        assert_eq!(fichier.inscrite, voiture.inscrite);
+        assert_eq!(somme_map(&map[1..]), None);
     }
 
     #[test]
