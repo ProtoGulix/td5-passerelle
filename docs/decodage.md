@@ -179,14 +179,16 @@ Contrepartie présente de `19-8` (`0x1109C6` lève les deux ensemble quand la pu
 | 1 | Température de carburant | 9 | Diagnostic wastegate |
 | 2 | Température de liquide | 10 | Diagnostic dépression EGR |
 | 3 | Tension batterie | 11 | Diagnostic jauge de température |
-| 4 | Référence des capteurs | 12 | Pédale, piste 1 |
-| 5 | Température d'air extérieur | 13 | Pédale, piste 2 |
+| 4 | Référence des capteurs | 12 | Pression de collecteur |
+| 5 | Température d'air extérieur | 13 | Pédale (une piste) |
 | 6 | Alimentation de la pédale | 14 | Débitmètre |
-| 7 | Pression atmosphérique | 15 | Pression de collecteur |
+| 7 | Pression atmosphérique | 15 | Pédale (autre piste) |
 
 * Voie c de 0 à 7 : défaut `02-(c+1)` (trop haut) ou `06-(c+1)` présent, `04-(c+1)` (trop bas) ; voies 8 à 15 : octets `01`, `03`, `05`. Hors plage = défaut immédiat dans l'octet présent, mémorisé après un anti-rebond (a5+`0x1E`, `0x20`, `0x22`).
 * Réglages : seuils bas a5+`0x64E`, hauts a5+`0x66E`, conversion `brut × a5+0x68E / a5+0x6AE + a5+0x6CE`. Un seuil haut ≥ 1023 ou un seuil bas ≤ 0 désactive la surveillance de la voie par cette routine, ce que fait la carto pour la plupart des voies.
-* Lecture jamais faite sur véhicule, absente de la liste blanche ; ses droits d'accès diffèrent des autres (`04`).
+* Lue sur véhicule par la « série de tests » de l'app. Recoupements : voies 3, 4, 6, 7 converties avec les réglages de la carto (tensions et pression attendues, identiques à `21 23`), voie 12 identique à `21 1C`, voies 13 et 15 qui varient en sens inverse à l'appui sur l'accélérateur.
+* La table des défauts donne « pédale 1 » aux bits 5 et « pression de collecteur » aux bits 8 des octets 1, 3, 5 : d'après le programme et ces recoupements, c'est l'inverse.
+* Non expliqué : la voie 2 reste au maximum, la voie 1 ne suit pas une seule des températures de `21 1A`.
 
 ## Rapport engagé
 
@@ -238,7 +240,7 @@ Octet 0 = premier octet de données. « Calculé » : établi par la formule ou 
 | `21 46` | Période d'un signal à impulsions (bit 1 de `21 20`, SLABS) | probable |
 | `21 61` | Résultat de la vérification lancée par `31 02` | probable |
 | `21 0E`, `33`, `3E`, `44` | Chaînes d'identification du programme et de la carto | calculé (adresses en mémoire programme) |
-| `21 43` | 16 tensions analogiques brutes, 10 bits (détail ci-dessous) | calculé, concordant avec la table des défauts |
+| `21 43` | 16 tensions analogiques brutes, 10 bits (détail ci-dessous) | confirmé sur véhicule pour les voies recoupées |
 | `21 1F` | Octet d'états internes, puis position en degrés vilebrequin (modulo 720°) | probable |
 | `21 39` | Bits d'états moteur internes | inconnu |
 | `21 18`, `24` | Machines à états, sans doute antidémarrage, non étudiées | inconnu |
