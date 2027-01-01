@@ -50,6 +50,12 @@ const REPONSES: &[(&[u8], &[u8])] = &[
     (&[0x21, 0x32], b"\x61\x32sttlp009sthle0220000"),
     // Contenu inventé : seule la longueur (4 octets) est établie.
     (&[0x21, 0x20], &[0x61, 0x20, 0, 0, 0, 0]),
+    (
+        &[0x21, 0x3D],
+        &[
+            0x61, 0x3D, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        ],
+    ),
 ];
 
 const CARBURANT: u32 = 0x13_C000;
