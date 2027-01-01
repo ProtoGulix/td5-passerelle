@@ -12,6 +12,7 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 
 ### Ajouté
 
+- Application Android : le test du câble lit aussi les réglages (`02 21 3D`, lecture seule) et les note en octets bruts au journal. Décodage inconnu, jamais essayé sur véhicule.
 - Application Android : effacement des défauts, la première écriture. Confirmation, moteur arrêté, liste gardée dans le journal avant l'envoi, chaque étape notée, relecture après. Validé sur un NNN (0.8.1).
 - Écran Calculateur : étapes et schéma voiture / fichier, somme de contrôle détaillée (total attendu, trouvé, correction) pour le fichier dès l'import et pour la voiture, explication, textes raccourcis.
 - Application Android : une sauvegarde `.bin` s'importe pour comparer ; le `.map` qu'elle contient s'exporte (sans VIN ni antidémarrage) ; différence entre les deux expliquée. Jamais essayé au flash.

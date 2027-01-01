@@ -234,6 +234,7 @@ pub fn executer<P: PortEssai, S: Sortie>(
     let reussi = match mode {
         Mode::Compatibilite => {
             carto(&mut session, &tampon, sortie);
+            reglages(&mut session, &tampon, sortie);
             true
         }
         Mode::Defauts => defauts(&mut session, &tampon, sortie),
@@ -327,6 +328,21 @@ fn carto<P: PortK, S: Sortie>(session: &mut Session<P, Tampon>, tampon: &Tampon,
             i.moteur_prevu().unwrap_or(""),
         )),
         Err(e) => sortie.ligne(&format!("Nom de la carto non lu : {e}")),
+    }
+}
+
+/// Réglages en octets bruts, à décoder. Un échec n'invalide pas le test du câble.
+fn reglages<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    tampon: &Tampon,
+    sortie: &mut S,
+) {
+    session.ligne.port.attendre_ms(ATTENTE_LECTURE_FRAGILE_MS);
+    let resultat = session.lire(liste_blanche::LECTURE_REGLAGES);
+    tampon.vider(sortie);
+    match resultat {
+        Ok(r) => sortie.ligne(&format!("Réglages bruts (21 3D) : {}", hexa(r.octets()))),
+        Err(e) => sortie.ligne(&format!("Réglages non lus : {e}")),
     }
 }
 
@@ -518,6 +534,7 @@ pub fn lectures() -> impl Iterator<Item = &'static [u8]> {
                 && t[1] == 0x21
                 && *t != liste_blanche::LECTURE_DEFAUTS
                 && *t != liste_blanche::LECTURE_CARTO
+                && *t != liste_blanche::LECTURE_REGLAGES
         })
 }
 
