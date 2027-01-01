@@ -422,13 +422,35 @@ class MainActivity : Activity(), Actions {
             DEMANDE_CLE -> Unit
             else -> return
         }
-        val octets = contentResolver.openInputStream(source)?.use { it.readNBytesCompat(TAILLE_TABLE_CLES + 1) }
-        if (octets?.size == TAILLE_TABLE_CLES) {
-            fichierCles.writeBytes(octets)
-        } else {
-            message("Ce fichier n'est pas une table des clés (taille incorrecte).")
+        lireDocument(source, TAILLE_TABLE_CLES) { octets, _ ->
+            if (octets.size == TAILLE_TABLE_CLES) {
+                fichierCles.writeBytes(octets)
+            } else {
+                message("Ce fichier n'est pas une table des clés (taille incorrecte).")
+            }
+            actualiser()
         }
-        actualiser()
+    }
+
+    /**
+     * Lit un document choisi, au plus `taille` + 1 octets, hors du fil principal : un
+     * fournisseur en ligne (Nextcloud…) télécharge à la lecture. `suite` revient sur le
+     * fil principal avec le contenu et le nom.
+     */
+    private fun lireDocument(source: Uri, taille: Int, suite: (ByteArray, String?) -> Unit) {
+        thread(name = "fichier") {
+            val lu = runCatching {
+                val octets = contentResolver.openInputStream(source)!!.use { it.readNBytesCompat(taille + 1) }
+                val nom = runCatching {
+                    contentResolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { if (it.moveToFirst()) it.getString(0) else null }
+                }.getOrNull()
+                octets to nom
+            }.getOrNull()
+            runOnUiThread {
+                if (lu == null) message("Fichier illisible.") else suite(lu.first, lu.second)
+            }
+        }
     }
 
     private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
@@ -468,16 +490,15 @@ class MainActivity : Activity(), Actions {
         startActivityForResult(intention, DEMANDE_REFERENCE)
     }
 
-    private fun recevoirReference(source: Uri) {
-        val octets = contentResolver.openInputStream(source)?.use { it.readNBytesCompat(TAILLE_MAP + 1) }
-        if (octets == null || controler(octets) == null) {
+    private fun recevoirReference(source: Uri) = lireDocument(source, TAILLE_MAP, ::retenirReference)
+
+    private fun retenirReference(octets: ByteArray, nom: String?) {
+        if (controler(octets) == null) {
             Calculateur.refuse = true
-            Calculateur.abime = octets != null && Coeur.controler(octets) == "abime"
+            Calculateur.abime = Coeur.controler(octets) == "abime"
             actualiser()
             return
         }
-        val nom = contentResolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { if (it.moveToFirst()) it.getString(0) else null }
         fichierReference.writeBytes(octets)
         sommeFichier = null
         preferences.edit().putString("nom_reference", nom ?: "reference.map").apply()
@@ -486,7 +507,7 @@ class MainActivity : Activity(), Actions {
         val copie = Calculateur.copie
         if (Calculateur.phase == Phase.RESULTAT && Calculateur.complete && copie != null) {
             Calculateur.recevoirComparaison(Coeur.comparer(copie.readBytes(), octets) ?: "erreur")
-        } else {
+        } else if (Calculateur.phase != Phase.LECTURE) {
             Calculateur.phase = Phase.ACCUEIL
         }
         actualiser()
@@ -517,10 +538,12 @@ class MainActivity : Activity(), Actions {
 
     private fun ecrireCopie(destination: Uri) {
         val copie = Calculateur.copie ?: return
-        val faite = runCatching {
-            contentResolver.openOutputStream(destination)!!.use { sortie -> copie.inputStream().use { it.copyTo(sortie) } }
+        thread(name = "fichier") {
+            val faite = runCatching {
+                contentResolver.openOutputStream(destination)!!.use { sortie -> copie.inputStream().use { it.copyTo(sortie) } }
+            }
+            message(if (faite.isSuccess) "Copie exportée." else "Export impossible.")
         }
-        message(if (faite.isSuccess) "Copie exportée." else "Export impossible.")
     }
 
     /** Mémoire lue : garde la copie d'une sauvegarde, puis compare. */

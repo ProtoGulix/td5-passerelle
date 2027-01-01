@@ -14,6 +14,7 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 - Écran Calculateur : étapes et schéma voiture / fichier, somme de contrôle détaillée (total attendu, trouvé, correction) pour le fichier dès l'import et pour la voiture, explication, textes raccourcis.
 - Application Android : états vides (départ, fichier refusé, lecture impossible, traces, défauts, trajet).
 - Application Android : un `.map` dont la somme Nanocom est fausse est refusé à l'import (« fichier abîmé »).
+- Application Android : plantage à l'import d'un fichier servi par le réseau (Nextcloud) corrigé ; les fichiers sont lus et écrits en arrière-plan.
 - Application Android, mode simulé : les mesures rejouent en temps réel un trajet relevé sur un Td5 (13 min, en boucle), au lieu de valeurs fixes. Seules les valeurs moteur sont embarquées.
 - Application Android 0.6.1 : mode route (ouvert par une icône du bandeau ; 3 ou 4 valeurs au choix sur tout l'écran, portrait ou paysage), consommation instantanée et du trajet estimées d'après le débit injecté, courbe en fond de chaque case, valeur en plein écran avec courbe sur 1 min, 5 min ou le trajet. Essayé hors téléphone seulement.
 - Application Android 0.5.0 : « Signaler un problème » réunit véhicule, téléphone, cordon, journal des étapes et traces dans un fichier texte relu avant envoi, seeds, clés et VIN masqués ; après un plantage, l'erreur est gardée et le rapport proposé. Essayé hors téléphone seulement.
