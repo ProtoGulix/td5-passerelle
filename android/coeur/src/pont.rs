@@ -6,6 +6,7 @@
 
 use std::cell::RefCell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::sleep;
 use std::time::Duration;
 
@@ -18,6 +19,9 @@ use td5_protocole::simulateur::{CLE, SEED};
 use crate::carto;
 use crate::essai::{self, Echange, Impulsion, Mode, PortEssai, Sortie};
 use crate::scenario::Rejeu;
+
+/// Le calculateur simulé garde l'effacement jusqu'à l'arrêt de l'application.
+static EFFACE: AtomicBool = AtomicBool::new(false);
 
 type Env<'a, 'l> = &'a RefCell<JNIEnv<'l>>;
 
@@ -123,6 +127,25 @@ impl Sortie for SortieJava<'_, '_> {
         self.texte("defauts", texte);
     }
 
+    fn garder(&mut self, liste: &str) -> bool {
+        let mut env = self.env.borrow_mut();
+        env.with_local_frame(4, |env| -> jni::errors::Result<bool> {
+            let s = env.new_string(liste)?;
+            env.call_method(
+                self.objet,
+                "garder",
+                "(Ljava/lang/String;)Z",
+                &[JValue::Object(&s)],
+            )?
+            .z()
+        })
+        .unwrap_or(false)
+    }
+
+    fn effacement(&mut self, texte: &str) {
+        self.texte("effacement", texte);
+    }
+
     fn progres(&mut self, lus: usize, total: usize) {
         let _ = self.env.borrow_mut().call_method(
             self.objet,
@@ -193,6 +216,7 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_executer<'l>(
             1 => Mode::Defauts,
             3 => Mode::Carburant,
             4 => Mode::Sauvegarde,
+            5 => Mode::Effacement,
             _ => Mode::Mesures,
         };
         let simule = port.is_null();
@@ -208,7 +232,17 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_executer<'l>(
         };
         if simule {
             let cle = |seed| if seed == SEED { CLE } else { 0 };
-            essai::executer(Rejeu::new(), mode, cle, &mut sortie)
+            // Défauts et effacement : à l'atelier, moteur arrêté.
+            let port = if matches!(mode, Mode::Defauts | Mode::Effacement) {
+                Rejeu::atelier(0, EFFACE.load(Ordering::Relaxed))
+            } else {
+                Rejeu::new()
+            };
+            let reussi = essai::executer(port, mode, cle, &mut sortie);
+            if reussi && mode == Mode::Effacement {
+                EFFACE.store(true, Ordering::Relaxed);
+            }
+            reussi
         } else {
             let port = PortJava {
                 env: &env,

@@ -1,6 +1,6 @@
 # Application Android
 
-Application de test du cœur Td5 sur téléphone, **en lecture seule** : détection du câble KKL, test de compatibilité, lecture des défauts et des valeurs. Elle s'appuie sur [td5-protocole](../firmware/td5-protocole/) (Rust), et pilote le câble par les API USB hôte d'Android, sans root.
+Application de test du cœur Td5 sur téléphone, **en lecture seule sauf l'effacement des défauts** : détection du câble KKL, test de compatibilité, lecture des défauts et des valeurs. Elle s'appuie sur [td5-protocole](../firmware/td5-protocole/) (Rust), et pilote le câble par les API USB hôte d'Android, sans root.
 
 Rien n'a encore été essayé sur téléphone avec le câble ni sur le véhicule.
 
@@ -60,6 +60,8 @@ Icône route du bandeau, à côté de l'engrenage, sur les cinq onglets : trois 
 La consommation est une **estimation** : débit injecté commandé (`02 21 1D`, mg par coup) × régime × 2,5 injections par tour, à 0,835 kg/L. La distance est intégrée d'après la vitesse du calculateur. Aucune des deux n'a été comparée à un plein. À l'arrêt, la conso instantanée s'affiche en L/h.
 
 ## Calculateur
+
+Page **Défauts**, « Effacer… » (après confirmation) : relit les défauts, vérifie que le moteur est arrêté, garde la liste dans une trace, envoie l'effacement, relit et montre ce qui reste. Essayé en mode simulé et sur PC seulement, **jamais sur un calculateur**.
 
 Après un test du câble, toucher la carte « Carto en place » ouvre l'écran **Calculateur**, en lecture seule : import d'un `.map` Nanocom et comparaison de la partie carburant, ou sauvegarde de toute la mémoire lisible. La copie contient le VIN et le codage antidémarrage : elle reste dans le stockage privé de l'application (hors sauvegarde Android) jusqu'à « Exporter la copie ». Durées non mesurées sur véhicule.
 

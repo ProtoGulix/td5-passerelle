@@ -21,6 +21,7 @@ data class FichierTrace(val uri: Uri, val nom: String, val octets: Long) {
             val type = when (genre) {
                 "trajet" -> "Trajet"
                 "defauts" -> "Défauts"
+                "effacement" -> "Effacement défauts"
                 "test" -> "Test câble"
                 "carto" -> "Lecture carto"
                 "sauvegarde" -> "Sauvegarde carto"

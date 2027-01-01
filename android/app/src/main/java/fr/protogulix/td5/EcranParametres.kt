@@ -54,7 +54,7 @@ class EcranParametres(a: Actions) : Ecran(a) {
                     pastille(R.drawable.ic_plug, Teinte.SOMBRE, 44),
                     colonne(
                         texte("Td5 Passerelle", 19f, police = gras),
-                        texte("Version ${a.version()} · lecture seule", 15f, Teinte.DISCRET).place(haut = 4),
+                        texte("Version ${a.version()}", 15f, Teinte.DISCRET).place(haut = 4),
                     ).place(0, poids = 1f, gauche = 14),
                 ).marges(0, 10),
                 filet(),

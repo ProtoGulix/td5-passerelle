@@ -633,10 +633,26 @@ class MainActivity : Activity(), Actions {
     }
 
     override fun lireDefauts() {
-        if (simule) return message("La lecture des défauts n'est pas simulée.")
-        if (!cableBranche()) return messageCable()
-        if (!cableAutorise()) return autoriserCable()
+        if (!simule && !cableBranche()) return messageCable()
+        if (!simule && !cableAutorise()) return autoriserCable()
+        Trajet.effacement = null
         lancer(Coeur.DEFAUTS)
+    }
+
+    override fun effacerDefauts() {
+        if (enCours || Trajet.actif) return
+        if (!simule && !cableBranche()) return messageCable()
+        if (!simule && !cableAutorise()) return autoriserCable()
+        val n = Trajet.defauts?.size ?: return
+        AlertDialog.Builder(this)
+            .setTitle(if (n > 1) "Effacer les $n défauts ?" else "Effacer le défaut ?")
+            .setMessage("Contact mis, moteur arrêté.\nLa liste est d'abord gardée dans Traces.")
+            .setNegativeButton("Annuler", null)
+            .setPositiveButton("Effacer") { _, _ ->
+                Trajet.effacement = null
+                lancer(Coeur.EFFACEMENT)
+            }
+            .show()
     }
 
     private fun occupe(valeur: Boolean) {
@@ -679,7 +695,6 @@ class MainActivity : Activity(), Actions {
         }
         if (simule) {
             noter("Calculateur simulé : ne teste ni le câble ni le véhicule.")
-            if (mode == Coeur.DEFAUTS) noter("Le simulateur refuse la lecture des défauts (normal).")
             executer(mode, null, "simulateur", "aucune (simulateur)")
             return
         }
@@ -736,6 +751,7 @@ class MainActivity : Activity(), Actions {
         val suffixe = when (mode) {
             Coeur.COMPATIBILITE -> "test"
             Coeur.DEFAUTS -> "defauts"
+            Coeur.EFFACEMENT -> "effacement"
             Coeur.CARBURANT -> "carto"
             else -> "sauvegarde"
         }
@@ -753,6 +769,14 @@ class MainActivity : Activity(), Actions {
                 override fun tableau(texte: String) = Unit
 
                 override fun defauts(texte: String) = Trajet.recevoirDefauts(texte)
+
+                override fun garder(liste: String): Boolean {
+                    liste.lineSequence().filter { it.isNotEmpty() }
+                        .forEach { fichier.info("avant effacement : ${it.replace('\t', ' ').trim()}") }
+                    return fichier.erreur == null
+                }
+
+                override fun effacement(texte: String) = Trajet.recevoirEffacement(texte)
 
                 override fun carto(texte: String) = Validation.recevoirCarto(texte)
 
@@ -786,7 +810,7 @@ class MainActivity : Activity(), Actions {
                 }
             } else if (lecture) {
                 conclureLecture(reussi)
-            } else if (!reussi) {
+            } else if (!reussi && mode == Coeur.DEFAUTS) {
                 message("Lecture des défauts non aboutie, voir la trace.")
             }
             noter(if (reussi) "✓ Essai réussi" else "Essai terminé sans dialogue complet avec le calculateur")

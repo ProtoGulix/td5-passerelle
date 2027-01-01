@@ -10,6 +10,8 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use td5_protocole::PortK;
+use td5_protocole::defauts::TAILLE_CARTE;
+use td5_protocole::liste_blanche::EFFACEMENT_DEFAUTS;
 use td5_protocole::simulateur::PortSimule;
 use td5_protocole::trames::somme_controle;
 
@@ -39,12 +41,45 @@ const DEPART_S: u64 = 100;
 /// 0,6 s, comme sur la voiture.
 const REPONSE_MS: u64 = 28;
 
+/// Défauts simulés, `(octet, bit)` : 23, dont les 3 derniers reviennent après
+/// un effacement.
+const DEFAUTS: [(usize, u8); 23] = [
+    (1, 7),
+    (2, 8),
+    (3, 7),
+    (4, 3),
+    (10, 3),
+    (10, 4),
+    (10, 6),
+    (10, 7),
+    (16, 1),
+    (16, 7),
+    (19, 7),
+    (20, 5),
+    (21, 2),
+    (24, 8),
+    (31, 1),
+    (31, 2),
+    (31, 3),
+    (31, 4),
+    (31, 5),
+    (26, 6),
+    (14, 3),
+    (14, 4),
+    (22, 1),
+];
+const REVIENNENT: usize = 3;
+
 pub struct Rejeu {
     simule: PortSimule,
     lignes: Vec<Vec<u16>>,
     debut: Instant,
     /// Réponse à une mesure pas encore lue (écho compris).
     attente: Vec<u8>,
+    /// Moteur arrêté, à ce régime, au lieu du trajet rejoué.
+    regime_fige: Option<u8>,
+    efface: bool,
+    refuse: bool,
 }
 
 impl Default for Rejeu {
@@ -63,7 +98,55 @@ impl Rejeu {
                 .collect(),
             debut: Instant::now(),
             attente: Vec::new(),
+            regime_fige: None,
+            efface: false,
+            refuse: false,
         }
+    }
+
+    /// Calculateur à l'atelier, pour les défauts : moteur arrêté (`regime` à 0),
+    /// `efface` après un premier effacement.
+    pub fn atelier(regime: u8, efface: bool) -> Self {
+        Self {
+            regime_fige: Some(regime),
+            efface,
+            ..Self::new()
+        }
+    }
+
+    pub fn refuser_effacement(&mut self) {
+        self.refuse = true;
+    }
+
+    /// Réponse aux requêtes de défauts et au régime figé.
+    fn atelier_repond(&mut self, trame: &[u8]) -> Option<Vec<u8>> {
+        let mut reponse = match *trame {
+            [0x02, 0x21, 0x3B, _] => {
+                let mut r = vec![TAILLE_CARTE as u8 + 2, 0x61, 0x3B];
+                r.resize(3 + TAILLE_CARTE, 0);
+                let depuis = if self.efface {
+                    DEFAUTS.len() - REVIENNENT
+                } else {
+                    0
+                };
+                for (octet, bit) in &DEFAUTS[depuis..] {
+                    r[2 + octet] |= 1 << (bit - 1);
+                }
+                r
+            }
+            [0x02, 0x21, 0x09, _] => vec![0x04, 0x61, 0x09, 0x00, self.regime_fige?],
+            [ref t @ .., _] if t == EFFACEMENT_DEFAUTS => {
+                if self.refuse {
+                    vec![0x03, 0x7F, 0x31, 0x22]
+                } else {
+                    self.efface = true;
+                    vec![0x02, 0x71, 0xDD]
+                }
+            }
+            _ => return None,
+        };
+        reponse.push(somme_controle(&reponse));
+        Some(reponse)
     }
 
     /// Réponse complète à la lecture `ident` à l'instant `ms` du trajet, qui
@@ -105,6 +188,11 @@ impl Rejeu {
 impl PortK for Rejeu {
     fn ecrire(&mut self, octets: &[u8]) {
         // La ligne K-line écrit une trame entière à la fois.
+        if let Some(reponse) = self.atelier_repond(octets) {
+            self.attente.extend_from_slice(octets); // écho
+            self.attente.extend(reponse);
+            return;
+        }
         if let [0x02, 0x21, ident, _] = *octets
             && let Some(reponse) = self.reponse(ident, self.ecoule_ms())
         {
