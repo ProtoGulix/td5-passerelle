@@ -215,6 +215,19 @@ pub(crate) fn charge<P: PortK, S: Sortie>(
     })
 }
 
+/// `antidemarrage⇥n` (`21 24`, un octet).
+pub(crate) fn antidemarrage<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    tampon: &Tampon,
+    sortie: &mut S,
+) -> bool {
+    en_direct(session, tampon, sortie, |session, tampon, sortie| {
+        let reponse = session.lire(&[0x02, 0x21, 0x24]);
+        tampon.vider(sortie);
+        Ok(donnees(reponse?.octets(), 0x24, 1).map(|d| format!("antidemarrage\t{}\n", d[0])))
+    })
+}
+
 pub(crate) fn organes<P: PortK, S: Sortie>(
     session: &mut Session<P, Tampon>,
     tampon: &Tampon,
@@ -481,6 +494,7 @@ mod tests {
     struct Recueil {
         tableaux: Vec<String>,
         envois: Vec<String>,
+        recus: Vec<String>,
         /// Arrêt demandé après ce nombre de tableaux.
         arret_apres: Option<usize>,
         /// Réponses successives de `appuye`.
@@ -502,6 +516,8 @@ mod tests {
         fn trace(&mut self, e: &Echange) {
             if e.sens == "tx" {
                 self.envois.push(e.hex.clone());
+            } else {
+                self.recus.push(e.hex.clone());
             }
         }
         fn progres(&mut self, _: usize, _: usize) {}
@@ -632,6 +648,26 @@ mod tests {
         let mut r = Recueil::default();
         assert!(!lancer(Rejeu::atelier(25, false), Mode::Injecteur(3), &mut r));
         assert_eq!(impulsions(&r), 0);
+    }
+
+    #[test]
+    fn antidemarrage_lu() {
+        let mut r = Recueil {
+            arret_apres: Some(1),
+            ..Recueil::default()
+        };
+        assert!(lancer(Rejeu::atelier(0, false), Mode::Antidemarrage, &mut r));
+        assert_eq!(r.tableaux[0], "antidemarrage\t2\n");
+    }
+
+    #[test]
+    fn le_vin_n_entre_pas_dans_les_traces() {
+        let mut r = Recueil::default();
+        assert!(lancer(Rejeu::atelier(0, false), Mode::Compatibilite, &mut r));
+        assert!(r.tableaux.iter().any(|t| t == "vin\tSALEXEMPLE0000000\n"));
+        let hex = "53 41 4C 45 58";
+        assert!(r.envois.iter().any(|e| e.starts_with("02 1A 87")));
+        assert!(r.recus.iter().all(|e| !e.contains(hex)), "{:?}", r.recus);
     }
 
     #[test]

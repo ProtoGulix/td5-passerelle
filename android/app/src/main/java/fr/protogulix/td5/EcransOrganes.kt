@@ -481,3 +481,51 @@ class EcranCharge(a: Actions) : Ecran(a) {
         note("Seuils et unité lus dans le programme, pas vérifiés sur la voiture.")
     }
 }
+
+/** État de l'antidémarrage (`21 24`), en lecture seule. Sens tiré du programme. */
+class EcranAntidemarrage(a: Actions) : Ecran(a) {
+    override val retour = true
+
+    private val commande = ui.bouton("Lire", R.drawable.ic_play, true) {
+        if (a.enEssai()) a.arreterLecture() else a.lire(Coeur.ANTIDEMARRAGE)
+    }
+
+    init {
+        commander(commande)
+    }
+
+    override fun bandeau() = when {
+        a.enEssai() && Direct.antidemarrage != null -> Bandeau("Antidémarrage", "En direct", Teinte.BON)
+        a.enEssai() -> Bandeau("Antidémarrage", "Connexion…", Teinte.ATTENTION)
+        Direct.antidemarrage != null -> Bandeau("Antidémarrage", "Lecture arrêtée")
+        else -> Bandeau("Antidémarrage", "Prêt")
+    }
+
+    override fun commandes() {
+        if (a.enEssai()) {
+            commande.montrer("Arrêter la lecture", R.drawable.ic_stop)
+        } else {
+            commande.montrer("Lire", R.drawable.ic_play)
+        }
+        commande.actif(!Trajet.actif)
+    }
+
+    override fun empreinte(): Any = listOf(Direct.version, a.enEssai(), Trajet.actif)
+
+    override fun dessiner() = with(ui) {
+        corps.removeAllViews()
+        if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
+        val etat = Direct.antidemarrage
+            ?: return@with vide(R.drawable.ic_play, "Rien de lu", "Contact mis, puis lance la lecture.")
+        val (titre, detail) = when (etat) {
+            0 -> "Mise sous tension" to "Vérification pas encore commencée."
+            1 -> "En attente" to "Aucun échange avec l'alarme pour l'instant."
+            2 -> "Séquence terminée" to "La vérification est allée à son terme. Ce que donne un refus n'est pas connu."
+            else -> "État inconnu" to "Code $etat."
+        }
+        ajouter(rubrique("État de l'antidémarrage"), 4)
+        ajouter(texte(titre, 26f, police = gras), 8)
+        note(detail, 6)
+        note("Lecture seule : rien n'est appris ni écrit.", 16)
+    }
+}

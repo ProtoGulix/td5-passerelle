@@ -39,6 +39,11 @@ object Direct {
     /** Tension par voie du calculateur, en volts. */
     @Volatile var capteurs: Map<Int, Float>? = null
         private set
+    /** En mémoire seulement : ni relevé, ni fichier, ni rapport. */
+    @Volatile var vin: String? = null
+        private set
+    @Volatile var antidemarrage: Int? = null
+        private set
     @Volatile var charge: Charge? = null
         private set
     @Volatile var test: TestOrgane? = null
@@ -57,6 +62,12 @@ object Direct {
     fun recevoir(texte: String, maintenant: Long = SystemClock.elapsedRealtime()) {
         val lignes = texte.lineSequence().filter { it.isNotEmpty() }.toList()
         val tete = lignes.firstOrNull()?.split('\t') ?: return
+        // Avant le relevé du rapport : le VIN n'y entre pas.
+        if (tete[0] == "vin") {
+            vin = tete.getOrNull(1)
+            version++
+            return
+        }
         Releve.message(texte)
         when (tete[0]) {
             "options" -> options = drapeaux(lignes)
@@ -79,6 +90,7 @@ object Direct {
                 val voie = c[0].toIntOrNull() ?: return@mapNotNull null
                 voie to (c.getOrNull(1)?.toFloatOrNull() ?: return@mapNotNull null)
             }.toMap()
+            "antidemarrage" -> antidemarrage = tete.getOrNull(1)?.toIntOrNull() ?: return
             "charge" -> {
                 val champs = lignes.drop(1).associate { val c = it.split('\t'); c[0] to c.getOrNull(1)?.toLongOrNull() }
                 charge = Charge(
@@ -117,11 +129,14 @@ object Direct {
                 organes = null
                 capteurs = null
                 charge = null
+                antidemarrage = null
+                vin = null
                 oublierTest()
             }
             Coeur.ORGANES -> organes = null
             Coeur.CAPTEURS -> capteurs = null
             Coeur.CHARGE -> charge = null
+            Coeur.ANTIDEMARRAGE -> antidemarrage = null
             in Coeur.MAINTIEN until Coeur.INJECTEUR + 256 -> oublierTest()
             Coeur.OPTIONS -> {
                 options = null
@@ -137,6 +152,12 @@ object Direct {
                 aBouge = null
             }
         }
+        version++
+    }
+
+    @Synchronized
+    fun oublierVin() {
+        vin = null
         version++
     }
 

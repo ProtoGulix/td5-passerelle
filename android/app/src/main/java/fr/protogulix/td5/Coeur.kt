@@ -28,6 +28,8 @@ object Coeur {
     const val CAPTEURS = 12
     /** Temps de charge des injecteurs et temps sous tension, jusqu'à l'arrêt. */
     const val CHARGE = 13
+    /** État de l'antidémarrage, en lecture seule, jusqu'à l'arrêt. */
+    const val ANTIDEMARRAGE = 14
     /** Plus l'identifiant : force un actionneur jusqu'à l'arrêt demandé. */
     const val MAINTIEN = 1000
     /** Plus le numéro : une impulsion sur un injecteur. */

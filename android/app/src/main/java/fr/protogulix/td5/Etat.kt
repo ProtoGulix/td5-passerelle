@@ -67,6 +67,7 @@ object Validation {
         pas.clear()
         conseil = ""
         carto = null
+        Direct.oublierVin()
     }
 }
 

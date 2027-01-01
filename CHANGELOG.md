@@ -12,6 +12,7 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 
 ### Ajouté
 
+- Application Android 0.14.0 : VIN sur « Connexion » (`1A 87`, masqué, hors traces et rapport) et état de l'antidémarrage en lecture seule (`21 24`). Essayé en simulé seulement.
 - Application Android 0.13.0 : écran « Charge injecteurs » : les cinq temps de charge comparés et le temps depuis la mise du contact, par deux lectures mémoire figées (`05 23`). Essayé en simulé seulement.
 - Application Android 0.12.0 : rapport de problème au format 1, figé ([docs/rapport.md](docs/rapport.md)) : contexte, 200 dernières actions, valeurs du cœur, 300 dernières trames. Les traces `.jsonl` n'y sont plus jointes. Pas essayée sur véhicule.
 - Application Android 0.9.0 : écrans « Options et contacteurs » (`21 20`, `21 1E` en direct) et « Air du moteur » (mesuré, attendu, écart), en lecture seule, et « Test compte-tours » (`30 B7 FF`), première commande d'actionneur : moteur arrêté, confirmation à chaque envoi. Décodage et garde-fous dans le cœur Rust. Essayé en simulé seulement.

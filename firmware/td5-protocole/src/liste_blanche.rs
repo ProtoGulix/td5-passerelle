@@ -43,6 +43,10 @@ pub const LECTURE_INJECTEURS: &[u8] = &[0x02, 0x21, 0x3D];
 pub const LECTURE_CHARGE_INJECTEURS: &[u8] = &[0x05, 0x23, 0x00, 0x0D, 0xAA, 0x0A];
 pub const LECTURE_TEMPS_SOUS_TENSION: &[u8] = &[0x05, 0x23, 0x00, 0x0F, 0x5C, 0x04];
 
+/// Identification (`1A 87`), dont le VIN : lecture seule, ajoutée le 01/01/2027
+/// (docs/securite.md). La réponse n'entre jamais dans un journal.
+pub const LECTURE_IDENTIFICATION: &[u8] = &[0x02, 0x1A, 0x87];
+
 /// Identifiants du service 21 lus par la série de tests : ceux de la table d'un
 /// programme NNN (docs/decodage.md), ajoutés le 01/01/2027. Lectures seules.
 pub const LIDS_SERIE: [u8; 38] = [
@@ -132,6 +136,7 @@ pub const TRAMES_FIXES: &[(&[u8], &str)] = &[
     (STOP_DIAGNOSTIC_SESSION, "StopDiagnosticSession"),
     (STOP_COMMUNICATION, "StopCommunication"),
     (LECTURE_REGIME, "Lecture régime"),
+    (LECTURE_IDENTIFICATION, "Lecture identification"),
     (
         LECTURE_CHARGE_INJECTEURS,
         "Lecture temps de charge des injecteurs",

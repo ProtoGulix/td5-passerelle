@@ -31,6 +31,7 @@ data class FichierTrace(val uri: Uri, val nom: String, val octets: Long) {
                 "organes" -> "Organes"
                 "capteurs" -> "Capteurs"
                 "charge" -> "Charge injecteurs"
+                "antidemarrage" -> "Antidémarrage"
                 "organe" -> "Test d'organe"
                 "injecteur" -> "Test injecteur"
                 "carto" -> "Lecture carto"

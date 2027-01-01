@@ -228,7 +228,7 @@ class MainActivity : Activity(), Actions {
     }
 
     private fun arreterDirect() {
-        val direct = modeEnCours in listOf(Coeur.CONTACTEURS, Coeur.AIR, Coeur.MESURES, Coeur.ORGANES, Coeur.CAPTEURS, Coeur.CHARGE)
+        val direct = modeEnCours in listOf(Coeur.CONTACTEURS, Coeur.AIR, Coeur.MESURES, Coeur.ORGANES, Coeur.CAPTEURS, Coeur.CHARGE, Coeur.ANTIDEMARRAGE)
         // Un test d'organe ou d'injecteur ne survit pas à son écran.
         if (enCours && (direct || modeEnCours >= Coeur.MAINTIEN)) {
             enregistrerEnsuite = false
@@ -285,6 +285,7 @@ class MainActivity : Activity(), Actions {
             Page.ORGANE to EcranOrgane(this@MainActivity),
             Page.TEST_INJECTEURS to EcranTestInjecteurs(this@MainActivity),
             Page.CHARGE to EcranCharge(this@MainActivity),
+            Page.ANTIDEMARRAGE to EcranAntidemarrage(this@MainActivity),
         )
         bandeauSimule = texte("MODE SIMULÉ · aucune donnée de la voiture", 16f, police = gras).apply {
             gravity = android.view.Gravity.CENTER
@@ -732,6 +733,7 @@ class MainActivity : Activity(), Actions {
                 Coeur.ORGANES -> "Lire les organes"
                 Coeur.CAPTEURS -> "Lire les capteurs"
                 Coeur.CHARGE -> "Lire la charge des injecteurs"
+                Coeur.ANTIDEMARRAGE -> "Lire l'antidémarrage"
                 else -> "Lire les options"
             },
         )
@@ -968,6 +970,7 @@ class MainActivity : Activity(), Actions {
             Coeur.ORGANES -> "organes"
             Coeur.CAPTEURS -> "capteurs"
             Coeur.CHARGE -> "charge"
+            Coeur.ANTIDEMARRAGE -> "antidemarrage"
             in Coeur.MAINTIEN until Coeur.INJECTEUR -> "organe"
             in Coeur.INJECTEUR until Coeur.INJECTEUR + 256 -> "injecteur"
             else -> "sauvegarde"

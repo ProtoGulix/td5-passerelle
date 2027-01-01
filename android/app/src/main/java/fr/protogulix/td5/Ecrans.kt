@@ -108,7 +108,8 @@ enum class Page(val libelle: String, val icone: Int) {
     ORGANES("Organes", R.drawable.ic_gear),
     ORGANE("Test d'organe", R.drawable.ic_gear),
     TEST_INJECTEURS("Test des injecteurs", R.drawable.ic_inj),
-    CHARGE("Charge injecteurs", R.drawable.ic_inj);
+    CHARGE("Charge injecteurs", R.drawable.ic_inj),
+    ANTIDEMARRAGE("Antidémarrage", R.drawable.ic_lock);
 
     val onglet get() = ordinal <= CONFIG.ordinal
 }
@@ -322,7 +323,7 @@ class EcranCable(a: Actions) : Ecran(a) {
     }
 
     override fun empreinte(): Any =
-        listOf(Etape.values().map { etat(it) }, a.cleImportee(), Validation.conseil, Validation.carto, Calculateur.phase)
+        listOf(Etape.values().map { etat(it) }, a.cleImportee(), Validation.conseil, Validation.carto, Calculateur.phase, Direct.vin)
 
     private fun teinte(p: Pas) = when (p) {
         Pas.OK -> Teinte.BON
@@ -366,6 +367,33 @@ class EcranCable(a: Actions) : Ecran(a) {
         )
     }
 
+    /** VIN dont l'affichage en clair a été demandé. */
+    private var montre: String? = null
+
+    private fun carteVin(vin: String): Unit = with(ui) {
+        val clair = montre == vin
+        val masque = vin.take(3) + "•".repeat(vin.length - 7) + vin.takeLast(4)
+        val lien = texte(if (clair) "Masquer" else "Afficher", 15f, police = gras).apply {
+            gravity = Gravity.CENTER
+            minimumHeight = dp(48)
+            minimumWidth = dp(72)
+            setOnClickListener {
+                montre = if (clair) null else vin
+                dessiner()
+            }
+        }
+        val carte = ligne(
+            colonne(
+                texte("Numéro de châssis (VIN)", 14f, Teinte.DISCRET),
+                texte(if (clair) vin else masque, 18f, police = gras).place(haut = 2),
+            ).place(0, poids = 1f),
+            lien.place(WRAP_CONTENT, gauche = 8),
+        )
+        carte.background = fond(Teinte.FOND, Teinte.TRAIT)
+        carte.setPadding(dp(12), dp(6), dp(12), dp(6))
+        ajouter(carte, 8)
+    }
+
     /** La carto annoncée, et l'accès à l'écran Calculateur. */
     private fun carte() = with(ui) {
         val c = Validation.carto
@@ -399,7 +427,7 @@ class EcranCable(a: Actions) : Ecran(a) {
                 icone(e.icone).place(dp(24), dp(24)),
                 texte(e.libelle).place(0, poids = 1f, gauche = 12),
                 pastille(signe(pas), teinte(pas), 30),
-            ).apply { minimumHeight = dp(46) }
+            ).apply { minimumHeight = dp(if (Direct.vin == null) 46 else 40) }
             if (pas == Pas.ECHEC) rang.setBackgroundColor(Teinte.FOND_ERREUR)
             // L'étape des options mène à leur écran.
             val bloc = colonne(rang)
@@ -420,6 +448,7 @@ class EcranCable(a: Actions) : Ecran(a) {
             ),
         )
         if (Validation.carto != null || Calculateur.phase != Phase.ACCUEIL) carte()
+        Direct.vin?.let { carteVin(it) }
         if (!a.simule && echec() && Validation.conseil.isNotEmpty()) note(Validation.conseil.removePrefix("✗ "))
     }
 }

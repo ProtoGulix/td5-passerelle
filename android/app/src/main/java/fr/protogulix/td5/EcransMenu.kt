@@ -42,6 +42,7 @@ class EcranDiagnostic(a: Actions) : EcranMenu(a) {
         section("Mesurer")
         entree(Page.VALEURS, "Lire, enregistrer", true)
         entree(Page.CONTACTEURS, "Pédales, commandes")
+        entree(Page.ANTIDEMARRAGE, "Son état")
         entree(Page.AIR, "Mesuré et attendu")
         entree(Page.CAPTEURS, "16 tensions")
         entree(Page.CHARGE, "Comparer les cinq")
