@@ -298,6 +298,18 @@ Les 5 dernières tables sans rôle confirmé, devinées par leurs entrées et le
 | 27 | Température de liquide | Durée de préchauffage selon la température au démarrage |
 | 69 | Température d'air, pression atmosphérique | Limite liée à l'altitude et à la température (dérating) |
 
+## Ce qu'il reste en mémoire non volatile
+
+Recherché : tout appel à la routine d'écriture flash (`0x1E00`), pour trouver les zones écrites ailleurs que le VIN et l'antidémarrage.
+
+* **VIN et antidémarrage** : déjà vus plus haut.
+* **Mémoire des défauts** : persiste après coupure du contact (observé : l'effacement reste acquis), mécanisme d'écriture non retrouvé aujourd'hui.
+* **Codes injecteurs** (`21 3D`) : mémoire à part (EEPROM série), pas la même flash ; déjà documenté.
+* **Une routine d'effacement complet de la flash**, programme et cartographie compris, appelée par le même mécanisme que le VIN/l'antidémarrage (`SID 33`, identifiants `00`/`01`) : c'est le pendant du mode de reprogrammation déjà signalé et mis de côté. Pas étudiée davantage, à ne jamais déclencher.
+* **Un petit compteur RAM** (`0x0812`/`0x0600`, indices `0x046C`/`0x0470`) à côté de ces routines : rôle inconnu, pas creusé.
+
+Rien d'autre d'utilisable en lecture n'est apparu. La mémoire des défauts reste la seule zone non volatile intéressante pour l'app, déjà accessible par `17`/`18`/`14`.
+
 ## Conditions des défauts
 
 Lu dans le programme (probable), seuils en carto, voir [donnees/reglages-a5.csv](donnees/reglages-a5.csv). « Repli » : le calculateur remplace la mesure par la valeur de carto indiquée.
@@ -389,7 +401,7 @@ Valeurs sans lecture `21`, accessibles ainsi (rôle probable) :
 | Adresse | Longueur | Contenu |
 | --- | --- | --- |
 | `0x0DAA` | 10 | Temps de charge mesuré de chaque injecteur, cylindres 1 à 5 (comparé aux seuils des défauts d'injecteur) |
-| `0x0F5C` | 4 | Secondes sous tension, conservées en mémoire non volatile (déduit) |
+| `0x0F5C` | 4 | Secondes sous tension ; **en mémoire vive seulement** (aucune écriture en flash trouvée), perdu à la coupure du contact (probable, corrige une note précédente) |
 | `0x0408`, `0x0410` | 4 | Période vilebrequin, et la plus courte mémorisée (surrégime) |
 | `0x0BD8` | 2 | Rapport engagé déduit (0 = aucun) |
 
