@@ -83,9 +83,11 @@ Requête `02 21 32`, lecture dans la session ouverte, sans autre changement. Ré
 
 Le code carburant désigne le véhicule et la norme (`sthle` : Defender manuel Europe EU2), d'après `td5mapVariants.cpp` de Td5MapEditor. Ce nom ne dit ni si le contenu a été modifié, ni quel moteur est monté. Le numéro du moteur, frappé sur le bloc côté échappement ([manuel d'atelier](https://workshop-manuals.com/landrover/defendertd5/introduction/location_of_identification_numbers/)), commence par 10P à 14P en EU2 et 15P à 19P en EU3 ([td5inside](https://www.td5inside.pt/en/tech-info)).
 
-## Réglages
+## Options et codage des injecteurs
 
-Requête `02 21 3D`, lue après le nom de la carto. Bloc de 14 octets selon `Leijoma/discovery2-diag`, qui le lit avec `21 20`, `21 0E`, `21 32` et `21 24` ; `Ekaitza_Itzali` le range aussi dans les réglages. **Décodage inconnu, jamais observée par ce projet.** Les options « montées » (compte-tours, SLABS…) de la notice Blackbox pourraient s'y trouver : non vérifié.
+Requête `02 21 20`, lue après le nom de la carto : 4 octets, champ de bits construit par le programme, en partie depuis des mots de la partie carburant. Établi par désassemblage d'un programme NNN `sttlp009` (table des identifiants du service 21). **Nom de chaque bit inconnu ; jamais observée sur véhicule.**
+
+`02 21 3D` (non lue par l'application) renvoie 18 octets : trois réglages par cylindre (6 places, la sixième à 0) utilisés dans le calcul d'injection, c'est-à-dire le codage des injecteurs, et non les options. Même source, plus une réponse observée sur un NNN.
 
 ## Défauts
 

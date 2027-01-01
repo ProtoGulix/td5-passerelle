@@ -31,9 +31,9 @@ pub const LECTURE_DEFAUTS: &[u8] = &[0x02, 0x21, 0x3B];
 /// Nom de la cartographie : ajoutée le 31/12/2026, lecture seule (docs/securite.md).
 pub const LECTURE_CARTO: &[u8] = &[0x02, 0x21, 0x32];
 
-/// Réglages du calculateur, octets bruts non décodés : ajoutée le 01/01/2027,
+/// Options du calculateur, 32 bits non décodés : ajoutée le 01/01/2027,
 /// lecture seule (docs/securite.md).
-pub const LECTURE_REGLAGES: &[u8] = &[0x02, 0x21, 0x3D];
+pub const LECTURE_OPTIONS: &[u8] = &[0x02, 0x21, 0x20];
 
 /// Effacement des défauts : routine `31 DD` et 18 octets à zéro (niveau 1,
 /// docs/securite.md). Absente de [`verifier`] : seule
@@ -110,7 +110,7 @@ pub const TRAMES_FIXES: &[(&[u8], &str)] = &[
     (LECTURE_EGR_ADMISSION, "Lecture volet d'admission EGR"),
     (LECTURE_DEFAUTS, "Lecture des défauts"),
     (LECTURE_CARTO, "Lecture du nom de la cartographie"),
-    (LECTURE_REGLAGES, "Lecture des réglages"),
+    (LECTURE_OPTIONS, "Lecture des options"),
 ];
 
 /// Préfixe de l'envoi de clé : `04 27 02` suivi de 2 octets de clé.

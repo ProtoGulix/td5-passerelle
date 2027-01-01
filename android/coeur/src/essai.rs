@@ -234,7 +234,7 @@ pub fn executer<P: PortEssai, S: Sortie>(
     let reussi = match mode {
         Mode::Compatibilite => {
             carto(&mut session, &tampon, sortie);
-            reglages(&mut session, &tampon, sortie);
+            options(&mut session, &tampon, sortie);
             true
         }
         Mode::Defauts => defauts(&mut session, &tampon, sortie),
@@ -331,18 +331,14 @@ fn carto<P: PortK, S: Sortie>(session: &mut Session<P, Tampon>, tampon: &Tampon,
     }
 }
 
-/// Réglages en octets bruts, à décoder. Un échec n'invalide pas la connexion.
-fn reglages<P: PortK, S: Sortie>(
-    session: &mut Session<P, Tampon>,
-    tampon: &Tampon,
-    sortie: &mut S,
-) {
+/// Options en octets bruts, à décoder. Un échec n'invalide pas la connexion.
+fn options<P: PortK, S: Sortie>(session: &mut Session<P, Tampon>, tampon: &Tampon, sortie: &mut S) {
     session.ligne.port.attendre_ms(ATTENTE_LECTURE_FRAGILE_MS);
-    let resultat = session.lire(liste_blanche::LECTURE_REGLAGES);
+    let resultat = session.lire(liste_blanche::LECTURE_OPTIONS);
     tampon.vider(sortie);
     match resultat {
         Ok(r) => sortie.ligne(&format!(
-            "✓ Options du calculateur (21 3D, non décodées) : {}",
+            "✓ Options du calculateur (21 20, non décodées) : {}",
             hexa(r.octets())
         )),
         Err(e) => sortie.ligne(&format!("✗ Options du calculateur non lues : {e}")),
@@ -537,7 +533,7 @@ pub fn lectures() -> impl Iterator<Item = &'static [u8]> {
                 && t[1] == 0x21
                 && *t != liste_blanche::LECTURE_DEFAUTS
                 && *t != liste_blanche::LECTURE_CARTO
-                && *t != liste_blanche::LECTURE_REGLAGES
+                && *t != liste_blanche::LECTURE_OPTIONS
         })
 }
 
