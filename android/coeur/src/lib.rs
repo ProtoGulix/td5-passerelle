@@ -7,3 +7,4 @@
 pub mod carto;
 pub mod essai;
 mod pont;
+pub mod scenario;
