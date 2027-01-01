@@ -229,9 +229,31 @@ Le programme construit le masque des sorties actives (`0x119320`) dans l'ordre d
 | Support moteur actif | `30 AC` | 0.2 | déduit ; jamais activé par le programme |
 | Consommation de carburant (impulsions) | aucune trouvée | 1.7 | déduit |
 | Compte-tours, boîte de vitesses / ABS | `30 B7`, inconnue | — | sorties à impulsions |
-| Inconnue, liée à la température du liquide | `30 AE` | — | broche activée à l'émulateur ; rôle inconnu |
+| Interne : aiguillage des sondes de température | `30 AE` | — | déduit ; **ne pas commander** |
 
 La pression d'huile ne passe pas par le calculateur : sur le schéma Defender 2002, le manocontact `C0187` allume directement le témoin du combiné (fil WN). Le témoin de charge vient de l'alternateur.
+
+### `AE` : aiguillage des sondes
+
+Les sondes de liquide et de carburant partagent une voie de mesure (`0x04F4`). La sortie `AE` choisit laquelle : le programme la bascule, attend environ 50 ms, puis lit (`0x123560`-`0x123700`). La forcer fausserait les deux températures (déduit).
+
+## Temporisations
+
+L'interruption périodique (`0x117BC4`, vecteur `0x52`, période réglée à 8) décrémente les temporisations par groupes : chaque appel, tous les 10, tous les 1024, puis par 60 et 3600. Avec une horloge de référence de 32,768 kHz (déduit, cohérent avec les 1024 appels par seconde), un appel vaut 0,977 ms et le groupe suivant 9,77 ms. Le compteur `0x0F5C` avance d'une unité tous les 1024 appels : **des secondes sous tension**.
+
+## Tables sans rôle : comparaison aux 49 cartos de base
+
+Numérotation concordante avec [Td5MapEditor](https://github.com/Luca72/Td5MapEditor) sur les Defender EU2, qui ne nomme aucune des 16 (il nomme la 74 : jauge de température). Là où elles sont retrouvées avec les mêmes axes, leur contenu est identique d'une carto à l'autre, sauf 27 et 69 : les cartos ne permettent pas de les nommer.
+
+* `7`, `10`, `11`, `12`, `33`, `40`, `43`, `75`, `76` : neutres (100 % ou zéro), donc sans effet (probable).
+* `8`, `20` : constantes.
+* `13`, `15`, `23`, `27`, `69` : variables, rôle toujours inconnu.
+
+## Temps de charge des injecteurs
+
+Lecture `05 23 00 0D AA 0A E9`, réponse `0B 63` + 10 octets + somme : cinq mots, injecteurs 1 à 5 (l'ordre suit les bits des défauts `27`/`28`). Seuils de la carto d'origine : défaut « trop long » à partir de 450, « trop court » jusqu'à 250, court-circuit jusqu'à 2 ; `0x8000` : pas de mesure. Unité non établie. Mesure faite moteur tournant. Exécuté à l'émulateur, jamais sur véhicule.
+
+Compteur : `05 23 00 0F 5C 04 97`, réponse `05 63` + 4 octets + somme.
 
 ## Conditions des défauts
 
@@ -278,7 +300,7 @@ Programme (`0x12676C`).
 **Exécuté à l'émulateur** (demande passée à l'aiguillage `0x1215DE` puis à la réponse `0x120232`) : réponses et refus de `30` et `31 C2`, refus de `C2` moteur tournant, acceptation de `30` moteur tournant, commande ignorée sans accès sécurisé, broche forcée `A0`-`AE`, drapeaux de `21 36` inchangés, relâchement à échéance (compteur avancé à la main) et à la fin de session, paramètres de `30 BD`. **Déduit du code** : noms des organes, durée réelle de la temporisation, impulsion d'injecteur, sorties `B3`, `B7`, `B9`-`C0` au-delà de l'armement.
 
 * Trame : `03 30 id xx` + somme. `FF` force la sortie, `F0` la coupe, `00` rend la main. Réponse `02 70 id` + somme ; autre valeur ou identifiant inconnu : `03 7F 30 10` + somme. Sans accès sécurisé, la commande n'est pas exécutée (la réponse du calculateur dans ce cas n'est pas établie).
-* **Relâchement automatique** : chaque `FF` ou `F0` arme une temporisation de a5+`0x54C` unités (réglage de carto, 50) ; à échéance toutes les commandes sont rendues. La durée d'une unité n'est pas dans le programme lu ; 10 ms (donc 0,5 s) est une supposition, à mesurer. La fin de session les rend aussi. Liaison coupée pendant un test : la temporisation suffit.
+* **Relâchement automatique** : chaque `FF` ou `F0` arme une temporisation de a5+`0x54C` unités (réglage de carto, 50) ; à échéance toutes les commandes sont rendues. Une unité vaut environ 9,77 ms (voir « Temporisations »), soit 0,49 s. La fin de session les rend aussi. Liaison coupée pendant un test : la temporisation suffit.
 * **Maintien** (exécuté, `A1`, `A4`, `B3`) : renvoyée avant l'échéance, la sortie reste forcée sans creux et aucune limite globale n'est apparue (essayé sur 120 fois la temporisation) ; au-delà de l'échéance elle retombe entre deux envois. `3E` et les lectures `21` ne prolongent pas. Les protections matérielles des étages de sortie ne sont pas simulées.
 * **Aucun contrôle du régime** : acceptées moteur tournant.
 * `21 36` et `21 1E` montrent ce que le calculateur décide, pas la broche forcée : **le bit ne bouge pas pendant un test**.
@@ -323,7 +345,7 @@ Valeurs sans lecture `21`, accessibles ainsi (rôle probable) :
 | Adresse | Longueur | Contenu |
 | --- | --- | --- |
 | `0x0DAA` | 10 | Temps de charge mesuré de chaque injecteur, cylindres 1 à 5 (comparé aux seuils des défauts d'injecteur) |
-| `0x0F5C` | 4 | Compteur de temps de fonctionnement, conservé en mémoire non volatile ; unité non établie |
+| `0x0F5C` | 4 | Secondes sous tension, conservées en mémoire non volatile (déduit) |
 | `0x0408`, `0x0410` | 4 | Période vilebrequin, et la plus courte mémorisée (surrégime) |
 | `0x0BD8` | 2 | Rapport engagé déduit (0 = aucun) |
 
@@ -346,7 +368,7 @@ Lu dans le programme et rejoué à l'émulateur. Implémenté dans l'application
 
 * Trame : `03 30 B7 xx` + somme (`E9` pour `FF`). L'application n'envoie que `FF`, puis attend 0,7 s avant de fermer la session.
 * `FF` : sortie forcée à 3 000 tr/min, soit 100 Hz avec 20 impulsions par 600 tr (2 par tour). `F0` : sortie forcée à 0. `00` : rend la main au calculateur.
-* Durée : environ **0,5 s** (50 pas d'environ 10 ms, a5+`0x54C`), puis relâchement automatique. Renvoyer la trame relance la temporisation. Une demande de session ou d'accès l'interrompt.
+* Durée : environ **0,5 s** (50 pas de 9,77 ms, a5+`0x54C`), puis relâchement automatique. Renvoyer la trame relance la temporisation. Une demande de session ou d'accès l'interrompt.
 * Conditions : aucun contrôle du régime dans ce chemin, donc accepté moteur tournant ou arrêté. La session doit avoir passé l'accès sécurisé (probable).
 * Refus : identifiant ou état inconnu, probablement `7F 30 10`. Hors de la bonne session, la commande n'est pas exécutée.
 
