@@ -41,6 +41,7 @@ interface Actions {
     fun lireCarto(complete: Boolean)
     fun arreterLecture()
     fun exporterCopie()
+    fun envoyerRapport(texte: String)
     fun aller(page: Page)
     fun retour()
     fun actualiser()
@@ -55,7 +56,8 @@ enum class Page(val libelle: String, val icone: Int) {
     TRACES("Traces", R.drawable.ic_file),
     PARAMETRES("Paramètres", R.drawable.ic_gear),
     REFERENCES("Références", R.drawable.ic_book),
-    CALCULATEUR("Calculateur", R.drawable.ic_chip);
+    CALCULATEUR("Calculateur", R.drawable.ic_chip),
+    RAPPORT("Signaler un problème", R.drawable.ic_warn);
 
     val onglet get() = ordinal <= TRACES.ordinal
 }
@@ -341,6 +343,7 @@ class EcranCable(a: Actions) : Ecran(a) {
         )
         if (Validation.carto != null || Calculateur.phase != Phase.ACCUEIL) carte()
         if (!a.simule && echec() && Validation.conseil.isNotEmpty()) note(Validation.conseil.removePrefix("✗ "))
+        ajouter(rang(R.drawable.ic_warn, "Signaler un problème") { a.aller(Page.RAPPORT) })
     }
 }
 

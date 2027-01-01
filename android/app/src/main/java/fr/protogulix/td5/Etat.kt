@@ -166,6 +166,7 @@ object Trajet {
         if (texte.startsWith("✓ Session ouverte")) sessions++
         // Les échecs de lecture sont déjà notés, en clair, d'après la trace.
         if (texte.startsWith("02 21 ")) return
+        JournalApp.noter(texte)
         val genre = when {
             texte.startsWith("✓") -> Genre.BON
             texte.startsWith("✗") -> Genre.ERREUR

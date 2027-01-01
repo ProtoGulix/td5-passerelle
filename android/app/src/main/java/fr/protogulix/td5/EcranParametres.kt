@@ -45,6 +45,8 @@ class EcranParametres(a: Actions) : Ecran(a) {
                 if (Trajet.actif || a.enEssai()) a.actualiser() else a.simule = it
             },
         )
+        ajouter(rubrique("Aide"))
+        ajouter(rang(R.drawable.ic_warn, "Signaler un problème", action = { a.aller(Page.RAPPORT) }))
         ajouter(rubrique("À propos"))
         ajouter(
             colonne(

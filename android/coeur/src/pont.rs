@@ -234,7 +234,23 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_executer<'l>(
                 env: &env,
                 objet: &port,
             };
-            essai::executer(port, mode, |seed| essai::cle_de(&table, seed), &mut sortie)
+            // Une erreur interne doit laisser son message dans le journal du rapport.
+            catch_unwind(AssertUnwindSafe(|| {
+                essai::executer(port, mode, |seed| essai::cle_de(&table, seed), &mut sortie)
+            }))
+            .unwrap_or_else(|panique| {
+                let motif = panique
+                    .downcast_ref::<&str>()
+                    .map(|s| (*s).to_string())
+                    .or_else(|| panique.downcast_ref::<String>().cloned())
+                    .unwrap_or_default();
+                SortieJava {
+                    env: &env,
+                    objet: &retour,
+                }
+                .ligne(&format!("✗ Erreur interne du cœur : {motif}"));
+                false
+            })
         }
     }))
     .unwrap_or(false)
