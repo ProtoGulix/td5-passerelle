@@ -47,7 +47,8 @@ object Rapport {
     /** Fichier joint par défaut : le seul qui concerne le problème. */
     fun tracesProposees(traces: List<FichierTrace>): List<FichierTrace> {
         val nom = Synthese.fichier(Synthese.session(JournalApp.notes()))
-        return traces.filter { it.nom == nom }
+        // La série tient dans le rapport lui-même.
+        return traces.filter { it.nom == nom && "_serie" !in it.nom }
     }
 
     fun composer(context: Context, saisie: Saisie, traces: List<FichierTrace>, simule: Boolean): String {
@@ -127,6 +128,10 @@ object Rapport {
             rubrique("Connexion")
             essai.forEach { ligne("${it.libelle} : ${Validation.de(it).name.lowercase()}") }
             if (essai.any { Validation.de(it) == Pas.ECHEC }) ligne(Synthese.traduire(Validation.conseil))
+        }
+        if (Serie.commencee()) {
+            rubrique("Série de tests (service 21, réponses brutes ; ensuite seuls les changements)")
+            ligne(Serie.rapport())
         }
         if (Calculateur.erreur.isNotEmpty()) ligne("Lecture de la carto : ${Synthese.traduire(Calculateur.erreur)}")
 

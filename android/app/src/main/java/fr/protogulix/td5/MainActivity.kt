@@ -247,6 +247,7 @@ class MainActivity : Activity(), Actions {
             Page.ROUTE_CHOIX to EcranRouteChoix(this@MainActivity),
             Page.VALEUR to EcranValeur(this@MainActivity),
             Page.JOURNAL to EcranJournal(this@MainActivity),
+            Page.SERIE to EcranSerie(this@MainActivity),
         )
         bandeauSimule = texte("MODE SIMULÉ · aucune donnée de la voiture", 16f, police = gras).apply {
             gravity = android.view.Gravity.CENTER
@@ -290,7 +291,7 @@ class MainActivity : Activity(), Actions {
         if (page == Page.RAPPORT && this.page != Page.RAPPORT) origine = this.page
         if (page == Page.ROUTE && this.page.onglet) avantRoute = this.page
         // Les écrans de travail seulement : ni réglages, ni journal, ni rapport.
-        if (page != this.page && (page.onglet || page in listOf(Page.ROUTE, Page.VALEUR, Page.CALCULATEUR))) {
+        if (page != this.page && (page.onglet || page in listOf(Page.ROUTE, Page.VALEUR, Page.CALCULATEUR, Page.SERIE))) {
             val nom = if (page == Page.ROUTE) "mode route" else page.libelle
             JournalApp.noter(Synthese.ECRAN + nom + if (page == Page.VALEUR) " ($valeurChoisie)" else "", Qui.VOUS)
         }
@@ -350,6 +351,8 @@ class MainActivity : Activity(), Actions {
     }
 
     override fun actualiser() {
+        // La série simulée a son fichier : elle ne prend pas la place de celle de la voiture.
+        if (!enCours) Serie.ouvrir(java.io.File(filesDir, if (simule) "serie-simulee.txt" else "serie.txt"))
         bandeauSimule.visibility = if (simule) View.VISIBLE else View.GONE
         surveiller()
         ecrans.getValue(page).actualiser()
@@ -656,6 +659,14 @@ class MainActivity : Activity(), Actions {
         lancer(Coeur.COMPATIBILITE)
     }
 
+    override fun lireEtape() {
+        if (enCours || Trajet.actif) return
+        JournalApp.geste("Série de tests")
+        if (!simule && !cableBranche()) return messageCable()
+        if (!simule && !cableAutorise()) return autoriserCable()
+        lancer(Coeur.SERIE)
+    }
+
     override fun lireDefauts() {
         JournalApp.geste("Lire les défauts")
         if (!simule && !cableBranche()) return messageCable()
@@ -693,6 +704,7 @@ class MainActivity : Activity(), Actions {
         if (mode == Coeur.COMPATIBILITE) Validation.vider()
         arret.set(false)
         occupe(true)
+        if (mode == Coeur.SERIE) Serie.demarrer()
         actualiser()
         val lecture = mode == Coeur.CARBURANT || mode == Coeur.SAUVEGARDE
         thread(name = "essai") {
@@ -709,6 +721,7 @@ class MainActivity : Activity(), Actions {
                     if (Calculateur.erreur.isEmpty()) Calculateur.erreur = "Lecture non démarrée, voir le journal."
                     conclureLecture(false)
                 }
+                if (mode == Coeur.SERIE) Serie.terminer(false)
                 runOnUiThread {
                     occupe(false)
                     actualiser()
@@ -782,6 +795,7 @@ class MainActivity : Activity(), Actions {
             Coeur.DEFAUTS -> "defauts"
             Coeur.EFFACEMENT -> "effacement"
             Coeur.CARBURANT -> "carto"
+            Coeur.SERIE -> "serie"
             else -> "sauvegarde"
         }
         val lecture = mode == Coeur.CARBURANT || mode == Coeur.SAUVEGARDE
@@ -799,7 +813,9 @@ class MainActivity : Activity(), Actions {
                     noter(texte)
                 }
 
-                override fun tableau(texte: String) = Unit
+                override fun tableau(texte: String) {
+                    if (mode == Coeur.SERIE) Serie.recevoir(texte)
+                }
 
                 override fun defauts(texte: String) {
                     Trajet.recevoirDefauts(texte)
@@ -823,6 +839,11 @@ class MainActivity : Activity(), Actions {
                 override fun carto(texte: String) = Validation.recevoirCarto(texte)
 
                 override fun progres(lus: Int, total: Int) {
+                    if (mode == Coeur.SERIE) {
+                        Serie.total = total
+                        Serie.lus = lus
+                        return
+                    }
                     Calculateur.total = total
                     Calculateur.lus = lus
                 }
@@ -852,6 +873,8 @@ class MainActivity : Activity(), Actions {
                 } else if (Validation.de(Etape.ECHO) != Pas.ECHEC) {
                     Validation.noter(Etape.SESSION, Pas.ECHEC)
                 }
+            } else if (mode == Coeur.SERIE) {
+                Serie.terminer(reussi)
             } else if (lecture) {
                 conclureLecture(reussi)
             } else if (!reussi && mode == Coeur.DEFAUTS) {

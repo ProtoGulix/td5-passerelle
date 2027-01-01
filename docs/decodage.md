@@ -50,6 +50,22 @@ Longueur en octets de données. « — » : rôle inconnu.
 
 Les droits (`04`, `06`, `07`, `0E`) ne sont pas décodés.
 
+## Série de tests
+
+Application : Connexion → « Série de tests ». Chaque étape ouvre une session et lit tous les identifiants de la table ci-dessus (`LIDS_SERIE` dans `liste_blanche.rs`). Le rapport donne la première étape en entier, puis les seuls identifiants qui changent ; ceux qui bougent déjà au repos sont signalés.
+
+Questions visées (noms des bits inconnus à ce jour) :
+
+| Étape | Ce qu'elle doit trancher |
+|---|---|
+| Repos ×2 | Quels identifiants bougent sans action |
+| Frein, embrayage, accélérateur | Quels bits de `21 1E`, `21 1F`, `21 36`, `21 39` suivent chaque contacteur |
+| Climatisation, régulateur | Idem pour ces entrées, si montées |
+| Ralenti, ralenti + phares + clim, 2500 tr/min | Mesures et états qui dépendent du moteur et de la charge |
+| Après arrêt | Ce qui reste mémorisé |
+
+D'après le programme (probable) : `21 1E` et `21 36` assemblent des drapeaux RAM un à un (`0x122E22`-`0x123000`) ; `21 1F` et `21 39` aussi. La table ne pointe ni sur le secteur du VIN ni sur celui de l'antidémarrage.
+
 ## `21 3D` : codage des injecteurs
 
 Trois blocs de 6 octets en RAM, un octet par cylindre, le sixième à 0 :

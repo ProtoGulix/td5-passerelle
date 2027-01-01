@@ -30,6 +30,9 @@ const MAX_ERREURS: u32 = 5;
 const ATTENTE_APRES_EFFACEMENT_MS: u32 = 1000;
 /// Lectures du régime avant de renoncer à effacer.
 const ESSAIS_REGIME: u32 = 3;
+/// Pause entre deux lectures de la série (P3 minimal d'ISO 14230 : 55 ms).
+const ATTENTE_ENTRE_SERIE_MS: u32 = 55;
+const SILENCES_MAX: u32 = 3;
 /// Réponse « en cours, patientez » (ISO 14230).
 const REPONSE_EN_ATTENTE: u8 = 0x78;
 /// Taille de la table des clés : une clé de 2 octets par seed de 16 bits.
@@ -48,6 +51,8 @@ pub enum Mode {
     Sauvegarde,
     /// Lit les défauts, les fait garder, les efface puis les relit.
     Effacement,
+    /// Une étape de la série de tests : toutes les entrées du service 21, une fois.
+    Serie,
 }
 
 /// Méthode de l'impulsion basse d'initialisation.
@@ -249,6 +254,7 @@ pub fn executer<P: PortEssai, S: Sortie>(
         ),
         Mode::Sauvegarde => memoire(&mut session, MEMOIRE_DEBUT, &generer_cle, &tampon, sortie),
         Mode::Effacement => effacement(&mut session, &tampon, sortie),
+        Mode::Serie => serie(&mut session, &generer_cle, &tampon, sortie),
     };
     // Sans cela, le calculateur refuse l'ouverture suivante.
     session.fermer();
@@ -312,6 +318,77 @@ fn memoire<P: PortK, S: Sortie>(
             false
         }
     }
+}
+
+/// Lit les identifiants de [`liste_blanche::LIDS_SERIE`] et remet chacun aussitôt
+/// (`sortie.tableau` : `identifiant⇥réponse ou motif`) : ce qui est lu reste si la
+/// liaison tombe. Un refus n'arrête rien ; après 3 silences, la session est rouverte
+/// une fois.
+fn serie<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    generer_cle: &impl Fn(u16) -> u16,
+    tampon: &Tampon,
+    sortie: &mut S,
+) -> bool {
+    let total = liste_blanche::LIDS_SERIE.len();
+    let mut silences = 0;
+    let mut rouverte = false;
+    for (rang, &identifiant) in liste_blanche::LIDS_SERIE.iter().enumerate() {
+        if !sortie.continuer() {
+            return false;
+        }
+        session.ligne.port.attendre_ms(ATTENTE_ENTRE_SERIE_MS);
+        let resultat = session.lire(&[0x02, 0x21, identifiant]);
+        tampon.vider(sortie);
+        let valeur = match resultat {
+            Ok(r) => {
+                silences = 0;
+                hexa(&sans_vin(r.octets()))
+            }
+            Err(e @ Erreur::ReponseNegative { .. }) => {
+                silences = 0;
+                e.to_string()
+            }
+            Err(e) => {
+                silences += 1;
+                e.to_string()
+            }
+        };
+        sortie.tableau(&format!("{identifiant:02X}\t{valeur}"));
+        sortie.progres(rang + 1, total);
+        if silences >= SILENCES_MAX {
+            if rouverte {
+                sortie.ligne("✗ Série : liaison perdue");
+                return false;
+            }
+            rouverte = true;
+            silences = 0;
+            session.fermer();
+            let resultat = session.ouvrir(generer_cle);
+            tampon.vider(sortie);
+            if let Err(e) = resultat {
+                sortie.ligne(&format!("✗ Série : liaison perdue ({e})"));
+                return false;
+            }
+        }
+    }
+    sortie.ligne("✓ Série : étape lue");
+    true
+}
+
+/// Masque en `FF` une suite de 17 caractères qui ressemble à un VIN.
+fn sans_vin(octets: &[u8]) -> Vec<u8> {
+    let mut copie = octets.to_vec();
+    let vin = |o: &u8| o.is_ascii_digit() || (o.is_ascii_uppercase() && !b"IOQ".contains(o));
+    let mut debut = 0;
+    while debut < octets.len() {
+        let n = octets[debut..].iter().take_while(|o| vin(o)).count();
+        if n >= 17 {
+            copie[debut + 3..debut + n].fill(0xFF);
+        }
+        debut += n.max(1);
+    }
+    copie
 }
 
 /// Nom de la carto. Un échec n'invalide pas la connexion.
@@ -850,6 +927,98 @@ mod tests {
     }
 
     impl PortEssai for DejaOuvert {}
+
+    /// Calculateur qui se tait à partir de la lecture `muet_a`, `muets` fois.
+    struct Coupe {
+        simule: PortSimule,
+        lectures: u32,
+        muet_a: u32,
+        muets: u32,
+        echo: Vec<u8>,
+    }
+
+    impl PortK for Coupe {
+        fn ecrire(&mut self, octets: &[u8]) {
+            if matches!(octets, [0x02, 0x21, ..]) {
+                self.lectures += 1;
+                if self.lectures >= self.muet_a && self.muets > 0 {
+                    self.muets -= 1;
+                    self.echo = octets.to_vec();
+                    return;
+                }
+            }
+            self.simule.ecrire(octets);
+        }
+        fn lire(&mut self, tampon: &mut [u8]) -> usize {
+            if self.echo.is_empty() {
+                return self.simule.lire(tampon);
+            }
+            let n = tampon.len().min(self.echo.len());
+            tampon[..n].copy_from_slice(&self.echo[..n]);
+            self.echo.drain(..n);
+            n
+        }
+        fn vider_entree(&mut self) {
+            self.echo.clear();
+            self.simule.vider_entree();
+        }
+        fn ligne_basse(&mut self, basse: bool) {
+            self.simule.ligne_basse(basse);
+        }
+        fn attendre_ms(&mut self, _: u32) {}
+    }
+
+    impl PortEssai for Coupe {}
+
+    fn serie_avec(muet_a: u32, muets: u32) -> (bool, Recueil) {
+        let mut r = Recueil {
+            sans_limite: true,
+            ..Recueil::default()
+        };
+        let port = Coupe {
+            simule: PortSimule::new(),
+            lectures: 0,
+            muet_a,
+            muets,
+            echo: Vec::new(),
+        };
+        (executer(port, Mode::Serie, cle, &mut r), r)
+    }
+
+    #[test]
+    fn serie_complete_avec_refus() {
+        let (reussi, r) = serie_avec(1, 0);
+        assert!(reussi, "{:?}", r.lignes);
+        assert_eq!(r.tableaux.len(), liste_blanche::LIDS_SERIE.len());
+        assert!(r.tableaux.iter().any(|l| l.contains("code 11")));
+        assert!(r.tableaux.iter().any(|l| l.starts_with("20\t06 61 20")));
+    }
+
+    #[test]
+    fn serie_reprend_apres_une_coupure() {
+        let (reussi, r) = serie_avec(5, 3);
+        assert!(reussi, "{:?}", r.lignes);
+        assert_eq!(r.tableaux.len(), liste_blanche::LIDS_SERIE.len());
+    }
+
+    #[test]
+    fn serie_garde_ce_qui_est_lu_si_la_liaison_tombe() {
+        let (reussi, r) = serie_avec(5, u32::MAX);
+        assert!(!reussi);
+        // 4 réponses, 3 silences, réouverture, 3 silences.
+        assert_eq!(r.tableaux.len(), 10, "{:?}", r.tableaux);
+        assert!(r.lignes.iter().any(|l| l.contains("liaison perdue")));
+    }
+
+    #[test]
+    fn vin_masque_dans_la_serie() {
+        let mut reponse = vec![0x13, 0x61, 0x90];
+        reponse.extend_from_slice(b"SALLDHMF8XA123456");
+        let masquee = sans_vin(&reponse);
+        assert_eq!(&masquee[3..6], b"SAL");
+        assert!(masquee[6..].iter().all(|&o| o == 0xFF));
+        assert_eq!(sans_vin(b"sttlp009sthle022"), b"sttlp009sthle022");
+    }
 
     #[test]
     fn session_restee_ouverte() {

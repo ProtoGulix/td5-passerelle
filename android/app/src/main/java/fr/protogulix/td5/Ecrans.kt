@@ -33,6 +33,7 @@ interface Actions {
     fun importerCle()
     fun tester()
     fun lireDefauts()
+    fun lireEtape()
     /** Demande confirmation, puis efface. */
     fun effacerDefauts()
     fun demarrerTrajet()
@@ -74,7 +75,8 @@ enum class Page(val libelle: String, val icone: Int) {
     ROUTE_REGLAGE("Mode route", R.drawable.ic_gear),
     ROUTE_CHOIX("Valeur", R.drawable.ic_rpm),
     VALEUR("Valeur", R.drawable.ic_rpm),
-    JOURNAL("Journal", R.drawable.ic_list);
+    JOURNAL("Journal", R.drawable.ic_list),
+    SERIE("Série de tests", R.drawable.ic_list);
 
     val onglet get() = ordinal <= TRACES.ordinal
 }
@@ -350,6 +352,7 @@ class EcranCable(a: Actions) : Ecran(a) {
         )
         if (Validation.carto != null || Calculateur.phase != Phase.ACCUEIL) carte()
         if (!a.simule && echec() && Validation.conseil.isNotEmpty()) note(Validation.conseil.removePrefix("✗ "))
+        ajouter(rang(R.drawable.ic_list, "Série de tests") { a.aller(Page.SERIE) })
         ajouter(rang(R.drawable.ic_warn, "Signaler un problème") { a.aller(Page.RAPPORT) })
     }
 }

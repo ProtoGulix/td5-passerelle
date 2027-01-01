@@ -30,6 +30,7 @@ En phase 1, les outils n'envoient **que** les trames suivantes au calculateur. T
 | `02 21 3B` | Lecture des défauts (ajoutée le 30/11/2026) | [protocole-td5.md](protocole-td5.md#défauts) |
 | `02 21 32` | Nom de la cartographie, bibliothèque Rust et application (ajoutée le 31/12/2026) | [protocole-td5.md](protocole-td5.md#nom-de-la-cartographie) |
 | `02 21 20` | Options en octets bruts, bibliothèque Rust et application, lus pendant la connexion (ajoutée le 01/01/2027) | [protocole-td5.md](protocole-td5.md#options-et-codage-des-injecteurs) |
+| `02 21 xx` | 38 identifiants de la table du service 21 du programme, lus par la série de tests de l'application, réponses brutes, VIN masqué (ajoutée le 01/01/2027) | [decodage.md](decodage.md#série-de-tests) |
 | `02 21 3D` | Codage des injecteurs en octets bruts, bibliothèque Rust et application (ajoutée le 01/01/2027) | [protocole-td5.md](protocole-td5.md#options-et-codage-des-injecteurs) |
 | `05 23 a2 a1 a0 nn` | Lecture mémoire, outil Python (ajoutée le 26/12/2026) et bibliothèque Rust pour l'application (31/12/2026) : adresses `0x110000` à `0x13FFEF`, 64 ou 16 octets | [cartographie-nnn.md](cartographie-nnn.md#lire-et-sauvegarder-la-carto-en-place) |
 

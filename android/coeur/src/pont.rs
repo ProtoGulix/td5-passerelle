@@ -217,6 +217,7 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_executer<'l>(
             3 => Mode::Carburant,
             4 => Mode::Sauvegarde,
             5 => Mode::Effacement,
+            6 => Mode::Serie,
             _ => Mode::Mesures,
         };
         let simule = port.is_null();

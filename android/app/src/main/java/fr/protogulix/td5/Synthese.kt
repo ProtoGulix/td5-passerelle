@@ -15,7 +15,7 @@ object Synthese {
     /** Début des notes de changement d'écran. */
     const val ECRAN = "Écran "
     private val OPERATIONS = setOf(
-        "Connexion", LIRE, EFFACER, "Démarrer le trajet", "Lire la carto", "Copier la mémoire",
+        "Connexion", "Série de tests", LIRE, EFFACER, "Démarrer le trajet", "Lire la carto", "Copier la mémoire",
         "Choisir un fichier de carto", "Importer la table des clés",
     )
     private val RANGEMENT = listOf("Partager", "Supprimer", "Renommer")
