@@ -251,7 +251,7 @@ Unités des axes, d'après l'entrée : régime en tr/min, vitesse en km/h, temp�
 
 Programme (`0x12676C`).
 
-**Constaté sur véhicule** (01/01/2027, application 0.11.0) : voyant moteur (`A2`), pompe (`A1`), préchauffage (`B3`), clim (`A3`) et ventilateur (`A4`), effet constaté par le conducteur. Injecteurs (`31 C2`) et compte-tours (`30 B7`) : non confirmés.
+**Constaté sur véhicule** (01/01/2027, application 0.11.0) : voyant moteur (`A2`), pompe (`A1`), préchauffage (`B3`), clim (`A3`) et ventilateur (`A4`), effet constaté par le conducteur. Injecteurs (`31 C2`) : on les entend claquer ; l'ordre n → cylindre reste à vérifier. Compte-tours (`30 B7`) : non testé.
 
 L'application (0.11.x) permet `30` sur `A1`-`A4`, `AB`, `B3`, `B7` et `31 C2`, moteur arrêté, après confirmation ([sécurité](securite.md#écriture-autorisée)) ; elle renvoie la trame environ toutes les 0,2 à 0,3 s tant que le doigt reste posé.
 
@@ -282,6 +282,8 @@ Les bits 1.0, 1.2, 1.3, 1.4, 1.5, 1.6 et 0.1 publiés pour `21 36` concordent av
 **Sorties modulées** `B4`, `BB`, `BC`, `BD`, `BE` : `07 30 id FF f f d d` + somme, fréquence (`7FFF` : valeur courante) puis rapport cyclique de 0 à 10 000 ; tout autre premier octet que `FF` rend la main. Publiés : `BD` volet EGR, `BE` wastegate. Elles déplacent des actionneurs d'air : à ne pas proposer moteur tournant.
 
 **Injecteurs** `31 C2 n` (n de 1 à 6 dans le programme, 1 à 5 dans l'application : cinq cylindres) : `03 31 C2 n` + somme. Moteur tournant ou n hors plage : `03 7F 31 10` + somme. Une impulsion sur l'injecteur n (durée interne 3000, sans doute en µs), pas de maintien : rien à relâcher si la liaison coupe. Réponse `02 71 C2` + somme.
+
+**Ordre** (probable) : n = numéro de cylindre, 1 à l'avant. Les angles d'injection par indice (a5+`0x778`) donnent la séquence 1, 2, 4, 5, 3, qui est l'[ordre d'allumage du Td5](https://workshop-manuals.com/landrover/defendertd5/general_specification_data/). Le n = 6 ne correspond à aucun cylindre.
 
 ## Test du compte-tours
 

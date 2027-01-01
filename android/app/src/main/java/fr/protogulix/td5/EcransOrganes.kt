@@ -43,8 +43,6 @@ val ORGANES = CARBURANT + FROID + VOYANT
 /** Durée maximale d'un maintien, affichée ; le cœur l'impose (secondes). */
 fun dureeMax(id: Int) = if (id == 0xB3) 5 else 10
 
-private const val PAS_ESSAYE = "Pas encore confirmé sur la voiture."
-
 private fun Actions.libre() = !enEssai() && !Trajet.actif
 
 /** États des sorties (`21 36`) et accès aux tests. */
@@ -292,7 +290,7 @@ class EcranTestInjecteurs(a: Actions) : Ecran(a) {
 
     override fun dessiner() = with(ui) {
         corps.removeAllViews()
-        note("Moteur arrêté : écoute le claquement. $PAS_ESSAYE")
+        note("Moteur arrêté : écoute le claquement.")
         val t = Direct.test
         val n = numero()
         if (t != null && n != null) {

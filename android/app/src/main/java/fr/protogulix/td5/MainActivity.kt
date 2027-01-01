@@ -812,7 +812,7 @@ class MainActivity : Activity(), Actions {
         if (!liaisonPrete()) return
         confirmer(
             if (simule) "Commander l'injecteur $n (simulé) ?" else "Commander l'injecteur $n ?",
-            "Une seule impulsion. Moteur arrêté, contact mis. Jamais essayé sur la voiture.",
+            "Une seule impulsion. Moteur arrêté, contact mis.",
             "Envoyer",
         ) {
             JournalApp.geste("Confirmer l'impulsion sur l'injecteur $n")
