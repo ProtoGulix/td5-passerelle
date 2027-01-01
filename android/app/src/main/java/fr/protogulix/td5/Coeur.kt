@@ -63,4 +63,6 @@ abstract class Retour {
     open fun memoire(octets: ByteArray) = Unit
     abstract fun trace(tMs: Long, sens: String, hex: String, etiquette: String, code: String)
     abstract fun continuer(): Boolean
+    /** Doigt posé sur « Maintenir ». */
+    open fun appuye(): Boolean = false
 }

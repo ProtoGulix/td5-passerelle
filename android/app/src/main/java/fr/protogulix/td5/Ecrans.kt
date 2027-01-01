@@ -47,8 +47,10 @@ interface Actions {
     val organe: Organe
     /** Demande confirmation, puis ouvre l'écran de test. */
     fun testerOrgane(o: Organe)
-    /** Commande tant que [relacherOrgane] n'est pas appelé ; `false` si rien n'est lancé. */
-    fun maintenirOrgane(id: Int): Boolean
+    /** Ouvre la session d'avance ; `false` si rien n'est lancé. */
+    fun preparerOrgane(): Boolean
+    /** Le doigt est posé : commande jusqu'à [relacherOrgane]. */
+    fun maintenirOrgane()
     fun relacherOrgane()
     /** Demande confirmation, puis envoie une impulsion. */
     fun impulsionInjecteur(n: Int)

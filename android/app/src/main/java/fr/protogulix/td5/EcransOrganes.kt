@@ -30,7 +30,7 @@ private const val A_VERIFIER = "État à vérifier"
 private val CARBURANT = listOf(
     Organe(0xA1, "pompe", "Pompe à carburant", "Relais de pompe", "Active", "Repos", "la pompe", "La pompe a tourné ?"),
     Organe(0xB3, "relais_prechauffage", "Préchauffage", "Relais des bougies", "Actif", "Repos", "le préchauffage", "Le relais a claqué ?"),
-    Organe(0xAB, "voyant_prechauffage", "Voyant préchauffage", A_VERIFIER, "Allumé", "Éteint", "le voyant de préchauffage", "Le voyant s'est allumé ?", essaye = false),
+    Organe(0xAB, "voyant_prechauffage", "Voyant préchauffage", A_VERIFIER, "Allumé", "Éteint", "le voyant de préchauffage", "Le voyant s'est allumé ?"),
 )
 private val FROID = listOf(
     Organe(0xA4, "ventilateur", "Ventilateur", A_VERIFIER, "Actif", "Repos", "le ventilateur", "Le ventilateur a tourné ?"),
@@ -155,7 +155,9 @@ class EcranOrgane(a: Actions) : Ecran(a) {
     override val retour = true
 
     private var doigt = false
-    /** Un test a été demandé : sans issue, c'est que la liaison n'a pas pris. */
+    /** La session est à ouvrir, dès que la liaison est libre. */
+    private var aPreparer = false
+    /** Une session a été demandée : sans issue, c'est qu'elle n'a pas pris. */
     private var tente = false
 
     private val non = ui.bouton("Non", R.drawable.ic_ko) { repondre(false) }
@@ -170,11 +172,16 @@ class EcranOrgane(a: Actions) : Ecran(a) {
             setOnTouchListener { vue, e ->
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
+                        if (!a.enEssai() && !aPreparer) {
+                            aPreparer = true
+                            a.actualiser()
+                            return@setOnTouchListener true
+                        }
                         // Un doigt qui glisse ne doit pas être pris pour un balayage.
                         vue.parent.requestDisallowInterceptTouchEvent(true)
-                        if (a.libre()) {
+                        if (pret()) {
                             doigt = true
-                            tente = a.maintenirOrgane(a.organe.id)
+                            a.maintenirOrgane()
                             a.actualiser()
                         }
                     }
@@ -196,14 +203,19 @@ class EcranOrgane(a: Actions) : Ecran(a) {
 
     /** À l'arrivée sur l'écran. */
     fun ouvrir() {
+        aPreparer = true
         tente = false
         doigt = false
     }
 
     private fun repondre(reponse: Boolean) {
         noter(a.organe.nom, reponse)
+        aPreparer = true
         a.actualiser()
     }
+
+    /** Session ouverte, en attente du doigt. */
+    private fun pret() = a.enEssai() && Direct.test?.let { it.id == cle() && it.verdict == "pret" } == true
 
     private fun question() = !a.enEssai() && Direct.constate == null &&
         Direct.test?.let { it.id == cle() && partie(it) } == true
@@ -214,19 +226,32 @@ class EcranOrgane(a: Actions) : Ecran(a) {
         val t = Direct.test?.takeIf { it.id == cle() }
         val detail = when {
             a.enEssai() && t?.verdict == "tenu" -> "Commandé · ${t.ms / 1000} s"
+            pret() -> "Prêt"
             a.enEssai() -> "Connexion…"
             else -> "Commande au doigt"
         }
-        return Bandeau(a.organe.nom, detail, if (a.enEssai()) Teinte.ATTENTION else Teinte.SOMBRE)
+        val couleur = when {
+            pret() -> Teinte.BON
+            a.enEssai() -> Teinte.ATTENTION
+            else -> Teinte.SOMBRE
+        }
+        return Bandeau(a.organe.nom, detail, couleur)
     }
 
     override fun commandes() {
+        // La lecture en direct de l'écran précédent doit d'abord rendre la liaison.
+        if (aPreparer && a.libre()) {
+            aPreparer = false
+            tente = a.preparerOrgane()
+        }
         val q = question()
         non.visible(q)
         oui.visible(q)
+        // Après un test ou un échec, « Réessayer » rouvre la session.
+        val fini = !a.enEssai() && !aPreparer && !q
         maintenir.visibility = if (q) View.GONE else View.VISIBLE
-        val pret = a.libre() || doigt
-        maintenir.alpha = if (pret) 1f else 0.4f
+        maintenir.text = if (fini) "Réessayer" else "Maintenir"
+        maintenir.alpha = if (pret() || doigt || fini) 1f else 0.4f
     }
 
     override fun empreinte(): Any = listOf(Direct.version, a.enEssai(), Trajet.actif, a.organe, tente)
@@ -238,15 +263,15 @@ class EcranOrgane(a: Actions) : Ecran(a) {
         when {
             a.enEssai() && t?.verdict == "tenu" ->
                 issue(ui, corps, "Commandé", "${t.ms / 1000} s sur ${dureeMax(o.id)}", "Lâche pour arrêter.")
-            a.enEssai() -> issue(ui, corps, "Connexion", "Reste appuyé", "La liaison s'ouvre d'abord.")
-            Direct.constate != null -> issue(ui, corps, "Noté", "Dans le journal")
-            t != null -> raconter(ui, corps, t, o.question)
-            tente -> issue(ui, corps, "Impossible", "Rien n'a été envoyé", "Voir le journal.")
-            else -> issue(
-                ui, corps, "Commande au doigt", "Reste appuyé et écoute.",
+            pret() -> issue(
+                ui, corps, "Prêt", "Reste appuyé et écoute.",
                 "${o.sujet.replaceFirstChar { it.uppercase() }} s'arrête quand tu lâches, ou si tu quittes l'écran.",
                 "Arrêt forcé après ${dureeMax(o.id)} s.",
             )
+            a.enEssai() -> issue(ui, corps, "Connexion", "Patiente", "La liaison s'ouvre.")
+            Direct.constate != null -> issue(ui, corps, "Noté", "Dans le journal")
+            t != null && t.verdict != "pret" -> raconter(ui, corps, t, o.question)
+            tente -> issue(ui, corps, "Impossible", "Rien n'a été envoyé", "Voir le journal.")
         }
         if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
     }

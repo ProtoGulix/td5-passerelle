@@ -263,8 +263,9 @@ fn arrete<P: PortK, S: Sortie>(
     }
 }
 
-/// Renvoie `30 id FF` tant que le doigt est posé ([`Sortie::continuer`]), au plus
-/// `max`, moteur arrêté vérifié à chaque tour. Issue remise par
+/// Session ouverte d'avance (l'ouverture peut demander plusieurs secondes) : signale
+/// `pret`, la garde en vie, puis renvoie `30 id FF` tant que le doigt est posé
+/// ([`Sortie::appuye`]), au plus `max`, moteur arrêté vérifié à chaque tour. Issue remise par
 /// `test⇥id⇥verdict⇥motif⇥ms`, verdict `tenu` (en cours), `fini`, `limite`,
 /// `moteur`, `refuse`, `impossible` (rien envoyé) ou `incertain`.
 pub(crate) fn maintenir<P: PortK, S: Sortie>(
@@ -278,9 +279,30 @@ pub(crate) fn maintenir<P: PortK, S: Sortie>(
         sortie.tableau(&format!("test\t{id:02X}\t{verdict}\t{motif}\t{ms}"));
     };
     let mut debut: Option<Instant> = None;
+    let mut pret = false;
+    let mut silences = 0;
     let (verdict, motif) = loop {
         if !sortie.continuer() {
             break ("fini", String::new());
+        }
+        if !sortie.appuye() {
+            if debut.is_some() {
+                break ("fini", String::new());
+            }
+            // En attente du doigt : une lecture garde la session ouverte.
+            match regime(session, tampon, sortie) {
+                Some(_) => silences = 0,
+                None => silences += 1,
+            }
+            if silences >= MAX_ERREURS {
+                break ("impossible", "Liaison perdue".into());
+            }
+            if !pret {
+                issue(sortie, "pret", "", 0);
+                pret = true;
+            }
+            session.ligne.port.attendre_ms(PAUSE_ENTRE_LECTURES_MS);
+            continue;
         }
         if debut.is_some_and(|d| d.elapsed() >= max) {
             break ("limite", String::new());
@@ -291,6 +313,9 @@ pub(crate) fn maintenir<P: PortK, S: Sortie>(
         // Le doigt a pu se lever pendant la lecture du régime.
         if !sortie.continuer() {
             break ("fini", String::new());
+        }
+        if !sortie.appuye() {
+            continue;
         }
         let reponse = session.commander_organe(id);
         tampon.vider(sortie);
@@ -305,12 +330,10 @@ pub(crate) fn maintenir<P: PortK, S: Sortie>(
         issue(sortie, "tenu", "", d.elapsed().as_millis());
         session.ligne.port.attendre_ms(PAUSE_MAINTIEN_MS);
     };
-    // Lâché avant le premier envoi : rien n'est parti.
-    let (verdict, motif) = if debut.is_none() && verdict == "fini" {
-        ("impossible", "Lâché avant l'envoi".to_string())
-    } else {
-        (verdict, motif)
-    };
+    // Écran quitté sans avoir appuyé : rien à dire.
+    if debut.is_none() && verdict == "fini" {
+        return false;
+    }
     let ms = debut.map_or(0, |d| d.elapsed().as_millis());
     sortie.ligne(&format!("Test d'organe {id:02X} : {verdict} {motif} ({ms} ms)"));
     issue(sortie, verdict, &motif, ms);
@@ -460,6 +483,8 @@ mod tests {
         envois: Vec<String>,
         /// Arrêt demandé après ce nombre de tableaux.
         arret_apres: Option<usize>,
+        /// Réponses successives de `appuye`.
+        doigt: Option<Vec<bool>>,
         arret: bool,
     }
 
@@ -481,6 +506,13 @@ mod tests {
         }
         fn progres(&mut self, _: usize, _: usize) {}
         fn memoire(&mut self, _: &[u8]) {}
+        fn appuye(&mut self) -> bool {
+            match &mut self.doigt {
+                Some(d) if !d.is_empty() => d.remove(0),
+                Some(_) => false,
+                None => true,
+            }
+        }
         fn continuer(&mut self) -> bool {
             !self.arret && self.arret_apres.is_none_or(|n| self.tableaux.len() < n)
         }
@@ -561,6 +593,19 @@ mod tests {
         let mut r = Recueil::default();
         assert!(!lancer(Rejeu::atelier(0, false), Mode::Maintien(0xA0), &mut r));
         assert_eq!(commandes(&r), 0);
+    }
+
+    #[test]
+    fn maintien_attend_le_doigt() {
+        // Deux tours d'attente, puis l'appui, puis le doigt levé.
+        let mut r = Recueil {
+            doigt: Some(vec![false, false, true, true, true, true, false]),
+            ..Recueil::default()
+        };
+        assert!(lancer(Rejeu::atelier(0, false), Mode::Maintien(0xA4), &mut r));
+        assert_eq!(commandes(&r), 2);
+        assert!(r.tableaux[0].starts_with("test\tA4\tpret\t"));
+        assert!(r.tableaux.last().unwrap().starts_with("test\tA4\tfini\t"));
     }
 
     #[test]

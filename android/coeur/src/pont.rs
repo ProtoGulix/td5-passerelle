@@ -191,6 +191,14 @@ impl Sortie for SortieJava<'_, '_> {
         });
     }
 
+    fn appuye(&mut self) -> bool {
+        self.env
+            .borrow_mut()
+            .call_method(self.objet, "appuye", "()Z", &[])
+            .and_then(|v| v.z())
+            .unwrap_or(false)
+    }
+
     fn continuer(&mut self) -> bool {
         self.env
             .borrow_mut()

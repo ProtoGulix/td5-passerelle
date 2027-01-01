@@ -87,6 +87,7 @@ class MainActivity : Activity(), Actions {
     private var enregistrerEnsuite = false
 
     private val arret = AtomicBoolean(false)
+    private val appui = AtomicBoolean(false)
     private var enCours = false
     /** Mode de l'essai en cours, pour arrêter les lectures en direct avec leur écran. */
     private var modeEnCours = -1
@@ -797,16 +798,19 @@ class MainActivity : Activity(), Actions {
         }
     }
 
-    override fun maintenirOrgane(id: Int): Boolean {
+    override fun preparerOrgane(): Boolean {
         if (enCours || Trajet.actif || !liaisonPrete()) return false
-        JournalApp.geste("Maintenir ${organe.sujet}")
-        lancer(Coeur.MAINTIEN + id)
+        appui.set(false)
+        lancer(Coeur.MAINTIEN + organe.id)
         return true
     }
 
-    override fun relacherOrgane() {
-        if (enCours && modeEnCours in Coeur.MAINTIEN until Coeur.INJECTEUR) arret.set(true)
+    override fun maintenirOrgane() {
+        JournalApp.geste("Maintenir ${organe.sujet}")
+        appui.set(true)
     }
+
+    override fun relacherOrgane() = appui.set(false)
 
     override fun impulsionInjecteur(n: Int) {
         if (enCours || Trajet.actif) return
@@ -1036,6 +1040,7 @@ class MainActivity : Activity(), Actions {
                 }
 
                 override fun continuer() = !arret.get()
+                override fun appuye() = appui.get()
             }
             val reussi = Coeur.executer(mode, port, cles, retour)
             if (mode == Coeur.COMPATIBILITE) {

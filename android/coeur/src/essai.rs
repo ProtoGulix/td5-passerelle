@@ -121,6 +121,10 @@ pub trait Sortie {
     /// Mémoire lue en entier. Elle contient le VIN et le codage antidémarrage.
     fn memoire(&mut self, octets: &[u8]);
     fn continuer(&mut self) -> bool;
+    /// Doigt posé sur « Maintenir » ([`Mode::Maintien`]).
+    fn appuye(&mut self) -> bool {
+        true
+    }
 }
 
 #[derive(Clone, Default)]

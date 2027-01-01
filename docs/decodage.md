@@ -295,7 +295,7 @@ Unités des axes, d'après l'entrée : régime en tr/min, vitesse en km/h, temp�
 
 Programme (`0x12676C`).
 
-**Constaté sur véhicule** (01/01/2027, application 0.11.0) : voyant moteur (`A2`), pompe (`A1`), préchauffage (`B3`), clim (`A3`) et ventilateur (`A4`), effet constaté par le conducteur. Injecteurs (`31 C2`) : on les entend claquer ; l'ordre n → cylindre reste à vérifier. Compte-tours (`30 B7`) : non testé.
+**Constaté sur véhicule** (01/01/2027, application 0.11.0) : voyant moteur (`A2`), pompe (`A1`), voyant de préchauffage (`AB`), préchauffage (`B3`), clim (`A3`) et ventilateur (`A4`), effet constaté par le conducteur. Injecteurs (`31 C2`) : on les entend claquer ; l'ordre n → cylindre reste à vérifier. Compte-tours (`30 B7`) : non testé.
 
 L'application (0.11.x) permet `30` sur `A1`-`A4`, `AB`, `B3`, `B7` et `31 C2`, moteur arrêté, après confirmation ([sécurité](securite.md#écriture-autorisée)) ; elle renvoie la trame environ toutes les 0,2 à 0,3 s tant que le doigt reste posé.
 
