@@ -272,6 +272,20 @@ Deux éléments distincts, tous deux en lecture par `21` :
 
 Le dialogue s'appuie sur un second secteur de flash à `0x13B000`, même mécanique que le VIN mais enregistrements de 20 octets sur 200 emplacements (`0x1169E0`-`0x116B12`) : une mémoire à part, probablement les données partagées avec le boîtier d'alarme. Leur contenu n'a pas été regardé plus avant (hors du périmètre demandé).
 
+### Structure des deux mémoires
+
+Même mécanique pour les deux (`0x115444`/`0x1154BC`/`0x1155AC` pour le VIN, `0x1169FC`/`0x116A88`/`0x116B0E` pour l'antidémarrage) : une liste circulaire en flash, chaque écriture ajoute un nouvel enregistrement (jamais de ré-écriture sur place), le programme trouve le dernier valide en cherchant le premier `0xFF`.
+
+| | VIN (`0x13A000`) | Antidémarrage (`0x13B000`) |
+| --- | --- | --- |
+| Taille d'un enregistrement | 46 octets | 20 octets |
+| Emplacements | 80 | 200 |
+| Lu/écrit par | `21`/`3B` `87` | `21`/`3B` `8A` |
+
+Un enregistrement est exactement la donnée envoyée par `3B 87`/`3B 8A` (sans l'en-tête de trame) ; rien d'autre n'a été regardé dans l'enregistrement de l'antidémarrage (hors périmètre, pour ne pas s'approcher d'une routine d'apprentissage).
+
+Une lecture directe par le service `23` (déjà documenté plus haut) atteindrait ces deux zones comme le reste de `0x110000`-`0x13FFFE` : `23 13 A0 00` pour le VIN, `23 13 B0 00` pour l'antidémarrage, longueur selon le nombre d'octets voulus. Non essayé.
+
 ## Tables restantes, lues pour comprendre sans certitude
 
 Les 5 dernières tables sans rôle confirmé, devinées par leurs entrées et leur emplacement dans le code (**probable seulement**, non vérifié à la voiture ni par une source externe) :
