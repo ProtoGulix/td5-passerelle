@@ -12,7 +12,7 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 
 ### Ajouté
 
-- Application Android : écrans « Options et contacteurs » (`21 20`, `21 1E` en direct) et « Air du moteur » (mesuré, attendu, écart), en lecture seule, et « Test compte-tours » (`30 B7 FF`), première commande d'actionneur : moteur arrêté, confirmation à chaque envoi. Décodage et garde-fous dans le cœur Rust. Essayé en simulé seulement.
+- Application Android 0.9.0 : écrans « Options et contacteurs » (`21 20`, `21 1E` en direct) et « Air du moteur » (mesuré, attendu, écart), en lecture seule, et « Test compte-tours » (`30 B7 FF`), première commande d'actionneur : moteur arrêté, confirmation à chaque envoi. Décodage et garde-fous dans le cœur Rust. Essayé en simulé seulement.
 - Application Android : « Série de tests », ouverte depuis Connexion. Étapes guidées (frein, embrayage, accélérateur, ralenti…) ; à chacune, les 38 identifiants du service 21 sont lus (`02 21 xx`, lecture seule) ; un refus n'arrête rien, les réponses sont gardées si la liaison tombe, et le rapport ne liste que ce qui change. Jamais essayée sur véhicule.
 - Application Android : « Tester le câble » devient « Connexion », avec une étape « Options du calculateur » (`02 21 20`, lecture seule) notée en octets bruts à l'écran, au journal et au rapport, fermeture de session après une pause ; le codage des injecteurs (`02 21 3D`) y est noté aussi, brut. Décodage inconnu, jamais essayé sur véhicule.
 - Application Android : effacement des défauts, la première écriture. Confirmation, moteur arrêté, liste gardée dans le journal avant l'envoi, chaque étape notée, relecture après. Validé sur un NNN (0.8.1).
