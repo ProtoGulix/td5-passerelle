@@ -137,7 +137,7 @@ object SerieTests {
                 i !in finies -> "INCOMPLÈTE, ${valeurs.size} lectures"
                 else -> "${valeurs.size} lectures"
             }
-            t.append("\n### ${i + 1}. ${e.titre} ($etat)\n")
+            t.append("\n#### ${i + 1}. ${e.titre} ($etat)\n")
             if (valeurs == null || i in passees) return@forEachIndexed
             if (i == reference) {
                 valeurs.forEach { (id, v) -> t.append("21 $id : $v\n") }

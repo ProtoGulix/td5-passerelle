@@ -12,6 +12,7 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 
 ### Ajouté
 
+- Application Android 0.12.0 : rapport de problème au format 1, figé ([docs/rapport.md](docs/rapport.md)) : contexte, 200 dernières actions, valeurs du cœur, 300 dernières trames. Les traces `.jsonl` n'y sont plus jointes. Pas essayée sur véhicule.
 - Application Android 0.9.0 : écrans « Options et contacteurs » (`21 20`, `21 1E` en direct) et « Air du moteur » (mesuré, attendu, écart), en lecture seule, et « Test compte-tours » (`30 B7 FF`), première commande d'actionneur : moteur arrêté, confirmation à chaque envoi. Décodage et garde-fous dans le cœur Rust. Essayé en simulé seulement.
 - Application Android : « Série de tests », ouverte depuis Connexion. Étapes guidées (frein, embrayage, accélérateur, ralenti…) ; à chacune, les 38 identifiants du service 21 sont lus (`02 21 xx`, lecture seule) ; un refus n'arrête rien, les réponses sont gardées si la liaison tombe, et le rapport ne liste que ce qui change. Jamais essayée sur véhicule.
 - Application Android : « Tester le câble » devient « Connexion », avec une étape « Options du calculateur » (`02 21 20`, lecture seule) notée en octets bruts à l'écran, au journal et au rapport, fermeture de session après une pause ; le codage des injecteurs (`02 21 3D`) y est noté aussi, brut. Décodage inconnu, jamais essayé sur véhicule.
