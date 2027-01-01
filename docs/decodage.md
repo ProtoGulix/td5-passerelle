@@ -129,11 +129,11 @@ Le programme recopie des entrées anti-rebond dans `0x0C38`-`0x0C39` ; les noms 
 | 0.0 | Second contact de frein | probable : entrée `$FA11` bit 2, lue avec le frein par la logique du régulateur (`0x113666`) ; inchangée pédale enfoncée sur un Defender sans régulateur, sans doute non câblée |
 | 0.1 | Embrayage (0 = enfoncé) | confirmé sur véhicule |
 | 0.2, 0.3, 0.4 | Régulateur : marche, réglage, reprise | confirmé : ce sont les entrées du bit 28 de `21 20` |
-| 1.1 | Contact | probable |
-| 1.2 | Demande de ventilateur de clim | probable |
+| 1.1 | Contact | confirmé : entrée `$FA11` bit 0, qui conditionne une grande partie du programme ; à 1 sur véhicule contact mis |
+| 1.2 | Demande de ventilateur de clim | probable : se combine à deux seuils de température (`0x123606`) pour commander `0x0F51` bit 1 (`0x11F1DE`) |
 | 1.3 | Interrupteur de clim | confirmé : entrée du bit 16 |
 | 1.5 | Liaison antidémarrage | probable : change sans action sur une commande |
-| 1.6 | Boîte de transfert en gamme courte | probable |
+| 1.6 | Boîte de transfert en gamme courte | probable : à 1, le programme ne détecte plus le rapport engagé (`0x11F264`) |
 | 1.7 | Frein (0 = enfoncé) | confirmé sur véhicule |
 | 1.0, 1.4 | — | inconnu |
 
@@ -169,6 +169,43 @@ Seuils et bits confirmés à l'émulateur, libellés concordants avec [donnees/d
 
 Contrepartie présente de `19-8` (`0x1109C6` lève les deux ensemble quand la puce CAN ne devient pas prête). Levé seul (`0x1109FC`) quand le test mémoire de la puce échoue (`0x110B16`), ce qui arrive aussi quand il n'y en a pas : c'est le même test que le bit 0 de `21 20`. Rejoué à l'émulateur. Sur un calculateur sans CAN, `24-8` revient donc à chaque remise sous tension : **sans conséquence** (probable), et l'effacer ne le fait pas disparaître durablement.
 
+## `21 43` : tensions brutes des capteurs
+
+16 mots (`0x0680`), un par voie, 0 à 1023 pour 0 à 5 V à l'entrée du convertisseur (échelle probable). Voie n aux octets 2n et 2n+1. La routine `0x1105D6` les compare à des seuils de la carto et lève les défauts des octets 1 à 6 : l'ordre des voies colle bit pour bit à [donnees/defauts-td5.csv](donnees/defauts-td5.csv).
+
+| Voie | Signal | Voie | Signal |
+| --- | --- | --- | --- |
+| 0 | Température d'air d'admission | 8 | Diagnostic volet EGR |
+| 1 | Température de carburant | 9 | Diagnostic wastegate |
+| 2 | Température de liquide | 10 | Diagnostic dépression EGR |
+| 3 | Tension batterie | 11 | Diagnostic jauge de température |
+| 4 | Référence des capteurs | 12 | Pédale, piste 1 |
+| 5 | Température d'air extérieur | 13 | Pédale, piste 2 |
+| 6 | Alimentation de la pédale | 14 | Débitmètre |
+| 7 | Pression atmosphérique | 15 | Pression de collecteur |
+
+* Voie c de 0 à 7 : défaut `02-(c+1)` (trop haut) ou `06-(c+1)` présent, `04-(c+1)` (trop bas) ; voies 8 à 15 : octets `01`, `03`, `05`. Hors plage = défaut immédiat dans l'octet présent, mémorisé après un anti-rebond (a5+`0x1E`, `0x20`, `0x22`).
+* Réglages : seuils bas a5+`0x64E`, hauts a5+`0x66E`, conversion `brut × a5+0x68E / a5+0x6AE + a5+0x6CE`. Un seuil haut ≥ 1023 ou un seuil bas ≤ 0 désactive la surveillance de la voie par cette routine, ce que fait la carto pour la plupart des voies.
+* Lecture jamais faite sur véhicule, absente de la liste blanche ; ses droits d'accès diffèrent des autres (`04`).
+
+## Rapport engagé
+
+`0x11F24A` compare `vitesse × 100000 / régime` à six valeurs (a5+`0x720`), tolérance a5+`0x512` / `0x514`. Rien si l'entrée de gamme de transfert (`0x09A7` bit 4) est au repos.
+
+## Commandes `31` restantes
+
+Lu dans le programme (probable), aucune n'a été envoyée. **Plusieurs écrivent la mémoire du calculateur.**
+
+| Routine | Rôle |
+| --- | --- |
+| `00`, `01` | Copient du code en mémoire vive et l'exécutent : effacement ou programmation de la flash |
+| `E0`, `E1`, `E6` | Liées au même chargement |
+| `C8` | Moteur arrêté : somme des mots de `0x110000` à `0x13FFFF`, attendue `0xAA55` |
+| `C9`, `D6`, `E2` | Rechargement ou remise à zéro : `C9` recharge les valeurs apprises depuis la table `0x127488`, `D6` recharge la carto |
+| `CC`, `CD`, `D2`, `D4`, `D9`, `DA` | Lecture et écriture de mots de mémoire non volatile par adresse (0 à 255) |
+| `DC` | Écrit deux valeurs internes (`0x0648`, `0x064A`), rôle inconnu |
+| `C0`, `D0`, `D1`, `D7` | Antidémarrage, non étudiées |
+
 ## Test du compte-tours
 
 Lu dans le programme et rejoué à l'émulateur. Implémenté dans l'application (moteur arrêté, confirmation), **jamais envoyé à un véhicule** par ce projet. La trame et sa réponse `02 70 B7 29` figurent dans un [relevé sur MSB](https://github.com/EA2EGA/Ekaitza_Itzali/tree/master/Sniffing).
@@ -201,7 +238,10 @@ Octet 0 = premier octet de données. « Calculé » : établi par la formule ou 
 | `21 46` | Période d'un signal à impulsions (bit 1 de `21 20`, SLABS) | probable |
 | `21 61` | Résultat de la vérification lancée par `31 02` | probable |
 | `21 0E`, `33`, `3E`, `44` | Chaînes d'identification du programme et de la carto | calculé (adresses en mémoire programme) |
-| `21 18`, `1F`, `24`, `39`, `43` | États internes ; `18` et `24` touchent sans doute à l'antidémarrage, non étudiés | inconnu |
+| `21 43` | 16 tensions analogiques brutes, 10 bits (détail ci-dessous) | calculé, concordant avec la table des défauts |
+| `21 1F` | Octet d'états internes, puis position en degrés vilebrequin (modulo 720°) | probable |
+| `21 39` | Bits d'états moteur internes | inconnu |
+| `21 18`, `24` | Machines à états, sans doute antidémarrage, non étudiées | inconnu |
 
 ## Autres services acceptés par le programme
 
@@ -231,7 +271,7 @@ Lu dans le programme, **jamais envoyé à un véhicule et absent de la liste bla
 | `DE` + 4 octets | Deux valeurs de 0 à 10 000 (`7FFF` : valeur de la carto), relues par `21 3C` | | rôle inconnu |
 | `02` | Vérification interne, résultat en `21 61` | | probable |
 | `00 08`, `01 08`, `E0`, `E1`, `E6` | Effacement et écriture du flash | session de reprogrammation | non détaillé |
-| autres (`04`, `C0`, `C3`, `C8`-`DC`, `E2`, `E3`) | Essais et réglages non identifiés ; `C0` et `D7` touchent à l'antidémarrage | | inconnu |
+| autres | Voir « Commandes `31` restantes » plus bas | | |
 
 L'écriture des « options montées » n'apparaît sous aucun nom. Les bits de `21 20` fixés par la carto ne changent qu'avec elle.
 
