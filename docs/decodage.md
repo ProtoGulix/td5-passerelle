@@ -150,6 +150,33 @@ Trois entrées, chacune vue active à l'état bas, après anti-rebond : marche (
 * **Octet 26 (régulateur)**, mot `0x0C35` : 26-1 vitesse absente, 26-2 défaut système, 26-3 accélération, 26-7 et 26-8 boutons (libellés connus, emplacements concordants).
 * **26-4 et 26-6**, non décrits ailleurs (probable) : régime hors de la plage du régulateur (a5+`0x300`-`0x302`) et vitesse hors de sa plage (a5+`0x312`-`0x314`), `0x11B38E`. À l'arrêt ce sont des états normaux, pas des pannes ; ils ne sont mémorisés que régulateur engagé.
 
+## Air mesuré, air attendu, surveillance EGR
+
+**Air attendu** (`21 1D` @4, `0x11CC8A`), en 0,1 mg par coup : pression collecteur (0,01 kPa) × 1736 / température d'admission (K × 10). C'est la loi des gaz parfaits à 100 % de remplissage pour 498 cm³ : ni table de remplissage, ni correction à ce stade. Vérifié sur trois traces du 31/12 (rapport médian 0,9999, 1 % - 99 % : 0,97 - 1,03).
+
+**Air mesuré** (`21 1D` @2, `0x11A5C8`) : débit du débitmètre (0,1 kg/h) × 33 333 / (régime × 5), plafonné à 3 000 mg. Vérifié sur les mêmes traces. Sur ce véhicule le débitmètre rend environ 4 kg/h figés : 13 à 36 mg mesurés pour 550 à 890 mg attendus. Débitmètre ou son circuit hors service.
+
+**Seuil jugé anormal** (`0x11E22C`-`0x11E39C`) : le programme ne compare pas le mesuré à l'air attendu ci-dessus, mais à une **consigne d'air** (`0x0B52`, issue de cartographies). L'écart mesuré − consigne (`0x0B74`) n'est surveillé que si la consigne est entre a5+`0x498` et a5+`0x49A` (300 à 600 mg) :
+
+| Écart, pendant a5+`0x4A0` (10 s) | Défauts (présent / mémorisé) |
+| --- | --- |
+| sous a5+`0x49C` (−150 mg) | 24-4 / 20-4, « EGR bloquée ouverte » |
+| au-dessus de a5+`0x49E` (+150 mg) | 24-5 / 20-5, « EGR bloquée fermée » |
+
+Seuils et bits confirmés à l'émulateur, libellés concordants avec [donnees/defauts-td5.csv](donnees/defauts-td5.csv). Valeurs de la carto 160 ch étudiée. La surveillance a en plus des conditions d'activation (températures, autres défauts, une entrée non identifiée `0xFA11` bit 5) non détaillées. Aucun autre test de vraisemblance du débitmètre n'a été trouvé parmi les lecteurs de la valeur mesurée (probable) : en dehors de l'EGR, son autre lecteur est la boucle de correction EGR.
+
+## Test du compte-tours
+
+Lu dans le programme et rejoué à l'émulateur ; **jamais envoyé à un véhicule**, absent de la liste blanche.
+
+* Trame : `03 30 B7 xx` + somme (`E9` pour `FF`).
+* `FF` : sortie forcée à 3 000 tr/min, soit 100 Hz avec 20 impulsions par 600 tr (2 par tour). `F0` : sortie forcée à 0. `00` : rend la main au calculateur.
+* Durée : environ **0,5 s** (50 pas d'environ 10 ms, a5+`0x54C`), puis relâchement automatique. Renvoyer la trame relance la temporisation. Une demande de session ou d'accès l'interrompt.
+* Conditions : aucun contrôle du régime dans ce chemin, donc accepté moteur tournant ou arrêté. La session doit avoir passé l'accès sécurisé (probable).
+* Refus : identifiant ou état inconnu, probablement `7F 30 10`. Hors de la bonne session, la commande n'est pas exécutée.
+
+Un tachymètre à aiguille n'a pas forcément le temps de monter en 0,5 s : c'est à un multimètre en fréquence, sur la broche 19, que la mesure est fiable.
+
 ## Autres identifiants du service 21
 
 Octet 0 = premier octet de données. « Calculé » : établi par la formule ou la copie lue dans le programme ; « publié » : [référence Td5-Diagnostic-App](https://github.com/SimonRafferty/Td5-Diagnostic-App/blob/main/TD5_PROTOCOL_REFERENCE.md) ou [donnees/mesures-td5.csv](donnees/mesures-td5.csv).
@@ -188,7 +215,7 @@ Lu dans le programme, **jamais envoyé à un véhicule et absent de la liste bla
 | `23`, `3D`, `2C` | Lecture, écriture, définition d'identifiants en mémoire |
 | `34`, `36`, `37`, `A0` | Reprogrammation (session dédiée) |
 
-**`30 xx`** (noms publiés : [Ekaitza_Itzali](https://github.com/EA2EGA/Ekaitza_Itzali), [discovery2-diag](https://github.com/Leijoma/discovery2-diag)) : `A1` pompe, `A2` voyant MIL, `A3` compresseur de clim, `A4` ventilateur, `B3` préchauffage, `B7` compte-tours (vérifié : le programme envoie alors 3 000 tr/min), `BA` jauge de température, `BD` volet EGR, `BE` wastegate. `C1` : type de pédale. Non nommés : `A0`, `A5`, `AB`, `AC`, `AE`, `B4`, `B9`, `BB`, `BC`, `BF`, `C0`.
+**`30 xx`** (noms publiés : [Ekaitza_Itzali](https://github.com/EA2EGA/Ekaitza_Itzali), [discovery2-diag](https://github.com/Leijoma/discovery2-diag)) : `A1` pompe, `A2` voyant MIL, `A3` compresseur de clim, `A4` ventilateur, `B3` préchauffage, `B7` compte-tours (détail plus haut), `BA` jauge de température, `BD` volet EGR, `BE` wastegate. `C1` : type de pédale. Non nommés : `A0`, `A5`, `AB`, `AC`, `AE`, `B4`, `B9`, `BB`, `BC`, `BF`, `C0`.
 
 **`31 xx`** (table `0x125B64`) :
 
@@ -213,6 +240,7 @@ Le calculateur reçoit et rend des **nombres** (`31 DF`, `21 3D`) : la conversio
 * La polarité et le comportement de chaque contacteur (`21 1E`, `1F`, `39`) : série de tests.
 * Que les bits 16, 27, 28 de `21 20` passent à 1 en actionnant clim, embrayage, régulateur après une mise du contact.
 * Les sorties `21 36` moteur tournant.
+* La fréquence réelle en broche 19 pendant un test compte-tours (commande non implémentée).
 * La cause réelle de 14-3 / 14-4 (câblage, instrument) : mesure sur le circuit.
 
 Étapes utiles de la série : Repos ×2, Frein, Embrayage, Accélérateur, Ralenti ; Climatisation et Régulateur si montés. Les autres sont facultatives.
