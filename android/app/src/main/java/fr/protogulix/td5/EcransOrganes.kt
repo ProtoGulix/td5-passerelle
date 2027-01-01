@@ -21,14 +21,16 @@ data class Organe(
     /** « la pompe », pour les phrases. */
     val sujet: String,
     val question: String,
+    /** A déjà réagi sur la voiture (01/01/2027). */
+    val essaye: Boolean = true,
 )
 
-private const val A_VERIFIER = "À vérifier"
+private const val A_VERIFIER = "État à vérifier"
 
 private val CARBURANT = listOf(
     Organe(0xA1, "pompe", "Pompe à carburant", "Relais de pompe", "Active", "Repos", "la pompe", "La pompe a tourné ?"),
     Organe(0xB3, "relais_prechauffage", "Préchauffage", "Relais des bougies", "Actif", "Repos", "le préchauffage", "Le relais a claqué ?"),
-    Organe(0xAB, "voyant_prechauffage", "Voyant préchauffage", A_VERIFIER, "Allumé", "Éteint", "le voyant de préchauffage", "Le voyant s'est allumé ?"),
+    Organe(0xAB, "voyant_prechauffage", "Voyant préchauffage", A_VERIFIER, "Allumé", "Éteint", "le voyant de préchauffage", "Le voyant s'est allumé ?", essaye = false),
 )
 private val FROID = listOf(
     Organe(0xA4, "ventilateur", "Ventilateur", A_VERIFIER, "Actif", "Repos", "le ventilateur", "Le ventilateur a tourné ?"),
@@ -41,7 +43,7 @@ val ORGANES = CARBURANT + FROID + VOYANT
 /** Durée maximale d'un maintien, affichée ; le cœur l'impose (secondes). */
 fun dureeMax(id: Int) = if (id == 0xB3) 5 else 10
 
-private const val PAS_ESSAYE = "Jamais essayé sur la voiture."
+private const val PAS_ESSAYE = "Pas encore confirmé sur la voiture."
 
 private fun Actions.libre() = !enEssai() && !Trajet.actif
 
@@ -116,7 +118,7 @@ class EcranOrganes(a: Actions) : Ecran(a) {
             null -> "—"
         }
         ligneOrgane(null, "Relais principal", "Lecture seule", etat, relais == true, ligne())
-        note("Test : moteur arrêté, contact mis. $PAS_ESSAYE")
+        note("Test : moteur arrêté, contact mis.")
     }
 }
 

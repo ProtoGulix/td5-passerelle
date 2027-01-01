@@ -785,7 +785,8 @@ class MainActivity : Activity(), Actions {
         if (!liaisonPrete()) return
         confirmer(
             if (simule) "Commander ${o.sujet} (simulé) ?" else "Commander ${o.sujet} ?",
-            "Tient tant que tu appuies. Moteur arrêté, contact mis. Jamais essayé sur la voiture.",
+            "Tient tant que tu appuies. Moteur arrêté, contact mis." +
+                if (o.essaye) "" else " Jamais essayé sur la voiture.",
             "Continuer",
         ) {
             organe = o
