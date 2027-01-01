@@ -126,15 +126,15 @@ Le programme recopie des entrées anti-rebond dans `0x0C38`-`0x0C39` ; les noms 
 
 | `21 1E` | Nom | État |
 | --- | --- | --- |
-| 0.0 | Second contact de frein | probable |
-| 0.1 | Embrayage (0 = enfoncé) | confirmé : entrée à polarité réglée par la carto, et relevé publié sur Defender 1999 |
+| 0.0 | Second contact de frein | non confirmé : inchangé pédale enfoncée (série du 01/01/2027) |
+| 0.1 | Embrayage (0 = enfoncé) | confirmé sur véhicule |
 | 0.2, 0.3, 0.4 | Régulateur : marche, réglage, reprise | confirmé : ce sont les entrées du bit 28 de `21 20` |
 | 1.1 | Contact | probable |
 | 1.2 | Demande de ventilateur de clim | probable |
 | 1.3 | Interrupteur de clim | confirmé : entrée du bit 16 |
-| 1.5 | Liaison antidémarrage | probable |
+| 1.5 | Liaison antidémarrage | probable : change sans action sur une commande |
 | 1.6 | Boîte de transfert en gamme courte | probable |
-| 1.7 | Frein (0 = enfoncé) | probable (relevé publié) |
+| 1.7 | Frein (0 = enfoncé) | confirmé sur véhicule |
 | 1.0, 1.4 | — | inconnu |
 
 ### Régulateur : ce qui coche le bit 28
@@ -148,7 +148,7 @@ Trois entrées, chacune vue active à l'état bas, après anti-rebond : marche (
 * **Sorties (octets 9, 10, 13, 14 : ventilateur, pompe, compte-tours, boîte / ABS, clim, MIL, préchauffage)** : le mot présent `0x0622` vient directement de la lecture des étages (`0x117E14`), le mot mémorisé `0x0F6A` en est la copie confirmée. **Aucun mot de carto ni bit d'option n'est lu sur ce chemin** (probable : un filtrage ailleurs n'est pas exclu). Mettre une option à zéro ne ferait donc pas taire le défaut.
 * **`0x1267B6`** est le masque de l'effacement des défauts, pas un réglage.
 * **Octet 26 (régulateur)**, mot `0x0C35` : 26-1 vitesse absente, 26-2 défaut système, 26-3 accélération, 26-7 et 26-8 boutons (libellés connus, emplacements concordants).
-* **26-4 et 26-6**, non décrits ailleurs (probable) : régime hors de la plage du régulateur (a5+`0x300`-`0x302`) et vitesse hors de sa plage (a5+`0x312`-`0x314`), `0x11B38E`. À l'arrêt ce sont des états normaux, pas des pannes ; ils ne sont mémorisés que régulateur engagé.
+* **26-4 et 26-6**, non décrits ailleurs (probable) : régime hors de la plage du régulateur (a5+`0x300`-`0x302`) et vitesse hors de sa plage (a5+`0x312`-`0x314`), `0x11B38E`. À l'arrêt ce sont des états normaux, pas des pannes ; ils ne sont mémorisés que régulateur engagé. Sur véhicule, 26-4 disparaît au ralenti et 26-6 reste à l'arrêt.
 
 ## Air mesuré, air attendu, surveillance EGR
 
@@ -235,11 +235,21 @@ L'écriture des « options montées » n'apparaît sous aucun nom. Les bits de `
 
 Le calculateur reçoit et rend des **nombres** (`31 DF`, `21 3D`) : la conversion depuis les 5 caractères gravés est faite par l'outil de diagnostic et n'est donc pas dans le programme (probable). Aucune table publiée vérifiée n'a été trouvée. Des paires (codes lus sur les injecteurs, réponse `21 3D` du même moteur) permettraient de la chercher.
 
+## Ce que la série sur véhicule a confirmé (01/01/2027)
+
+* `21 1E` : frein (1.7) et embrayage (0.1), actifs à 0. Les trois entrées du régulateur à 0 au repos : aucune n'est active en permanence.
+* `21 36` : relais principal (1.0), pompe (1.2, active juste après le contact puis arrêtée), relais de préchauffage (1.6) cohérent moteur froid au ralenti.
+* `21 1B` : deux pistes de pédale en sens opposés, et la demande en millièmes de pour cent.
+* `21 21` : régime moins consigne de ralenti (nul au ralenti, opposé de la consigne moteur arrêté).
+* `21 1C` : débit d'air identique moteur arrêté et au ralenti, débitmètre figé.
+
+Non faits : climatisation, régulateur, 2500 tr/min, test compte-tours.
+
 ## Ce que seule la voiture peut trancher
 
-* La polarité et le comportement de chaque contacteur (`21 1E`, `1F`, `39`) : série de tests.
+* Le comportement de la climatisation, de la gamme courte, de `21 1F` et `21 39`.
 * Que les bits 16, 27, 28 de `21 20` passent à 1 en actionnant clim, embrayage, régulateur après une mise du contact.
-* Les sorties `21 36` moteur tournant.
+* Les autres sorties `21 36` (ventilateur, clim, voyants).
 * La fréquence réelle en broche 19 pendant un test compte-tours (jamais envoyé).
 * La cause réelle de 14-3 / 14-4 (câblage, instrument) : mesure sur le circuit.
 
