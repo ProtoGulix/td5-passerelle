@@ -179,6 +179,55 @@ fn lire_tensions(reponse: &[u8]) -> Option<String> {
     Some(t)
 }
 
+/// `charge`, `n⇥valeur` par injecteur (sans unité établie), puis `compteur⇥secondes`.
+fn lire_charge(temps: &[u8], compteur: &[u8]) -> Option<String> {
+    // `longueur 63 données somme`.
+    let [0x0B, 0x63, d @ .., _] = temps else {
+        return None;
+    };
+    let [0x05, 0x63, a, b, c, e, _] = *compteur else {
+        return None;
+    };
+    if d.len() != 10 {
+        return None;
+    }
+    let mut t = "charge\n".to_string();
+    for (i, mot) in d.chunks_exact(2).enumerate() {
+        let _ = writeln!(t, "{}\t{}", i + 1, u16::from_be_bytes([mot[0], mot[1]]));
+    }
+    let _ = writeln!(t, "compteur\t{}", u32::from_be_bytes([a, b, c, e]));
+    Some(t)
+}
+
+pub(crate) fn charge<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    tampon: &Tampon,
+    sortie: &mut S,
+) -> bool {
+    en_direct(session, tampon, sortie, |session, tampon, sortie| {
+        let temps = session.lire(liste_blanche::LECTURE_CHARGE_INJECTEURS);
+        tampon.vider(sortie);
+        let temps = temps?;
+        session.ligne.port.attendre_ms(ATTENTE_LECTURE_FRAGILE_MS);
+        let compteur = session.lire(liste_blanche::LECTURE_TEMPS_SOUS_TENSION);
+        tampon.vider(sortie);
+        Ok(lire_charge(temps.octets(), compteur?.octets()))
+    })
+}
+
+/// `antidemarrage⇥n` (`21 24`, un octet).
+pub(crate) fn antidemarrage<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    tampon: &Tampon,
+    sortie: &mut S,
+) -> bool {
+    en_direct(session, tampon, sortie, |session, tampon, sortie| {
+        let reponse = session.lire(&[0x02, 0x21, 0x24]);
+        tampon.vider(sortie);
+        Ok(donnees(reponse?.octets(), 0x24, 1).map(|d| format!("antidemarrage\t{}\n", d[0])))
+    })
+}
+
 pub(crate) fn organes<P: PortK, S: Sortie>(
     session: &mut Session<P, Tampon>,
     tampon: &Tampon,
@@ -227,8 +276,9 @@ fn arrete<P: PortK, S: Sortie>(
     }
 }
 
-/// Renvoie `30 id FF` tant que le doigt est posé ([`Sortie::continuer`]), au plus
-/// `max`, moteur arrêté vérifié à chaque tour. Issue remise par
+/// Session ouverte d'avance (l'ouverture peut demander plusieurs secondes) : signale
+/// `pret`, la garde en vie, puis renvoie `30 id FF` tant que le doigt est posé
+/// ([`Sortie::appuye`]), au plus `max`, moteur arrêté vérifié à chaque tour. Issue remise par
 /// `test⇥id⇥verdict⇥motif⇥ms`, verdict `tenu` (en cours), `fini`, `limite`,
 /// `moteur`, `refuse`, `impossible` (rien envoyé) ou `incertain`.
 pub(crate) fn maintenir<P: PortK, S: Sortie>(
@@ -242,9 +292,30 @@ pub(crate) fn maintenir<P: PortK, S: Sortie>(
         sortie.tableau(&format!("test\t{id:02X}\t{verdict}\t{motif}\t{ms}"));
     };
     let mut debut: Option<Instant> = None;
+    let mut pret = false;
+    let mut silences = 0;
     let (verdict, motif) = loop {
         if !sortie.continuer() {
             break ("fini", String::new());
+        }
+        if !sortie.appuye() {
+            if debut.is_some() {
+                break ("fini", String::new());
+            }
+            // En attente du doigt : une lecture garde la session ouverte.
+            match regime(session, tampon, sortie) {
+                Some(_) => silences = 0,
+                None => silences += 1,
+            }
+            if silences >= MAX_ERREURS {
+                break ("impossible", "Liaison perdue".into());
+            }
+            if !pret {
+                issue(sortie, "pret", "", 0);
+                pret = true;
+            }
+            session.ligne.port.attendre_ms(PAUSE_ENTRE_LECTURES_MS);
+            continue;
         }
         if debut.is_some_and(|d| d.elapsed() >= max) {
             break ("limite", String::new());
@@ -255,6 +326,9 @@ pub(crate) fn maintenir<P: PortK, S: Sortie>(
         // Le doigt a pu se lever pendant la lecture du régime.
         if !sortie.continuer() {
             break ("fini", String::new());
+        }
+        if !sortie.appuye() {
+            continue;
         }
         let reponse = session.commander_organe(id);
         tampon.vider(sortie);
@@ -269,12 +343,10 @@ pub(crate) fn maintenir<P: PortK, S: Sortie>(
         issue(sortie, "tenu", "", d.elapsed().as_millis());
         session.ligne.port.attendre_ms(PAUSE_MAINTIEN_MS);
     };
-    // Lâché avant le premier envoi : rien n'est parti.
-    let (verdict, motif) = if debut.is_none() && verdict == "fini" {
-        ("impossible", "Lâché avant l'envoi".to_string())
-    } else {
-        (verdict, motif)
-    };
+    // Écran quitté sans avoir appuyé : rien à dire.
+    if debut.is_none() && verdict == "fini" {
+        return false;
+    }
     let ms = debut.map_or(0, |d| d.elapsed().as_millis());
     sortie.ligne(&format!("Test d'organe {id:02X} : {verdict} {motif} ({ms} ms)"));
     issue(sortie, verdict, &motif, ms);
@@ -422,8 +494,11 @@ mod tests {
     struct Recueil {
         tableaux: Vec<String>,
         envois: Vec<String>,
+        recus: Vec<String>,
         /// Arrêt demandé après ce nombre de tableaux.
         arret_apres: Option<usize>,
+        /// Réponses successives de `appuye`.
+        doigt: Option<Vec<bool>>,
         arret: bool,
     }
 
@@ -441,10 +516,19 @@ mod tests {
         fn trace(&mut self, e: &Echange) {
             if e.sens == "tx" {
                 self.envois.push(e.hex.clone());
+            } else {
+                self.recus.push(e.hex.clone());
             }
         }
         fn progres(&mut self, _: usize, _: usize) {}
         fn memoire(&mut self, _: &[u8]) {}
+        fn appuye(&mut self) -> bool {
+            match &mut self.doigt {
+                Some(d) if !d.is_empty() => d.remove(0),
+                Some(_) => false,
+                None => true,
+            }
+        }
         fn continuer(&mut self) -> bool {
             !self.arret && self.arret_apres.is_none_or(|n| self.tableaux.len() < n)
         }
@@ -528,6 +612,19 @@ mod tests {
     }
 
     #[test]
+    fn maintien_attend_le_doigt() {
+        // Deux tours d'attente, puis l'appui, puis le doigt levé.
+        let mut r = Recueil {
+            doigt: Some(vec![false, false, true, true, true, true, false]),
+            ..Recueil::default()
+        };
+        assert!(lancer(Rejeu::atelier(0, false), Mode::Maintien(0xA4), &mut r));
+        assert_eq!(commandes(&r), 2);
+        assert!(r.tableaux[0].starts_with("test\tA4\tpret\t"));
+        assert!(r.tableaux.last().unwrap().starts_with("test\tA4\tfini\t"));
+    }
+
+    #[test]
     fn maintien_borne_dans_le_temps() {
         assert_eq!(duree_max(0xB3).as_secs(), 5);
         assert_eq!(duree_max(0xA1).as_secs(), 10);
@@ -551,6 +648,39 @@ mod tests {
         let mut r = Recueil::default();
         assert!(!lancer(Rejeu::atelier(25, false), Mode::Injecteur(3), &mut r));
         assert_eq!(impulsions(&r), 0);
+    }
+
+    #[test]
+    fn antidemarrage_lu() {
+        let mut r = Recueil {
+            arret_apres: Some(1),
+            ..Recueil::default()
+        };
+        assert!(lancer(Rejeu::atelier(0, false), Mode::Antidemarrage, &mut r));
+        assert_eq!(r.tableaux[0], "antidemarrage\t2\n");
+    }
+
+    #[test]
+    fn le_vin_n_entre_pas_dans_les_traces() {
+        let mut r = Recueil::default();
+        assert!(lancer(Rejeu::atelier(0, false), Mode::Compatibilite, &mut r));
+        assert!(r.tableaux.iter().any(|t| t == "vin\tSALEXEMPLE0000000\n"));
+        let hex = "53 41 4C 45 58";
+        assert!(r.envois.iter().any(|e| e.starts_with("02 1A 87")));
+        assert!(r.recus.iter().all(|e| !e.contains(hex)), "{:?}", r.recus);
+    }
+
+    #[test]
+    fn charge_et_compteur() {
+        let mut r = Recueil {
+            arret_apres: Some(1),
+            ..Recueil::default()
+        };
+        assert!(lancer(Rejeu::atelier(0, false), Mode::Charge, &mut r));
+        assert_eq!(
+            r.tableaux[0],
+            "charge\n1\t342\n2\t338\n3\t351\n4\t461\n5\t340\ncompteur\t754\n"
+        );
     }
 
     #[test]

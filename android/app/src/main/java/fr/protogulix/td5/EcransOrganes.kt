@@ -30,7 +30,7 @@ private const val A_VERIFIER = "État à vérifier"
 private val CARBURANT = listOf(
     Organe(0xA1, "pompe", "Pompe à carburant", "Relais de pompe", "Active", "Repos", "la pompe", "La pompe a tourné ?"),
     Organe(0xB3, "relais_prechauffage", "Préchauffage", "Relais des bougies", "Actif", "Repos", "le préchauffage", "Le relais a claqué ?"),
-    Organe(0xAB, "voyant_prechauffage", "Voyant préchauffage", A_VERIFIER, "Allumé", "Éteint", "le voyant de préchauffage", "Le voyant s'est allumé ?", essaye = false),
+    Organe(0xAB, "voyant_prechauffage", "Voyant préchauffage", A_VERIFIER, "Allumé", "Éteint", "le voyant de préchauffage", "Le voyant s'est allumé ?"),
 )
 private val FROID = listOf(
     Organe(0xA4, "ventilateur", "Ventilateur", A_VERIFIER, "Actif", "Repos", "le ventilateur", "Le ventilateur a tourné ?"),
@@ -155,7 +155,9 @@ class EcranOrgane(a: Actions) : Ecran(a) {
     override val retour = true
 
     private var doigt = false
-    /** Un test a été demandé : sans issue, c'est que la liaison n'a pas pris. */
+    /** La session est à ouvrir, dès que la liaison est libre. */
+    private var aPreparer = false
+    /** Une session a été demandée : sans issue, c'est qu'elle n'a pas pris. */
     private var tente = false
 
     private val non = ui.bouton("Non", R.drawable.ic_ko) { repondre(false) }
@@ -170,11 +172,16 @@ class EcranOrgane(a: Actions) : Ecran(a) {
             setOnTouchListener { vue, e ->
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
+                        if (!a.enEssai() && !aPreparer) {
+                            aPreparer = true
+                            a.actualiser()
+                            return@setOnTouchListener true
+                        }
                         // Un doigt qui glisse ne doit pas être pris pour un balayage.
                         vue.parent.requestDisallowInterceptTouchEvent(true)
-                        if (a.libre()) {
+                        if (pret()) {
                             doigt = true
-                            tente = a.maintenirOrgane(a.organe.id)
+                            a.maintenirOrgane()
                             a.actualiser()
                         }
                     }
@@ -196,14 +203,19 @@ class EcranOrgane(a: Actions) : Ecran(a) {
 
     /** À l'arrivée sur l'écran. */
     fun ouvrir() {
+        aPreparer = true
         tente = false
         doigt = false
     }
 
     private fun repondre(reponse: Boolean) {
         noter(a.organe.nom, reponse)
+        aPreparer = true
         a.actualiser()
     }
+
+    /** Session ouverte, en attente du doigt. */
+    private fun pret() = a.enEssai() && Direct.test?.let { it.id == cle() && it.verdict == "pret" } == true
 
     private fun question() = !a.enEssai() && Direct.constate == null &&
         Direct.test?.let { it.id == cle() && partie(it) } == true
@@ -214,19 +226,32 @@ class EcranOrgane(a: Actions) : Ecran(a) {
         val t = Direct.test?.takeIf { it.id == cle() }
         val detail = when {
             a.enEssai() && t?.verdict == "tenu" -> "Commandé · ${t.ms / 1000} s"
+            pret() -> "Prêt"
             a.enEssai() -> "Connexion…"
             else -> "Commande au doigt"
         }
-        return Bandeau(a.organe.nom, detail, if (a.enEssai()) Teinte.ATTENTION else Teinte.SOMBRE)
+        val couleur = when {
+            pret() -> Teinte.BON
+            a.enEssai() -> Teinte.ATTENTION
+            else -> Teinte.SOMBRE
+        }
+        return Bandeau(a.organe.nom, detail, couleur)
     }
 
     override fun commandes() {
+        // La lecture en direct de l'écran précédent doit d'abord rendre la liaison.
+        if (aPreparer && a.libre()) {
+            aPreparer = false
+            tente = a.preparerOrgane()
+        }
         val q = question()
         non.visible(q)
         oui.visible(q)
+        // Après un test ou un échec, « Réessayer » rouvre la session.
+        val fini = !a.enEssai() && !aPreparer && !q
         maintenir.visibility = if (q) View.GONE else View.VISIBLE
-        val pret = a.libre() || doigt
-        maintenir.alpha = if (pret) 1f else 0.4f
+        maintenir.text = if (fini) "Réessayer" else "Maintenir"
+        maintenir.alpha = if (pret() || doigt || fini) 1f else 0.4f
     }
 
     override fun empreinte(): Any = listOf(Direct.version, a.enEssai(), Trajet.actif, a.organe, tente)
@@ -238,15 +263,15 @@ class EcranOrgane(a: Actions) : Ecran(a) {
         when {
             a.enEssai() && t?.verdict == "tenu" ->
                 issue(ui, corps, "Commandé", "${t.ms / 1000} s sur ${dureeMax(o.id)}", "Lâche pour arrêter.")
-            a.enEssai() -> issue(ui, corps, "Connexion", "Reste appuyé", "La liaison s'ouvre d'abord.")
-            Direct.constate != null -> issue(ui, corps, "Noté", "Dans le journal")
-            t != null -> raconter(ui, corps, t, o.question)
-            tente -> issue(ui, corps, "Impossible", "Rien n'a été envoyé", "Voir le journal.")
-            else -> issue(
-                ui, corps, "Commande au doigt", "Reste appuyé et écoute.",
+            pret() -> issue(
+                ui, corps, "Prêt", "Reste appuyé et écoute.",
                 "${o.sujet.replaceFirstChar { it.uppercase() }} s'arrête quand tu lâches, ou si tu quittes l'écran.",
                 "Arrêt forcé après ${dureeMax(o.id)} s.",
             )
+            a.enEssai() -> issue(ui, corps, "Connexion", "Patiente", "La liaison s'ouvre.")
+            Direct.constate != null -> issue(ui, corps, "Noté", "Dans le journal")
+            t != null && t.verdict != "pret" -> raconter(ui, corps, t, o.question)
+            tente -> issue(ui, corps, "Impossible", "Rien n'a été envoyé", "Voir le journal.")
         }
         if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
     }
@@ -372,5 +397,135 @@ class EcranCapteurs(a: Actions) : Ecran(a) {
             rang(nom, volts[voie]?.let { String.format(Locale.FRANCE, "%.2f V", it) } ?: "—", false)
         }
         note("Capteur muet : tension collée près de 0 ou 5 V.")
+    }
+}
+
+/** Verdict d'un temps de charge, d'après les seuils de la carto d'origine ; `null` : normal. */
+fun defautCharge(v: Int) = when {
+    v == 0x8000 -> "Pas de mesure"
+    v <= 2 -> "Court-circuit"
+    v <= 250 -> "Trop court"
+    v >= 450 -> "Trop long"
+    else -> null
+}
+
+private fun duree(s: Long) = when {
+    s >= 3600 -> "${s / 3600} h ${s / 60 % 60} min"
+    s >= 60 -> "${s / 60} min ${s % 60} s"
+    else -> "$s s"
+}
+
+/** Temps de charge des cinq injecteurs et temps depuis la mise du contact, en direct. */
+class EcranCharge(a: Actions) : Ecran(a) {
+    override val retour = true
+
+    private val commande = ui.bouton("Lire", R.drawable.ic_play, true) {
+        if (a.enEssai()) a.arreterLecture() else a.lire(Coeur.CHARGE)
+    }
+
+    init {
+        commander(commande)
+    }
+
+    override fun bandeau() = when {
+        a.enEssai() && Direct.charge != null -> Bandeau("Charge injecteurs", "En direct", Teinte.BON)
+        a.enEssai() -> Bandeau("Charge injecteurs", "Connexion…", Teinte.ATTENTION)
+        Direct.charge != null -> Bandeau("Charge injecteurs", "Lecture arrêtée")
+        else -> Bandeau("Charge injecteurs", "Prêt")
+    }
+
+    override fun commandes() {
+        if (a.enEssai()) {
+            commande.montrer("Arrêter la lecture", R.drawable.ic_stop)
+        } else {
+            commande.montrer("Lire", R.drawable.ic_play)
+        }
+        commande.actif(!Trajet.actif)
+    }
+
+    override fun empreinte(): Any = listOf(Direct.version, a.enEssai(), Trajet.actif)
+
+    override fun dessiner() = with(ui) {
+        corps.removeAllViews()
+        if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
+        val c = Direct.charge
+            ?: return@with vide(R.drawable.ic_play, "Rien de lu", "Moteur au ralenti, puis lance la lecture.")
+        note("Temps de charge, sans unité. Normal : 251 à 449.", 4)
+        val normaux = c.temps.filter { defautCharge(it) == null }.sorted()
+        val mediane = normaux.getOrNull(normaux.size / 2)
+        c.temps.forEachIndexed { i, v ->
+            val defaut = defautCharge(v)
+            val couleur = if (defaut == null) Teinte.TEXTE else Teinte.ERREUR
+            val part = if (v == 0x8000) 0f else (v / 500f).coerceIn(0f, 1f)
+            val barre = ligne(
+                View(context).apply { setBackgroundColor(couleur) }.place(0, dp(12), part),
+                View(context).apply { setBackgroundColor(Teinte.TRAIT) }.place(0, dp(12), 1f - part),
+            )
+            val ecart = mediane?.takeIf { v != 0x8000 }?.let { String.format(Locale.FRANCE, " · écart %+d", v - it) }.orEmpty()
+            ajouter(
+                colonne(
+                    ligne(
+                        texte("Injecteur ${i + 1}", 17f, police = gras).place(0, poids = 1f),
+                        texte(if (v == 0x8000) "—" else "$v", 22f, couleur, gras).place(WRAP_CONTENT),
+                    ),
+                    barre.place(haut = 4),
+                    texte((defaut ?: "Normal") + ecart, 14f, if (defaut == null) Teinte.DISCRET else couleur, gras).place(haut = 3),
+                    filet().apply { (layoutParams as android.widget.LinearLayout.LayoutParams).topMargin = dp(7) },
+                ),
+                7,
+            )
+        }
+        ajouter(rubrique("Depuis la mise du contact"), 4)
+        ajouter(texte(duree(c.secondes), 28f, police = gras), 4)
+        note("Compteur du calculateur, remis à zéro à la coupure.", 2)
+        note("Seuils et unité lus dans le programme, pas vérifiés sur la voiture.")
+    }
+}
+
+/** État de l'antidémarrage (`21 24`), en lecture seule. Sens tiré du programme. */
+class EcranAntidemarrage(a: Actions) : Ecran(a) {
+    override val retour = true
+
+    private val commande = ui.bouton("Lire", R.drawable.ic_play, true) {
+        if (a.enEssai()) a.arreterLecture() else a.lire(Coeur.ANTIDEMARRAGE)
+    }
+
+    init {
+        commander(commande)
+    }
+
+    override fun bandeau() = when {
+        a.enEssai() && Direct.antidemarrage != null -> Bandeau("Antidémarrage", "En direct", Teinte.BON)
+        a.enEssai() -> Bandeau("Antidémarrage", "Connexion…", Teinte.ATTENTION)
+        Direct.antidemarrage != null -> Bandeau("Antidémarrage", "Lecture arrêtée")
+        else -> Bandeau("Antidémarrage", "Prêt")
+    }
+
+    override fun commandes() {
+        if (a.enEssai()) {
+            commande.montrer("Arrêter la lecture", R.drawable.ic_stop)
+        } else {
+            commande.montrer("Lire", R.drawable.ic_play)
+        }
+        commande.actif(!Trajet.actif)
+    }
+
+    override fun empreinte(): Any = listOf(Direct.version, a.enEssai(), Trajet.actif)
+
+    override fun dessiner() = with(ui) {
+        corps.removeAllViews()
+        if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
+        val etat = Direct.antidemarrage
+            ?: return@with vide(R.drawable.ic_play, "Rien de lu", "Contact mis, puis lance la lecture.")
+        val (titre, detail) = when (etat) {
+            0 -> "Mise sous tension" to "Vérification pas encore commencée."
+            1 -> "En attente" to "Aucun échange avec l'alarme pour l'instant."
+            2 -> "Séquence terminée" to "La vérification est allée à son terme. Ce que donne un refus n'est pas connu."
+            else -> "État inconnu" to "Code $etat."
+        }
+        ajouter(rubrique("État de l'antidémarrage"), 4)
+        ajouter(texte(titre, 26f, police = gras), 8)
+        note(detail, 6)
+        note("Lecture seule : rien n'est appris ni écrit.", 16)
     }
 }

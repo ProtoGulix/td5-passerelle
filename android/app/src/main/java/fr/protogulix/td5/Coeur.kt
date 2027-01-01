@@ -26,6 +26,10 @@ object Coeur {
     const val ORGANES = 11
     /** Tensions des capteurs en direct, jusqu'à l'arrêt. */
     const val CAPTEURS = 12
+    /** Temps de charge des injecteurs et temps sous tension, jusqu'à l'arrêt. */
+    const val CHARGE = 13
+    /** État de l'antidémarrage, en lecture seule, jusqu'à l'arrêt. */
+    const val ANTIDEMARRAGE = 14
     /** Plus l'identifiant : force un actionneur jusqu'à l'arrêt demandé. */
     const val MAINTIEN = 1000
     /** Plus le numéro : une impulsion sur un injecteur. */
@@ -61,4 +65,6 @@ abstract class Retour {
     open fun memoire(octets: ByteArray) = Unit
     abstract fun trace(tMs: Long, sens: String, hex: String, etiquette: String, code: String)
     abstract fun continuer(): Boolean
+    /** Doigt posé sur « Maintenir ». */
+    open fun appuye(): Boolean = false
 }

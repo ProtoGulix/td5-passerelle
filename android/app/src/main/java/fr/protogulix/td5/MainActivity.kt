@@ -87,6 +87,7 @@ class MainActivity : Activity(), Actions {
     private var enregistrerEnsuite = false
 
     private val arret = AtomicBoolean(false)
+    private val appui = AtomicBoolean(false)
     private var enCours = false
     /** Mode de l'essai en cours, pour arrêter les lectures en direct avec leur écran. */
     private var modeEnCours = -1
@@ -227,7 +228,7 @@ class MainActivity : Activity(), Actions {
     }
 
     private fun arreterDirect() {
-        val direct = modeEnCours in listOf(Coeur.CONTACTEURS, Coeur.AIR, Coeur.MESURES, Coeur.ORGANES, Coeur.CAPTEURS)
+        val direct = modeEnCours in listOf(Coeur.CONTACTEURS, Coeur.AIR, Coeur.MESURES, Coeur.ORGANES, Coeur.CAPTEURS, Coeur.CHARGE, Coeur.ANTIDEMARRAGE)
         // Un test d'organe ou d'injecteur ne survit pas à son écran.
         if (enCours && (direct || modeEnCours >= Coeur.MAINTIEN)) {
             enregistrerEnsuite = false
@@ -283,6 +284,8 @@ class MainActivity : Activity(), Actions {
             Page.ORGANES to EcranOrganes(this@MainActivity),
             Page.ORGANE to EcranOrgane(this@MainActivity),
             Page.TEST_INJECTEURS to EcranTestInjecteurs(this@MainActivity),
+            Page.CHARGE to EcranCharge(this@MainActivity),
+            Page.ANTIDEMARRAGE to EcranAntidemarrage(this@MainActivity),
         )
         bandeauSimule = texte("MODE SIMULÉ · aucune donnée de la voiture", 16f, police = gras).apply {
             gravity = android.view.Gravity.CENTER
@@ -729,6 +732,8 @@ class MainActivity : Activity(), Actions {
                 Coeur.AIR -> "Lire l'air"
                 Coeur.ORGANES -> "Lire les organes"
                 Coeur.CAPTEURS -> "Lire les capteurs"
+                Coeur.CHARGE -> "Lire la charge des injecteurs"
+                Coeur.ANTIDEMARRAGE -> "Lire l'antidémarrage"
                 else -> "Lire les options"
             },
         )
@@ -795,16 +800,19 @@ class MainActivity : Activity(), Actions {
         }
     }
 
-    override fun maintenirOrgane(id: Int): Boolean {
+    override fun preparerOrgane(): Boolean {
         if (enCours || Trajet.actif || !liaisonPrete()) return false
-        JournalApp.geste("Maintenir ${organe.sujet}")
-        lancer(Coeur.MAINTIEN + id)
+        appui.set(false)
+        lancer(Coeur.MAINTIEN + organe.id)
         return true
     }
 
-    override fun relacherOrgane() {
-        if (enCours && modeEnCours in Coeur.MAINTIEN until Coeur.INJECTEUR) arret.set(true)
+    override fun maintenirOrgane() {
+        JournalApp.geste("Maintenir ${organe.sujet}")
+        appui.set(true)
     }
+
+    override fun relacherOrgane() = appui.set(false)
 
     override fun impulsionInjecteur(n: Int) {
         if (enCours || Trajet.actif) return
@@ -961,6 +969,8 @@ class MainActivity : Activity(), Actions {
             Coeur.COMPTE_TOURS -> "comptetours"
             Coeur.ORGANES -> "organes"
             Coeur.CAPTEURS -> "capteurs"
+            Coeur.CHARGE -> "charge"
+            Coeur.ANTIDEMARRAGE -> "antidemarrage"
             in Coeur.MAINTIEN until Coeur.INJECTEUR -> "organe"
             in Coeur.INJECTEUR until Coeur.INJECTEUR + 256 -> "injecteur"
             else -> "sauvegarde"
@@ -1033,6 +1043,7 @@ class MainActivity : Activity(), Actions {
                 }
 
                 override fun continuer() = !arret.get()
+                override fun appuye() = appui.get()
             }
             val reussi = Coeur.executer(mode, port, cles, retour)
             if (mode == Coeur.COMPATIBILITE) {

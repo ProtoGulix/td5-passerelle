@@ -208,7 +208,10 @@ impl<P: PortK, J: Journal> LigneK<P, J> {
         // Le contenu de la mémoire (VIN, antidémarrage) n'entre jamais dans le
         // journal : au plus les 3 premiers octets d'une réponse à sa lecture.
         let memoire = liste_blanche::est_lecture_memoire(requete);
-        let visibles = |n: usize| if memoire { n.min(3) } else { n };
+        // De même pour l'identification, qui porte le VIN.
+        let identification = requete == liste_blanche::LECTURE_IDENTIFICATION;
+        let secret = memoire || identification;
+        let visibles = |n: usize| if secret { n.min(3) } else { n };
 
         if !(0..attentes).any(|_| self.port.read_exact(&mut reponse.octets[..1]) == 1) {
             return Err(self.echec(Erreur::PasDeReponse, etiquette, &[]));
@@ -249,9 +252,12 @@ impl<P: PortK, J: Journal> LigneK<P, J> {
                 &reponse.octets[..visibles(total)],
             ));
         }
-        if memoire && trames::service(reponse.octets()) != Some(SERVICE_REPONSE_NEGATIVE) {
-            self.journal
-                .info("réponse de lecture mémoire, données non enregistrées");
+        if secret && trames::service(reponse.octets()) != Some(SERVICE_REPONSE_NEGATIVE) {
+            self.journal.info(if identification {
+                "réponse d'identification, données non enregistrées"
+            } else {
+                "réponse de lecture mémoire, données non enregistrées"
+            });
         } else {
             self.journal.rx(reponse.octets(), etiquette);
         }

@@ -211,6 +211,105 @@ Lu dans le programme (probable), aucune n'a été envoyée. **Plusieurs écriven
 | `DC` | Écrit deux valeurs internes (`0x0648`, `0x064A`), rôle inconnu |
 | `C0`, `D0`, `D1`, `D7` | Antidémarrage, non étudiées |
 
+## Table des services
+
+La table `0x125A9C` contient : `10`, `11`, `14`, `17`, `18`, `1A`, `20`, `21`, `23`, `27`, `2C`, `30`, `31`, `32`, `33`, `34`, `36`, `37`, `3B`, `3D`, `3E`, `82`, `83`, `A0`. Les droits de session se lisent dans cette table ; le balayage à l'émulateur ne permet pas de les vérifier (le banc fabrique une réponse positive même quand la demande est ignorée).
+
+Lu dans le code, non exécuté : un sous-code de `10` (`0x85`) fait sauter le programme dans le code de base (`0x100000`), probablement l'entrée en reprogrammation. À ne jamais envoyer.
+
+## Sorties et voyants
+
+Le programme construit le masque des sorties actives (`0x119320`) dans l'ordre des octets de défaut de sortie, dont les noms sont [publiés](https://github.com/Leijoma/discovery2-diag). L'attribution concorde sur les six sorties déjà connues (ventilateur de clim, pompe, compresseur, MIL, voyant et relais de préchauffage) ; les autres en sont déduites.
+
+| Sortie | Commande | `21 36` | État |
+| --- | --- | --- | --- |
+| Voyant de préchauffage | `30 AB` | 1.5 | broche activée à l'émulateur, jamais essayé sur véhicule |
+| Voyant de régulateur de vitesse | aucune trouvée | 0.0 | déduit ; piloté par la logique du régulateur |
+| Ventilateur de radiateur | `30 A5` | 1.1 | déduit ; jamais activé par le programme |
+| Support moteur actif | `30 AC` | 0.2 | déduit ; jamais activé par le programme |
+| Consommation de carburant (impulsions) | aucune trouvée | 1.7 | déduit |
+| Compte-tours, boîte de vitesses / ABS | `30 B7`, inconnue | — | sorties à impulsions |
+| Interne : aiguillage des sondes de température | `30 AE` | — | déduit ; **ne pas commander** |
+
+La pression d'huile ne passe pas par le calculateur : sur le schéma Defender 2002, le manocontact `C0187` allume directement le témoin du combiné (fil WN). Le témoin de charge vient de l'alternateur.
+
+### `AE` : aiguillage des sondes
+
+Les sondes de liquide et de carburant partagent une voie de mesure (`0x04F4`). La sortie `AE` choisit laquelle : le programme la bascule, attend environ 50 ms, puis lit (`0x123560`-`0x123700`). La forcer fausserait les deux températures (déduit).
+
+## Temporisations
+
+L'interruption périodique (`0x117BC4`, vecteur `0x52`, période réglée à 8) décrémente les temporisations par groupes : chaque appel, tous les 10, tous les 1024, puis par 60 et 3600. Avec une horloge de référence de 32,768 kHz (déduit, cohérent avec les 1024 appels par seconde), un appel vaut 0,977 ms et le groupe suivant 9,77 ms. Le compteur `0x0F5C` avance d'une unité tous les 1024 appels : **des secondes sous tension**.
+
+## Tables sans rôle : comparaison aux 49 cartos de base
+
+Numérotation concordante avec [Td5MapEditor](https://github.com/Luca72/Td5MapEditor) sur les Defender EU2, qui ne nomme aucune des 16 (il nomme la 74 : jauge de température). Là où elles sont retrouvées avec les mêmes axes, leur contenu est identique d'une carto à l'autre, sauf 27 et 69 : les cartos ne permettent pas de les nommer.
+
+* `7`, `10`, `11`, `12`, `33`, `40`, `43`, `75`, `76` : neutres (100 % ou zéro), donc sans effet (probable).
+* `8`, `20` : constantes.
+* `13`, `15`, `23`, `27`, `69` : variables, rôle toujours inconnu.
+
+## Temps de charge des injecteurs
+
+Lecture `05 23 00 0D AA 0A E9`, réponse `0B 63` + 10 octets + somme : cinq mots, injecteurs 1 à 5 (l'ordre suit les bits des défauts `27`/`28`). Seuils de la carto d'origine : défaut « trop long » à partir de 450, « trop court » jusqu'à 250, court-circuit jusqu'à 2 ; `0x8000` : pas de mesure. Unité non établie. Mesure faite moteur tournant. Exécuté à l'émulateur, jamais sur véhicule.
+
+Compteur : `05 23 00 0F 5C 04 97`, réponse `05 63` + 4 octets + somme.
+
+## Identification et antidémarrage (lecture seule, compréhension uniquement)
+
+Pas de routine écrite ni essayée : ce qui suit vient seulement de la lecture du programme.
+
+### VIN
+
+Stocké dans une liste circulaire à `0x13A000` (secteur d'identification), enregistrements de 46 octets, 80 emplacements (`0x115444`, `0x1154BC`). Le programme cherche le premier `0xFF` pour trouver la fin, donc le dernier enregistrement valide juste avant ; chaque écriture ajoute un enregistrement plutôt que d'effacer (ménage la flash). `21 1A 87` (et `3B 87` pour l'écriture) lisent/écrivent ce secteur : réponse standard « ReadEcuIdentification », VIN et les autres champs publiés (numéro de calculateur, etc.) à l'intérieur, format non détaillé ici (dépôt public). Rien dans le programme ne compare le VIN ailleurs (pas de contrôle croisé trouvé) : **probable**, il sert à l'identification seule, pas à l'autorisation de démarrer.
+
+### Antidémarrage
+
+Deux éléments distincts, tous deux en lecture par `21` :
+
+* **`21 18`** : état d'un dialogue à plusieurs étapes avec le boîtier d'alarme (`0x121D00`-`0x121EA2`), 0 à 6. Correspond au déroulé d'un échange de code, pas à un verdict.
+* **`21 24`** : résultat, sur un octet distinct (`0x1240B0`) : 0 = pas encore vérifié, 1 = autorisé, 2 = refusé.
+
+Le dialogue s'appuie sur un second secteur de flash à `0x13B000`, même mécanique que le VIN mais enregistrements de 20 octets sur 200 emplacements (`0x1169E0`-`0x116B12`) : une mémoire à part, probablement les données partagées avec le boîtier d'alarme. Leur contenu n'a pas été regardé plus avant (hors du périmètre demandé).
+
+### Structure des deux mémoires
+
+Même mécanique pour les deux (`0x115444`/`0x1154BC`/`0x1155AC` pour le VIN, `0x1169FC`/`0x116A88`/`0x116B0E` pour l'antidémarrage) : une liste circulaire en flash, chaque écriture ajoute un nouvel enregistrement (jamais de ré-écriture sur place), le programme trouve le dernier valide en cherchant le premier `0xFF`.
+
+| | VIN (`0x13A000`) | Antidémarrage (`0x13B000`) |
+| --- | --- | --- |
+| Taille d'un enregistrement | 46 octets | 20 octets |
+| Emplacements | 80 | 200 |
+| Lu/écrit par | `21`/`3B` `87` | `21`/`3B` `8A` |
+
+Un enregistrement est exactement la donnée envoyée par `3B 87`/`3B 8A` (sans l'en-tête de trame) ; rien d'autre n'a été regardé dans l'enregistrement de l'antidémarrage (hors périmètre, pour ne pas s'approcher d'une routine d'apprentissage).
+
+Une lecture directe par le service `23` (déjà documenté plus haut) atteindrait ces deux zones comme le reste de `0x110000`-`0x13FFFE` : `23 13 A0 00` pour le VIN, `23 13 B0 00` pour l'antidémarrage, longueur selon le nombre d'octets voulus. Non essayé.
+
+## Tables restantes, lues pour comprendre sans certitude
+
+Les 5 dernières tables sans rôle confirmé, devinées par leurs entrées et leur emplacement dans le code (**probable seulement**, non vérifié à la voiture ni par une source externe) :
+
+| Table | Entrées | Rôle probable |
+| --- | --- | --- |
+| 13 | Régime | Limite de variation du régulateur de vitesse selon le régime |
+| 15 | Température de liquide | État thermique (rôle précis non élucidé) |
+| 23 | Écart de pression (−75 à 70) | Correction liée à une pression (EGR ou suralimentation) |
+| 27 | Température de liquide | Durée de préchauffage selon la température au démarrage |
+| 69 | Température d'air, pression atmosphérique | Limite liée à l'altitude et à la température (dérating) |
+
+## Ce qu'il reste en mémoire non volatile
+
+Recherché : tout appel à la routine d'écriture flash (`0x1E00`), pour trouver les zones écrites ailleurs que le VIN et l'antidémarrage.
+
+* **VIN et antidémarrage** : déjà vus plus haut.
+* **Mémoire des défauts** : persiste après coupure du contact (observé : l'effacement reste acquis), mécanisme d'écriture non retrouvé aujourd'hui.
+* **Codes injecteurs** (`21 3D`) : mémoire à part (EEPROM série), pas la même flash ; déjà documenté.
+* **Une routine d'effacement complet de la flash**, programme et cartographie compris, appelée par le même mécanisme que le VIN/l'antidémarrage (`SID 33`, identifiants `00`/`01`) : c'est le pendant du mode de reprogrammation déjà signalé et mis de côté. Pas étudiée davantage, à ne jamais déclencher.
+* **Un petit compteur RAM** (`0x0812`/`0x0600`, indices `0x046C`/`0x0470`) à côté de ces routines : rôle inconnu, pas creusé.
+
+Rien d'autre d'utilisable en lecture n'est apparu. La mémoire des défauts reste la seule zone non volatile intéressante pour l'app, déjà accessible par `17`/`18`/`14`.
+
 ## Conditions des défauts
 
 Lu dans le programme (probable), seuils en carto, voir [donnees/reglages-a5.csv](donnees/reglages-a5.csv). « Repli » : le calculateur remplace la mesure par la valeur de carto indiquée.
@@ -251,14 +350,14 @@ Unités des axes, d'après l'entrée : régime en tr/min, vitesse en km/h, temp�
 
 Programme (`0x12676C`).
 
-**Constaté sur véhicule** (01/01/2027, application 0.11.0) : voyant moteur (`A2`), pompe (`A1`), préchauffage (`B3`), clim (`A3`) et ventilateur (`A4`), effet constaté par le conducteur. Injecteurs (`31 C2`) : on les entend claquer ; l'ordre n → cylindre reste à vérifier. Compte-tours (`30 B7`) : non testé.
+**Constaté sur véhicule** (01/01/2027, application 0.11.0) : voyant moteur (`A2`), pompe (`A1`), voyant de préchauffage (`AB`), préchauffage (`B3`), clim (`A3`) et ventilateur (`A4`), effet constaté par le conducteur. Injecteurs (`31 C2`) : on les entend claquer ; l'ordre n → cylindre reste à vérifier. Compte-tours (`30 B7`) : non testé.
 
 L'application (0.11.x) permet `30` sur `A1`-`A4`, `AB`, `B3`, `B7` et `31 C2`, moteur arrêté, après confirmation ([sécurité](securite.md#écriture-autorisée)) ; elle renvoie la trame environ toutes les 0,2 à 0,3 s tant que le doigt reste posé.
 
 **Exécuté à l'émulateur** (demande passée à l'aiguillage `0x1215DE` puis à la réponse `0x120232`) : réponses et refus de `30` et `31 C2`, refus de `C2` moteur tournant, acceptation de `30` moteur tournant, commande ignorée sans accès sécurisé, broche forcée `A0`-`AE`, drapeaux de `21 36` inchangés, relâchement à échéance (compteur avancé à la main) et à la fin de session, paramètres de `30 BD`. **Déduit du code** : noms des organes, durée réelle de la temporisation, impulsion d'injecteur, sorties `B3`, `B7`, `B9`-`C0` au-delà de l'armement.
 
 * Trame : `03 30 id xx` + somme. `FF` force la sortie, `F0` la coupe, `00` rend la main. Réponse `02 70 id` + somme ; autre valeur ou identifiant inconnu : `03 7F 30 10` + somme. Sans accès sécurisé, la commande n'est pas exécutée (la réponse du calculateur dans ce cas n'est pas établie).
-* **Relâchement automatique** : chaque `FF` ou `F0` arme une temporisation de a5+`0x54C` unités (réglage de carto, 50) ; à échéance toutes les commandes sont rendues. La durée d'une unité n'est pas dans le programme lu ; 10 ms (donc 0,5 s) est une supposition, à mesurer. La fin de session les rend aussi. Liaison coupée pendant un test : la temporisation suffit.
+* **Relâchement automatique** : chaque `FF` ou `F0` arme une temporisation de a5+`0x54C` unités (réglage de carto, 50) ; à échéance toutes les commandes sont rendues. Une unité vaut environ 9,77 ms (voir « Temporisations »), soit 0,49 s. La fin de session les rend aussi. Liaison coupée pendant un test : la temporisation suffit.
 * **Maintien** (exécuté, `A1`, `A4`, `B3`) : renvoyée avant l'échéance, la sortie reste forcée sans creux et aucune limite globale n'est apparue (essayé sur 120 fois la temporisation) ; au-delà de l'échéance elle retombe entre deux envois. `3E` et les lectures `21` ne prolongent pas. Les protections matérielles des étages de sortie ne sont pas simulées.
 * **Aucun contrôle du régime** : acceptées moteur tournant.
 * `21 36` et `21 1E` montrent ce que le calculateur décide, pas la broche forcée : **le bit ne bouge pas pendant un test**.
@@ -270,9 +369,10 @@ L'application (0.11.x) permet `30` sur `A1`-`A4`, `AB`, `B3`, `B7` et `31 C2`, m
 | `A2` | Voyant moteur | 1.4 | aucun |
 | `A3` | Compresseur de clim | 1.3 | faible |
 | `A4` | Ventilateur | 0.1 | pales en rotation |
-| `A5` | non identifié | 1.1 | inconnu |
+| `A5` | ventilateur de radiateur (déduit) | 1.1 | inconnu |
 | `AB` | Voyant de préchauffage | 1.5 | aucun |
-| `AC`, `AE` | non identifiés | 0.2, aucun | inconnu |
+| `AC` | support moteur actif (déduit) | 0.2 | inconnu |
+| `AE` | aiguillage des sondes de température (déduit) | aucun | fausse les températures : ne pas commander |
 | `B3` | Relais de préchauffage | 1.6 | bougies sous tension tant que la commande est répétée, sans limite dans le programme |
 | `B7` | Compte-tours | aucun | aucun moteur arrêté |
 | `B9`, `BA`, `BF`, `C0` | non identifiés ou jauge (`BA` force la valeur affichée) | aucun | inconnu |
@@ -285,13 +385,48 @@ Les bits 1.0, 1.2, 1.3, 1.4, 1.5, 1.6 et 0.1 publiés pour `21 36` concordent av
 
 **Ordre** (probable) : n = numéro de cylindre, 1 à l'avant. Les angles d'injection par indice (a5+`0x778`) donnent la séquence 1, 2, 4, 5, 3, qui est l'[ordre d'allumage du Td5](https://workshop-manuals.com/landrover/defendertd5/general_specification_data/). Le n = 6 ne correspond à aucun cylindre.
 
+## Lecture de la mémoire (service `23`)
+
+Exécuté à l'émulateur (`0x1210E4`), **jamais sur véhicule**, absent de la liste blanche. Trame : `05 23 a2 a1 a0 n` + somme (adresse sur 3 octets, n octets). Réponse `n+1 63 …` ; adresse refusée : `03 7F 23 10`. Accès sécurisé requis d'après la table des services (probable).
+
+| Plage | Lecture |
+| --- | --- |
+| `0x000000`-`0x001DFF` (mémoire vive) | acceptée |
+| `0x001E00`-`0x00FFFF` | acceptée si le test de mémoire étendue a réussi (`0x0F4A` bit 3) |
+| `0x110000`-`0x13FFFE` (programme, carto, identification) | acceptée |
+| `0x100000` (code de base), registres | refusée |
+
+Le secteur d'identification (VIN, antidémarrage) est dans la plage acceptée : une lecture large l'emporte.
+
+Valeurs sans lecture `21`, accessibles ainsi (rôle probable) :
+
+| Adresse | Longueur | Contenu |
+| --- | --- | --- |
+| `0x0DAA` | 10 | Temps de charge mesuré de chaque injecteur, cylindres 1 à 5 (comparé aux seuils des défauts d'injecteur) |
+| `0x0F5C` | 4 | Secondes sous tension ; **en mémoire vive seulement** (aucune écriture en flash trouvée), perdu à la coupure du contact (probable, corrige une note précédente) |
+| `0x0408`, `0x0410` | 4 | Période vilebrequin, et la plus courte mémorisée (surrégime) |
+| `0x0BD8` | 2 | Rapport engagé déduit (0 = aucun) |
+
+`0x3D` écrit en mémoire avec le même adressage (non étudié) : à ne jamais envoyer.
+
+## Compléments sur les commandes et lectures
+
+Déduit du code.
+
+* `30 BB` et `30 BE` remplacent les 3e et 4e sorties d'un groupe de quatre sorties modulées ; `21 3C` donne les réglages des deux premières, non identifiées. `30 BC` : modulateur EGR (probable).
+* `21 3F` : deux compteurs d'événements saturant à `0x8000` ; le second est lié au bus CAN (probable).
+* `21 42` : rend la période mesurée `0x09C8`. La table a une seconde entrée `42` (temps d'injecteurs), jamais atteinte.
+* `21 39` bit 4 : moteur en marche (probable).
+* `21 1E` bit 1.0 : jamais posé par le programme.
+* Unités de sortie de table (probable) : débits et limiteurs en 0,01 mg/coup, pressions en 0,01 kPa, rapports cycliques en 0,01 %.
+
 ## Test du compte-tours
 
 Lu dans le programme et rejoué à l'émulateur. Implémenté dans l'application (moteur arrêté, confirmation), **jamais envoyé à un véhicule** par ce projet. La trame et sa réponse `02 70 B7 29` figurent dans un [relevé sur MSB](https://github.com/EA2EGA/Ekaitza_Itzali/tree/master/Sniffing).
 
 * Trame : `03 30 B7 xx` + somme (`E9` pour `FF`). L'application n'envoie que `FF`, puis attend 0,7 s avant de fermer la session.
 * `FF` : sortie forcée à 3 000 tr/min, soit 100 Hz avec 20 impulsions par 600 tr (2 par tour). `F0` : sortie forcée à 0. `00` : rend la main au calculateur.
-* Durée : environ **0,5 s** (50 pas d'environ 10 ms, a5+`0x54C`), puis relâchement automatique. Renvoyer la trame relance la temporisation. Une demande de session ou d'accès l'interrompt.
+* Durée : environ **0,5 s** (50 pas de 9,77 ms, a5+`0x54C`), puis relâchement automatique. Renvoyer la trame relance la temporisation. Une demande de session ou d'accès l'interrompt.
 * Conditions : aucun contrôle du régime dans ce chemin, donc accepté moteur tournant ou arrêté. La session doit avoir passé l'accès sécurisé (probable).
 * Refus : identifiant ou état inconnu, probablement `7F 30 10`. Hors de la bonne session, la commande n'est pas exécutée.
 

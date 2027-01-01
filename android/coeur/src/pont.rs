@@ -191,6 +191,14 @@ impl Sortie for SortieJava<'_, '_> {
         });
     }
 
+    fn appuye(&mut self) -> bool {
+        self.env
+            .borrow_mut()
+            .call_method(self.objet, "appuye", "()Z", &[])
+            .and_then(|v| v.z())
+            .unwrap_or(false)
+    }
+
     fn continuer(&mut self) -> bool {
         self.env
             .borrow_mut()
@@ -224,6 +232,8 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_executer<'l>(
             10 => Mode::CompteTours,
             11 => Mode::Organes,
             12 => Mode::Capteurs,
+            13 => Mode::Charge,
+            14 => Mode::Antidemarrage,
             1000..=1255 => Mode::Maintien((mode - 1000) as u8),
             2000..=2255 => Mode::Injecteur((mode - 2000) as u8),
             _ => Mode::Mesures,
@@ -249,6 +259,8 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_executer<'l>(
                     | Mode::CompteTours
                     | Mode::Organes
                     | Mode::Capteurs
+                    | Mode::Charge
+                    | Mode::Antidemarrage
                     | Mode::Maintien(_)
                     | Mode::Injecteur(_)
             ) {
