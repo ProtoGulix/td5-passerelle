@@ -20,6 +20,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.OpenableColumns
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -33,6 +34,9 @@ import kotlin.concurrent.thread
 
 private const val ACTION_PERMISSION = "fr.protogulix.td5.PERMISSION_USB"
 private const val DEMANDE_CLE = 1
+private const val DEMANDE_REFERENCE = 2
+private const val DEMANDE_EXPORT = 3
+private const val TAILLE_MAP = 118798
 private const val VID_CH340 = 0x1A86
 private const val TAILLE_TABLE_CLES = 0x10000 * 2
 private const val DEPOT = "https://github.com/ProtoGulix/td5-passerelle"
@@ -75,6 +79,7 @@ class MainActivity : Activity(), Actions {
     private var enCours = false
 
     private val fichierCles get() = File(filesDir, "td5_cle.bin")
+    private val fichierReference get() = File(noBackupFilesDir, "reference.map")
     private val preferences get() = getSharedPreferences("reglages", MODE_PRIVATE)
 
     override var simule = false
@@ -165,6 +170,7 @@ class MainActivity : Activity(), Actions {
             Page.TRACES to EcranTraces(this@MainActivity),
             Page.PARAMETRES to EcranParametres(this@MainActivity),
             Page.REFERENCES to EcranReferences(this@MainActivity),
+            Page.CALCULATEUR to EcranCalculateur(this@MainActivity),
         )
         bandeauSimule = texte("MODE SIMULÉ · aucune donnée de la voiture", 16f, police = gras).apply {
             gravity = android.view.Gravity.CENTER
@@ -302,7 +308,13 @@ class MainActivity : Activity(), Actions {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         val source = data?.data
-        if (requestCode != DEMANDE_CLE || resultCode != RESULT_OK || source == null) return
+        if (resultCode != RESULT_OK || source == null) return
+        when (requestCode) {
+            DEMANDE_REFERENCE -> return recevoirReference(source)
+            DEMANDE_EXPORT -> return ecrireCopie(source)
+            DEMANDE_CLE -> Unit
+            else -> return
+        }
         val octets = contentResolver.openInputStream(source)?.use { it.readNBytesCompat(TAILLE_TABLE_CLES + 1) }
         if (octets?.size == TAILLE_TABLE_CLES) {
             fichierCles.writeBytes(octets)
@@ -321,6 +333,82 @@ class MainActivity : Activity(), Actions {
             sortie.write(tampon, 0, n)
         }
         return sortie.toByteArray()
+    }
+
+    // --- Calculateur ---
+
+    override fun nomReference() =
+        if (fichierReference.exists()) preferences.getString("nom_reference", null) ?: "reference.map" else null
+
+    override fun importerReference() {
+        val intention = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*")
+        startActivityForResult(intention, DEMANDE_REFERENCE)
+    }
+
+    private fun recevoirReference(source: Uri) {
+        val octets = contentResolver.openInputStream(source)?.use { it.readNBytesCompat(TAILLE_MAP + 1) }
+        if (octets?.size != TAILLE_MAP || !String(octets, 0, 6, Charsets.US_ASCII).equals("TD5map")) {
+            message("Ce fichier n'est pas un .map Nanocom.")
+            return
+        }
+        val nom = contentResolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+        fichierReference.writeBytes(octets)
+        preferences.edit().putString("nom_reference", nom ?: "reference.map").apply()
+        Calculateur.phase = Phase.ACCUEIL
+        actualiser()
+    }
+
+    override fun lireCarto(complete: Boolean) {
+        if (enCours) return
+        if (Trajet.actif) return message("Terminez d'abord l'enregistrement.")
+        if (!simule) {
+            if (!cableBranche()) return messageCable()
+            if (!cableAutorise()) return autoriserCable()
+            if (!cleImportee()) return message("Importez d'abord la table des clés.")
+        }
+        Calculateur.commencer(complete)
+        lancer(if (complete) Coeur.SAUVEGARDE else Coeur.CARBURANT)
+    }
+
+    override fun arreterLecture() = arret.set(true)
+
+    override fun exporterCopie() {
+        val copie = Calculateur.copie ?: return
+        val intention = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/octet-stream")
+            .putExtra(Intent.EXTRA_TITLE, copie.name)
+        startActivityForResult(intention, DEMANDE_EXPORT)
+    }
+
+    private fun ecrireCopie(destination: Uri) {
+        val copie = Calculateur.copie ?: return
+        val faite = runCatching {
+            contentResolver.openOutputStream(destination)!!.use { sortie -> copie.inputStream().use { it.copyTo(sortie) } }
+        }
+        message(if (faite.isSuccess) "Copie exportée." else "Export impossible.")
+    }
+
+    /** Mémoire lue : garde la copie d'une sauvegarde, puis compare. */
+    private fun recevoirMemoire(octets: ByteArray, simule: Boolean) {
+        if (Calculateur.complete) {
+            val partie = if (simule) "carto_simulateur" else "carto"
+            Calculateur.copie = Sauvegardes.enregistrer(this, octets, partie)
+        }
+        val reference = if (fichierReference.exists()) fichierReference.readBytes() else ByteArray(0)
+        Calculateur.recevoirComparaison(Coeur.comparer(octets, reference) ?: "erreur")
+    }
+
+    /** Fin d'une lecture, réussie ou non. */
+    private fun conclureLecture(reussi: Boolean) {
+        Calculateur.phase = when {
+            reussi -> Phase.RESULTAT
+            arret.get() -> Phase.ACCUEIL
+            else -> Phase.ECHEC
+        }
     }
 
     // --- Trajet ---
@@ -369,6 +457,7 @@ class MainActivity : Activity(), Actions {
         arret.set(false)
         occupe(true)
         actualiser()
+        val lecture = mode == Coeur.CARBURANT || mode == Coeur.SAUVEGARDE
         thread(name = "essai") {
             try {
                 essai(mode, simule)
@@ -376,6 +465,11 @@ class MainActivity : Activity(), Actions {
                 noter("✗ ${e.message ?: e.javaClass.simpleName}")
                 message(e.message ?: e.javaClass.simpleName)
             } finally {
+                // Essai interrompu avant le dialogue : cordon absent, clé manquante…
+                if (lecture && Calculateur.phase == Phase.LECTURE) {
+                    if (Calculateur.erreur.isEmpty()) Calculateur.erreur = "Lecture non démarrée, voir la trace."
+                    conclureLecture(false)
+                }
                 runOnUiThread {
                     occupe(false)
                     actualiser()
@@ -445,18 +539,35 @@ class MainActivity : Activity(), Actions {
     }
 
     private fun executer(mode: Int, port: PortFtdi?, nomPort: String, puce: String) {
-        val suffixe = listOf("test", "defauts")[mode]
+        val suffixe = when (mode) {
+            Coeur.COMPATIBILITE -> "test"
+            Coeur.DEFAUTS -> "defauts"
+            Coeur.CARBURANT -> "carto"
+            else -> "sauvegarde"
+        }
+        val lecture = mode == Coeur.CARBURANT || mode == Coeur.SAUVEGARDE
+        val simulee = port == null
         val cles = if (port == null) ByteArray(0) else fichierCles.readBytes()
         TraceJsonl(this, suffixe, nomPort, puce).use { fichier ->
             val retour = object : Retour() {
                 override fun ligne(texte: String) {
                     if (mode == Coeur.COMPATIBILITE) Validation.conseil = texte
+                    if (lecture && !texte.startsWith("✓")) Calculateur.erreur = texte.removePrefix("✗ ")
                     noter(texte)
                 }
 
                 override fun tableau(texte: String) = Unit
 
                 override fun defauts(texte: String) = Trajet.recevoirDefauts(texte)
+
+                override fun carto(texte: String) = Validation.recevoirCarto(texte)
+
+                override fun progres(lus: Int, total: Int) {
+                    Calculateur.total = total
+                    Calculateur.lus = lus
+                }
+
+                override fun memoire(octets: ByteArray) = recevoirMemoire(octets, simulee)
 
                 override fun trace(tMs: Long, sens: String, hex: String, etiquette: String, code: String) {
                     if (mode == Coeur.COMPATIBILITE) {
@@ -479,6 +590,8 @@ class MainActivity : Activity(), Actions {
                 } else if (Validation.de(Etape.ECHO) != Pas.ECHEC) {
                     Validation.noter(Etape.SESSION, Pas.ECHEC)
                 }
+            } else if (lecture) {
+                conclureLecture(reussi)
             } else if (!reussi) {
                 message("Lecture des défauts non aboutie, voir la trace.")
             }

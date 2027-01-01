@@ -6,6 +6,10 @@ object Coeur {
     const val COMPATIBILITE = 0
     const val DEFAUTS = 1
     const val MESURES = 2
+    /** Lit la partie carburant de la carto (environ 1 min, estimation). */
+    const val CARBURANT = 3
+    /** Lit toute la mémoire lisible (environ 10 min, estimation). */
+    const val SAUVEGARDE = 4
 
     init {
         System.loadLibrary("td5_android")
@@ -13,6 +17,9 @@ object Coeur {
 
     /** Appel bloquant. `port` nul : calculateur simulé. */
     external fun executer(mode: Int, port: PortFtdi?, tableCles: ByteArray, retour: Retour): Boolean
+
+    /** Compare une lecture à un fichier .map ; champs séparés par des tabulations. */
+    external fun comparer(lecture: ByteArray, map: ByteArray): String?
 }
 
 /** Résultats remontés par le cœur, sur le fil de l'essai. */
@@ -20,6 +27,11 @@ abstract class Retour {
     abstract fun ligne(texte: String)
     abstract fun tableau(texte: String)
     abstract fun defauts(texte: String)
+    /** Nom de la carto, lu pendant le test du câble. */
+    open fun carto(texte: String) = Unit
+    open fun progres(lus: Int, total: Int) = Unit
+    /** Mémoire lue en entier : contient le VIN, à ne garder que dans [Sauvegardes]. */
+    open fun memoire(octets: ByteArray) = Unit
     abstract fun trace(tMs: Long, sens: String, hex: String, etiquette: String, code: String)
     abstract fun continuer(): Boolean
 }

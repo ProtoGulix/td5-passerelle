@@ -22,6 +22,8 @@ data class FichierTrace(val uri: Uri, val nom: String, val octets: Long) {
                 "trajet" -> "Trajet"
                 "defauts" -> "Défauts"
                 "test" -> "Test câble"
+                "carto" -> "Lecture carto"
+                "sauvegarde" -> "Sauvegarde carto"
                 else -> "Trace"
             }
             return date?.let { "$type ${it.format(AFFICHAGE)}" } ?: type

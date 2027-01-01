@@ -5,11 +5,18 @@
 //! StartCommunication, StartDiagnosticSession, demande de seed, envoi de la clé.
 
 use crate::defauts::CarteDefauts;
+use crate::identite::Identite;
 use crate::ligne_k::{Erreur, Journal, LigneK, PortK, Reponse};
 use crate::liste_blanche;
 
 /// Pause entre les étapes de l'ouverture, valeur d'Ekaitza_Itzali (main.py).
 pub const DELAI_ETAPES_MS: u32 = 100;
+
+/// Données d'une réponse à la lecture mémoire : `00 LL 63 …` ou `LL 63 …`.
+pub fn donnees_memoire(reponse: &[u8]) -> Option<&[u8]> {
+    let debut = if reponse.first() == Some(&0) { 3 } else { 2 };
+    reponse.get(debut..reponse.len().checked_sub(1)?)
+}
 
 pub struct Session<P: PortK, J: Journal> {
     pub ligne: LigneK<P, J>,
@@ -62,6 +69,24 @@ impl<P: PortK, J: Journal> Session<P, J> {
     /// réponse, à décoder avec [`crate::donnees::mesures_de`].
     pub fn lire(&mut self, requete: &[u8]) -> Result<Reponse, Erreur> {
         self.ligne.echanger(requete)
+    }
+
+    /// Lit le nom de la cartographie annoncé par le calculateur (`02 21 32`).
+    pub fn lire_identite(&mut self) -> Result<Identite, Erreur> {
+        let reponse = self.ligne.echanger(liste_blanche::LECTURE_CARTO)?;
+        Identite::depuis_reponse(reponse.octets()).ok_or(Erreur::ReponseInvalide)
+    }
+
+    /// Lit `taille` octets de la mémoire flash (`05 23`). Les données sont
+    /// renvoyées par [`donnees_memoire`].
+    pub fn lire_memoire(&mut self, adresse: u32, taille: u8) -> Result<Reponse, Erreur> {
+        let trame =
+            liste_blanche::trame_lecture_memoire(adresse, taille).ok_or(Erreur::TrameInterdite)?;
+        let reponse = self.ligne.echanger(&trame)?;
+        match donnees_memoire(reponse.octets()) {
+            Some(d) if d.len() == usize::from(taille) => Ok(reponse),
+            _ => Err(Erreur::ReponseInvalide),
+        }
     }
 
     /// Lit la carte des défauts (`02 21 3B`).

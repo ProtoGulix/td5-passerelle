@@ -2,7 +2,7 @@
 //! Construction et contrôle des trames (docs/protocole-td5.md, section Trames).
 
 /// Taille maximale d'une trame traitée par la bibliothèque, somme comprise.
-pub const TAILLE_MAX: usize = 64;
+pub const TAILLE_MAX: usize = 72;
 
 /// Somme des octets modulo 256.
 pub fn somme_controle(octets: &[u8]) -> u8 {
@@ -36,7 +36,8 @@ pub fn avec_somme(octets: &[u8], sortie: &mut [u8]) -> Option<usize> {
 /// * Format avec adresses (bit 7 à 1) : longueur dans les 6 bits de poids
 ///   faible, suivie de 2 octets d'adresse.
 ///
-/// Renvoie `None` pour une longueur nulle ou un octet de longueur séparé.
+/// Renvoie `None` pour une longueur nulle ou un octet de longueur séparé
+/// (premier octet `00`, voir [`crate::ligne_k`]).
 pub fn longueur_totale(premier: u8) -> Option<usize> {
     if premier & 0x80 != 0 {
         match (premier & 0x3F) as usize {
@@ -53,7 +54,12 @@ pub fn longueur_totale(premier: u8) -> Option<usize> {
 
 /// Identifiant de service d'une trame (requête ou réponse).
 pub fn service(trame: &[u8]) -> Option<u8> {
-    let index = if *trame.first()? & 0x80 != 0 { 3 } else { 1 };
+    let index = match *trame.first()? {
+        // 00, longueur, service : longues réponses à la lecture mémoire.
+        0 => 2,
+        p if p & 0x80 != 0 => 3,
+        _ => 1,
+    };
     trame.get(index).copied()
 }
 

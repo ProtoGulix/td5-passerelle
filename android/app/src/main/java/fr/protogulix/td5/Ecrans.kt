@@ -35,6 +35,12 @@ interface Actions {
     fun renommer(trace: FichierTrace, nom: String)
     fun supprimer(traces: List<FichierTrace>)
     fun ouvrirDepot()
+    /** Nom du fichier .map importé, ou `null`. */
+    fun nomReference(): String?
+    fun importerReference()
+    fun lireCarto(complete: Boolean)
+    fun arreterLecture()
+    fun exporterCopie()
     fun aller(page: Page)
     fun retour()
     fun actualiser()
@@ -48,7 +54,8 @@ enum class Page(val libelle: String, val icone: Int) {
     DEFAUTS("Défauts", R.drawable.ic_warn),
     TRACES("Traces", R.drawable.ic_file),
     PARAMETRES("Paramètres", R.drawable.ic_gear),
-    REFERENCES("Références", R.drawable.ic_book);
+    REFERENCES("Références", R.drawable.ic_book),
+    CALCULATEUR("Calculateur", R.drawable.ic_chip);
 
     val onglet get() = ordinal <= TRACES.ordinal
 }
@@ -224,7 +231,9 @@ class EcranCable(a: Actions) : Ecran(a) {
             echec() -> principal.montrer("Relancer le test", R.drawable.ic_redo)
             else -> principal.montrer("Tester le câble", R.drawable.ic_redo)
         }
-        refaire.visible(testReussi)
+        // En mode simulé, le test reste possible : il donne la carto, donc l'accès au Calculateur.
+        refaire.montrer(if (a.simule) "Tester" else "Refaire", R.drawable.ic_redo)
+        refaire.visible(testReussi || a.simule)
         val libre = !a.enEssai() && !Trajet.actif
         principal.actif(libre || pret())
         refaire.actif(libre)
@@ -239,7 +248,8 @@ class EcranCable(a: Actions) : Ecran(a) {
         else -> Validation.de(e)
     }
 
-    override fun empreinte(): Any = listOf(Etape.values().map { etat(it) }, a.cleImportee(), Validation.conseil)
+    override fun empreinte(): Any =
+        listOf(Etape.values().map { etat(it) }, a.cleImportee(), Validation.conseil, Validation.carto, Calculateur.phase)
 
     private fun teinte(p: Pas) = when (p) {
         Pas.OK -> Teinte.BON
@@ -283,6 +293,28 @@ class EcranCable(a: Actions) : Ecran(a) {
         )
     }
 
+    /** La carto annoncée, et l'accès à l'écran Calculateur. */
+    private fun carte() = with(ui) {
+        val c = Validation.carto
+        val textes = colonne(texte("Carto en place", 14f, Teinte.DISCRET))
+        val titre = when {
+            c == null -> "Calculateur"
+            c.moteur.isEmpty() -> "Code inconnu"
+            else -> "Prévue pour un ${c.moteur}"
+        }
+        textes.addView(texte(titre, 20f, police = gras).place(haut = 2))
+        textes.addView(texte(c?.famille?.ifEmpty { "Véhicule non reconnu" } ?: "Lecture de la carto", 14f).place(haut = 2))
+        val carte = ligne(
+            icone(R.drawable.ic_chip).place(dp(28), dp(28)),
+            textes.place(0, poids = 1f, gauche = 12),
+            texte("›", 30f).place(WRAP_CONTENT, gauche = 8),
+        )
+        carte.background = fond(Teinte.CASE, Teinte.TEXTE)
+        carte.setPadding(dp(12), dp(10), dp(12), dp(10))
+        carte.setOnClickListener { a.aller(Page.CALCULATEUR) }
+        ajouter(carte, 12)
+    }
+
     override fun dessiner() = with(ui) {
         corps.removeAllViews()
         val cordon = etat(Etape.CABLE)
@@ -307,6 +339,7 @@ class EcranCable(a: Actions) : Ecran(a) {
                 if (a.cleImportee()) null else ({ a.importerCle() }),
             ),
         )
+        if (Validation.carto != null || Calculateur.phase != Phase.ACCUEIL) carte()
         if (!a.simule && echec() && Validation.conseil.isNotEmpty()) note(Validation.conseil.removePrefix("✗ "))
     }
 }

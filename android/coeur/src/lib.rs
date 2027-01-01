@@ -4,5 +4,6 @@
 //! [`essai`] ne dépend pas d'Android et se teste sur PC avec le calculateur
 //! simulé ; [`pont`] le relie à Java par JNI.
 
+pub mod carto;
 pub mod essai;
 mod pont;

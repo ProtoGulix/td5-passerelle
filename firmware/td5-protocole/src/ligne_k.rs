@@ -165,25 +165,56 @@ impl<P: PortK, J: Journal> LigneK<P, J> {
             octets: [0; TAILLE_MAX],
             taille: 0,
         };
+        // Le contenu de la mémoire (VIN, antidémarrage) n'entre jamais dans le
+        // journal : au plus les 3 premiers octets d'une réponse à sa lecture.
+        let memoire = liste_blanche::est_lecture_memoire(requete);
+        let visibles = |n: usize| if memoire { n.min(3) } else { n };
+
         if self.port.read_exact(&mut reponse.octets[..1]) == 0 {
             return Err(self.echec(Erreur::PasDeReponse, etiquette, &[]));
         }
-        let total = match trames::longueur_totale(reponse.octets[0]) {
-            Some(t) if t <= TAILLE_MAX => t,
-            _ => return Err(self.echec(Erreur::ReponseInvalide, etiquette, &reponse.octets[..1])),
+        let mut entete = 1;
+        let total = if reponse.octets[0] == 0 {
+            // 00, longueur, données, somme.
+            entete += self.port.read_exact(&mut reponse.octets[1..2]);
+            match reponse.octets[1] {
+                0 => None,
+                l => Some(usize::from(l) + 3),
+            }
+        } else {
+            trames::longueur_totale(reponse.octets[0])
         };
-        reponse.taille = 1 + self.port.read_exact(&mut reponse.octets[1..total]);
+        let total = match total {
+            Some(t) if t <= TAILLE_MAX && t > entete => t,
+            _ => {
+                return Err(self.echec(
+                    Erreur::ReponseInvalide,
+                    etiquette,
+                    &reponse.octets[..entete],
+                ));
+            }
+        };
+        reponse.taille = entete + self.port.read_exact(&mut reponse.octets[entete..total]);
         if reponse.taille != total {
             return Err(self.echec(
                 Erreur::ReponseIncomplete,
                 etiquette,
-                &reponse.octets[..reponse.taille],
+                &reponse.octets[..visibles(reponse.taille)],
             ));
         }
         if !trames::somme_valide(reponse.octets()) {
-            return Err(self.echec(Erreur::SommeFausse, etiquette, &reponse.octets[..total]));
+            return Err(self.echec(
+                Erreur::SommeFausse,
+                etiquette,
+                &reponse.octets[..visibles(total)],
+            ));
         }
-        self.journal.rx(reponse.octets(), etiquette);
+        if memoire && trames::service(reponse.octets()) != Some(SERVICE_REPONSE_NEGATIVE) {
+            self.journal
+                .info("réponse de lecture mémoire, données non enregistrées");
+        } else {
+            self.journal.rx(reponse.octets(), etiquette);
+        }
 
         let octets = reponse.octets();
         match trames::service(octets) {
@@ -197,7 +228,7 @@ impl<P: PortK, J: Journal> LigneK<P, J> {
             _ => Err(self.echec(
                 Erreur::ServiceInattendu,
                 etiquette,
-                &reponse.octets[..total],
+                &reponse.octets[..visibles(total)],
             )),
         }
     }
