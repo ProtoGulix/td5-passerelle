@@ -10,6 +10,26 @@ class SyntheseTest {
     private val lancement = n(Qui.APP, "Lancement 0.8.0, x")
 
     @Test
+    fun chaqueEssaiDOrganeEstRepris() {
+        val notes = listOf(
+            lancement,
+            n(Qui.VOUS, "Maintenir le ventilateur"),
+            n(Qui.APP, "Test d'organe A4 : fini  (2989 ms)"),
+            n(Qui.VOUS, "Ventilateur : constaté"),
+            lancement,
+            n(Qui.VOUS, "Confirmer l'impulsion sur l'injecteur 2"),
+            n(Qui.APP, "Impulsion sur l'injecteur 2 : moteur 780 tr/min"),
+        )
+        assertEquals(
+            listOf(
+                "01/01 13:00  Ventilateur : commande acceptée après 2989 ms · réponse : oui, a réagi",
+                "01/01 13:00  Injecteur 2 : moteur tournant (780 tr/min)",
+            ),
+            Synthese.essais(notes),
+        )
+    }
+
+    @Test
     fun apresUnPlantageOnRevientALaSessionPrecedente() {
         val notes = listOf(lancement, n(Qui.VOUS, "Lire la carto"), lancement, n(Qui.VOUS, "Envoyer un rapport"))
         assertEquals("Lire la carto", Synthese.session(notes)[1].texte)

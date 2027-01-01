@@ -146,7 +146,7 @@ private fun Ecran.raconter(ui: Ui, corps: android.widget.LinearLayout, t: TestOr
 
 private fun noter(nom: String, oui: Boolean) {
     Direct.constater(oui)
-    JournalApp.noter("$nom : ${if (oui) "constaté" else "rien constaté"}", Qui.VOUS)
+    JournalApp.noter("$nom : ${if (oui) "a réagi" else "n'a pas réagi"}", Qui.VOUS)
 }
 
 /** Un organe : maintenir pour commander, lâcher pour arrêter. */

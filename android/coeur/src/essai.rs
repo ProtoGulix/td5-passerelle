@@ -711,13 +711,20 @@ fn mesures<P: PortK, S: Sortie>(
         }
         let mut tableau = String::new();
         for (i, requete) in requetes.iter().enumerate() {
-            if refus[i] >= MAX_REFUS || !sortie.continuer() {
+            // Arrêt demandé : un cycle coupé ne doit pas remplacer le dernier complet.
+            if !sortie.continuer() {
+                return true;
+            }
+            if refus[i] >= MAX_REFUS {
                 continue;
             }
             if [
                 liste_blanche::LECTURE_VITESSE,
                 liste_blanche::LECTURE_INJECTION,
                 liste_blanche::LECTURE_ERREUR_REGIME,
+                // Restées sans réponse une fois sur la voiture (01/01, 0.11.0).
+                liste_blanche::LECTURE_TEMPERATURES,
+                liste_blanche::LECTURE_EQUILIBRAGE,
             ]
             .contains(requete)
             {

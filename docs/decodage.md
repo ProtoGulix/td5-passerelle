@@ -248,7 +248,7 @@ Unités des axes, d'après l'entrée : régime en tr/min, vitesse en km/h, temp�
 
 ## Commandes de test des organes
 
-Programme (`0x12676C`). **Rien n'a été envoyé à un véhicule** au 01/01/2027. L'application (0.11.0) permet `30` sur `A1`-`A4`, `AB`, `B3`, `B7` et `31 C2`, moteur arrêté, après confirmation ([sécurité](securite.md#écriture-autorisée)) ; elle renvoie la trame environ toutes les 0,2 à 0,3 s tant que le doigt reste posé.
+Programme (`0x12676C`). **Premier essai sur véhicule (NNN, 01/01/2027, moteur arrêté)** : `30 A3` maintenue 1,8 s et `30 A4` maintenue 3 s acceptées, compresseur et ventilateur ont réagi (constaté par la personne). Les autres essais ne sont pas encore relevés. L'application (0.11.0) permet `30` sur `A1`-`A4`, `AB`, `B3`, `B7` et `31 C2`, moteur arrêté, après confirmation ([sécurité](securite.md#écriture-autorisée)) ; elle renvoie la trame environ toutes les 0,2 à 0,3 s tant que le doigt reste posé.
 
 **Exécuté à l'émulateur** (demande passée à l'aiguillage `0x1215DE` puis à la réponse `0x120232`) : réponses et refus de `30` et `31 C2`, refus de `C2` moteur tournant, acceptation de `30` moteur tournant, commande ignorée sans accès sécurisé, broche forcée `A0`-`AE`, drapeaux de `21 36` inchangés, relâchement à échéance (compteur avancé à la main) et à la fin de session, paramètres de `30 BD`. **Déduit du code** : noms des organes, durée réelle de la temporisation, impulsion d'injecteur, sorties `B3`, `B7`, `B9`-`C0` au-delà de l'armement.
 

@@ -68,6 +68,54 @@ object Synthese {
     /** Une action demandée, pas un simple changement d'écran. */
     private fun geste(n: Note) = n.qui == Qui.VOUS && !n.texte.startsWith(ECRAN)
 
+    private val ORGANE = Regex("Test d'organe ([0-9A-F]{2}) : (\\w+) *(.*?) *\\((\\d+) ms\\)")
+    private val INJECTEUR = Regex("Impulsion sur l'injecteur (\\d) : (\\w+) *(.*)")
+    private val REPONSE = Regex(".* : (a réagi|n'a pas réagi|constaté|rien constaté)")
+    private val ISSUES = mapOf(
+        "fini" to "commande acceptée",
+        "limite" to "arrêt automatique",
+        "moteur" to "moteur tournant",
+        "refuse" to "refusé",
+        "impossible" to "rien envoyé",
+        "incertain" to "pas de réponse claire",
+    )
+
+    /** Tous les essais d'organes et d'injecteurs encore au journal, avec la réponse donnée. */
+    fun essais(notes: List<Note>): List<String> {
+        val essais = mutableListOf<String>()
+        var simule = false
+        var attendReponse = false
+        notes.forEach { n ->
+            if (geste(n) && !REPONSE.matches(n.texte)) simule = false
+            if (n.texte.startsWith("Calculateur simulé")) simule = true
+            val organe = ORGANE.matchEntire(n.texte)
+            val injecteur = INJECTEUR.matchEntire(n.texte)
+            val essai = when {
+                organe != null -> {
+                    val (id, verdict, motif, ms) = organe.destructured
+                    val nom = ORGANES.firstOrNull { "%02X".format(it.id) == id }?.nom ?: id
+                    val duree = if (ms == "0") "" else " après $ms ms"
+                    "$nom : ${ISSUES[verdict] ?: verdict}$duree" to motif
+                }
+                injecteur != null -> {
+                    val (numero, verdict, motif) = injecteur.destructured
+                    "Injecteur $numero : ${ISSUES[verdict] ?: verdict}" to motif
+                }
+                else -> null
+            }
+            if (essai != null) {
+                val motif = if (essai.second.isEmpty()) "" else " (${essai.second})"
+                essais.add("${n.date.substringBeforeLast(':')}  ${essai.first}$motif${if (simule) " [simulé]" else ""}")
+                attendReponse = true
+            } else if (attendReponse && n.qui == Qui.VOUS && REPONSE.matches(n.texte)) {
+                val oui = n.texte.endsWith(": a réagi") || n.texte.endsWith(": constaté")
+                essais[essais.lastIndex] = essais.last() + " · réponse : ${if (oui) "oui, a réagi" else "non, rien"}"
+                attendReponse = false
+            }
+        }
+        return essais
+    }
+
     private fun operation(n: Note) = geste(n) && (n.texte in OPERATIONS || n.texte.startsWith("Exporter"))
 
     private fun rangement(n: Note) = geste(n) &&
