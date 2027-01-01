@@ -283,6 +283,43 @@ Les bits 1.0, 1.2, 1.3, 1.4, 1.5, 1.6 et 0.1 publiés pour `21 36` concordent av
 
 **Ordre** (probable) : n = numéro de cylindre, 1 à l'avant. Les angles d'injection par indice (a5+`0x778`) donnent la séquence 1, 2, 4, 5, 3, qui est l'[ordre d'allumage du Td5](https://workshop-manuals.com/landrover/defendertd5/general_specification_data/). Le n = 6 ne correspond à aucun cylindre.
 
+## Lecture de la mémoire (service `23`)
+
+Exécuté à l'émulateur (`0x1210E4`), **jamais sur véhicule**, absent de la liste blanche. Trame : `05 23 a2 a1 a0 n` + somme (adresse sur 3 octets, n octets). Réponse `n+1 63 …` ; adresse refusée : `03 7F 23 10`. Accès sécurisé requis d'après la table des services (probable).
+
+| Plage | Lecture |
+| --- | --- |
+| `0x000000`-`0x001DFF` (mémoire vive) | acceptée |
+| `0x001E00`-`0x00FFFF` | acceptée si le test de mémoire étendue a réussi (`0x0F4A` bit 3) |
+| `0x110000`-`0x13FFFE` (programme, carto, identification) | acceptée |
+| `0x100000` (code de base), registres | refusée |
+
+Le secteur d'identification (VIN, antidémarrage) est dans la plage acceptée : une lecture large l'emporte.
+
+Valeurs sans lecture `21`, accessibles ainsi (rôle probable) :
+
+| Adresse | Longueur | Contenu |
+| --- | --- | --- |
+| `0x0DAA` | 10 | Temps de charge mesuré de chaque injecteur, cylindres 1 à 5 (comparé aux seuils des défauts d'injecteur) |
+| `0x0F5C` | 4 | Compteur de temps de fonctionnement, conservé en mémoire non volatile ; unité non établie |
+| `0x0408`, `0x0410` | 4 | Période vilebrequin, et la plus courte mémorisée (surrégime) |
+| `0x0BD8` | 2 | Rapport engagé déduit (0 = aucun) |
+
+`0x3D` écrit en mémoire avec le même adressage (non étudié) : à ne jamais envoyer.
+
+## Compléments sur les commandes et lectures
+
+Déduit du code.
+
+* `30 A5` et `30 AC` forcent des sorties que le programme n'active jamais sur cette variante (bits 1.1 et 0.2 de `21 36` toujours à 0).
+* `30 AE` : sortie activée par le programme sur seuil de température de liquide (probablement le ventilateur de radiateur).
+* `30 BB` et `30 BE` remplacent les 3e et 4e sorties d'un groupe de quatre sorties modulées ; `21 3C` donne les réglages des deux premières, non identifiées. `30 BC` : modulateur EGR (probable).
+* `21 3F` : deux compteurs d'événements saturant à `0x8000` ; le second est lié au bus CAN (probable).
+* `21 42` : rend la période mesurée `0x09C8`. La table a une seconde entrée `42` (temps d'injecteurs), jamais atteinte.
+* `21 39` bit 4 : moteur en marche (probable).
+* `21 1E` bit 1.0 : jamais posé par le programme.
+* Unités de sortie de table (probable) : débits et limiteurs en 0,01 mg/coup, pressions en 0,01 kPa, rapports cycliques en 0,01 %.
+
 ## Test du compte-tours
 
 Lu dans le programme et rejoué à l'émulateur. Implémenté dans l'application (moteur arrêté, confirmation), **jamais envoyé à un véhicule** par ce projet. La trame et sa réponse `02 70 B7 29` figurent dans un [relevé sur MSB](https://github.com/EA2EGA/Ekaitza_Itzali/tree/master/Sniffing).
