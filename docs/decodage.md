@@ -239,7 +239,7 @@ Les sondes de liquide et de carburant partagent une voie de mesure (`0x04F4`). L
 
 ## Temporisations
 
-L'interruption périodique (`0x117BC4`, vecteur `0x52`, période réglée à 8) décrémente les temporisations par groupes : chaque appel, tous les 10, tous les 1024, puis par 60 et 3600. Avec une horloge de référence de 32,768 kHz (déduit, cohérent avec les 1024 appels par seconde), un appel vaut 0,977 ms et le groupe suivant 9,77 ms. Le compteur `0x0F5C` avance d'une unité tous les 1024 appels : **des secondes sous tension**.
+L'interruption périodique (`0x117BC4`, vecteur `0x52`, période réglée à 8) décrémente les temporisations par groupes : chaque appel, tous les 10, tous les 1024, puis par 60 et 3600. Avec une horloge de référence de 32,768 kHz (déduit, cohérent avec les 1024 appels par seconde), un appel vaut 0,977 ms et le groupe suivant 9,77 ms. Le compteur `0x0F5C` avance d'une unité tous les 1024 appels : des secondes sous tension, au sens de la RAM du calculateur (voir plus bas, pas remis à zéro au contact).
 
 ## Tables sans rôle : comparaison aux 49 cartos de base
 
@@ -401,7 +401,7 @@ Valeurs sans lecture `21`, accessibles ainsi (rôle probable) :
 | Adresse | Longueur | Contenu |
 | --- | --- | --- |
 | `0x0DAA` | 10 | Temps de charge mesuré de chaque injecteur, cylindres 1 à 5 (comparé aux seuils des défauts d'injecteur) |
-| `0x0F5C` | 4 | Secondes sous tension ; **en mémoire vive seulement** (aucune écriture en flash trouvée), perdu à la coupure du contact (probable, corrige une note précédente) |
+| `0x0F5C` | 4 | Secondes sous tension, **depuis la dernière coupure complète de l'alimentation du calculateur** (pas depuis la mise du contact) : relevé sur véhicule, 02/01 (`20987472`…`20987476`, +1/s), soit plusieurs mois d'alimentation continue. Corrige deux notes précédentes : ni remis à zéro au contact, ni sauvegardé en flash (aucune écriture trouvée, toujours vrai) — la RAM du calculateur ne semble jamais se vider tant que la batterie reste branchée (probable) |
 | `0x0408`, `0x0410` | 4 | Période vilebrequin, et la plus courte mémorisée (surrégime) |
 | `0x0BD8` | 2 | Rapport engagé déduit (0 = aucun) |
 
