@@ -239,7 +239,7 @@ Les sondes de liquide et de carburant partagent une voie de mesure (`0x04F4`). L
 
 ## Temporisations
 
-L'interruption périodique (`0x117BC4`, vecteur `0x52`, période réglée à 8) décrémente les temporisations par groupes : chaque appel, tous les 10, tous les 1024, puis par 60 et 3600. Avec une horloge de référence de 32,768 kHz (déduit, cohérent avec les 1024 appels par seconde), un appel vaut 0,977 ms et le groupe suivant 9,77 ms. Le compteur `0x0F5C` avance d'une unité tous les 1024 appels : des secondes sous tension, au sens de la RAM du calculateur (voir plus bas, pas remis à zéro au contact).
+L'interruption périodique (`0x117BC4`, vecteur `0x52`, période réglée à 8) décrémente les temporisations par groupes : chaque appel, tous les 10, tous les 1024, puis par 60 et 3600. Avec une horloge de référence de 32,768 kHz (déduit, cohérent avec les 1024 appels par seconde), un appel vaut 0,977 ms et le groupe suivant 9,77 ms. Le compteur `0x0F5C` avance d'une unité tous les 1024 appels, uniquement contact mis (confirmé sur véhicule, voir plus bas) : des secondes sous tension, conservées contact coupé.
 
 ## Tables sans rôle : comparaison aux 49 cartos de base
 
@@ -266,6 +266,8 @@ Stocké dans une liste circulaire à `0x13A000` (secteur d'identification), enre
 **Longueur de la réponse** : confirmée par le programme à 50 octets en session normale (`0x120B32`, `c1e`=`0x32`), ou 53 en session étendue (`c1e`=`0x35`). Recoupé sur véhicule (02/01) : réponse à `1A 87` bien de 50 octets. Avec l'en-tête (longueur, service, identifiant, 3 octets) et la somme (1 octet), les données utiles font **46 octets**, exactement la taille d'un enregistrement.
 
 **Pas de structure interne dans le programme** : il renvoie l'enregistrement tel qu'il a été écrit par `3B 87`, sans relire ni vérifier un format particulier. La référence externe parfois citée (VIN en ASCII sur 11 octets + 3 BCD, réponse de 18 octets au total) ne correspond pas à la longueur réellement observée ici (50 octets) : à ne pas utiliser telle quelle pour ce calculateur. Sans un enregistrement connu à comparer (VIN déjà lu ailleurs, par un Nanocom par exemple), la position exacte du VIN dans les 46 octets n'est pas établie ; je ne peux pas la donner avec certitude.
+
+**Hypothèse de lecture (probable, d'après un relevé sur véhicule, 02/01)** : les 11 premiers octets en ASCII puis 3 octets en DCB (6 chiffres) forment les 17 caractères du VIN ; la suite ressemblerait à une date en DCB puis une référence (lettres + DCB). Cohérent avec la longueur de 46 octets (VIN sur 14 octets, 32 restants pour le reste) ; la référence externe ne couvrait donc probablement que ce début. Non confirmée avec un VIN connu.
 
 ### Antidémarrage
 
@@ -313,6 +315,10 @@ Recherché : tout appel à la routine d'écriture flash (`0x1E00`), pour trouver
 * **Un petit compteur RAM** (`0x0812`/`0x0600`, indices `0x046C`/`0x0470`) à côté de ces routines : rôle inconnu, pas creusé.
 
 Rien d'autre d'utilisable en lecture n'est apparu. La mémoire des défauts reste la seule zone non volatile intéressante pour l'app, déjà accessible par `17`/`18`/`14`.
+
+## Débitmètre : le calcul confirme l'absence de signal
+
+Vérifié dans le code (`0x11A578`) : la masse d'air par coup est `débit_mesuré × 0x8235 ÷ (régime × a5+0x592)`. Relevé sur véhicule (02/01) : une valeur de débit quasiment fixe, divisée par un régime qui monte quand on accélère — donc une masse par coup qui **descend** à l'accélération. C'est exactement ce que donne la formule quand le débit mesuré ne bouge pas (débitmètre muet), sans qu'il y ait d'inversion ni de mauvaise lecture : **prouvé**, pas un défaut de pièce.
 
 ## Conditions des défauts
 
@@ -405,7 +411,7 @@ Valeurs sans lecture `21`, accessibles ainsi (rôle probable) :
 | Adresse | Longueur | Contenu |
 | --- | --- | --- |
 | `0x0DAA` | 10 | Temps de charge mesuré de chaque injecteur, cylindres 1 à 5 (comparé aux seuils des défauts d'injecteur) |
-| `0x0F5C` | 4 | Secondes sous tension, **depuis la dernière coupure complète de l'alimentation du calculateur** (pas depuis la mise du contact) : relevé sur véhicule, 02/01 (`20987472`…`20987476`, +1/s), soit plusieurs mois d'alimentation continue. Corrige deux notes précédentes : ni remis à zéro au contact, ni sauvegardé en flash (aucune écriture trouvée, toujours vrai) — la RAM du calculateur ne semble jamais se vider tant que la batterie reste branchée (probable) |
+| `0x0F5C` | 4 | Secondes sous tension : avance uniquement contact mis (prouvé par le code, aucune condition sur le régime), **s'arrête et garde sa valeur contact coupé** (confirmé deux fois sur véhicule, 02/01). Aucune écriture en flash trouvée pour autant : très probablement une petite zone de RAM maintenue par une alimentation séparée (pile ou condensateur de sauvegarde), comme en ont beaucoup de calculateurs pour ce genre de compteur, plutôt qu'une sauvegarde active |
 | `0x0408`, `0x0410` | 4 | Période vilebrequin, et la plus courte mémorisée (surrégime) |
 | `0x0BD8` | 2 | Rapport engagé déduit (0 = aucun) |
 
