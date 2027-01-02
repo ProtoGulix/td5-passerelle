@@ -12,6 +12,7 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 
 ### Ajouté
 
+- Application Android 0.15.5 : en mode simulé, « Connexion » coche les étapes en vert comme en réel ; le bandeau reste jaune.
 - Application Android 0.15.4 : en mode simulé, le bandeau du titre passe en jaune avec « SIMULÉ » à gauche de l'engrenage ; l'ancien bandeau séparé est supprimé.
 - Application Android 0.15.3 : VIN du calculateur décodé (11 caractères puis la série en BCD), « Coupe le moteur » en rouge sur « Organes », compteur affiché en « Heures calculateur ». Les écrans de Diagnostic montrent leurs valeurs en gris avant la lecture, sans écran vide.
 - Application Android 0.15.2 : sur « Organes », les tests sont bloqués tant que le moteur n'est pas lu à l'arrêt. Le compteur de « Charge injecteurs » n'est plus présenté comme une durée depuis le contact (démenti sur véhicule). Quand le VIN n'est pas repéré, la carte VIN montre la réponse brute, à l'écran seulement.

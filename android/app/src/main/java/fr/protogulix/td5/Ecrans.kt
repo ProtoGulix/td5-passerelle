@@ -308,13 +308,13 @@ class EcranCable(a: Actions) : Ecran(a) {
         commander(principal)
     }
 
-    private fun pret() = a.simule || Validation.de(Etape.SESSION) == Pas.OK
+    private fun pret() = Validation.de(Etape.SESSION) == Pas.OK
     private fun echec() = Etape.values().any { Validation.de(it) == Pas.ECHEC }
 
     override fun bandeau() = when {
-        a.simule -> Bandeau("Connexion", "Sans cordon ni voiture")
-        a.enEssai() -> Bandeau("Connexion en cours", "Contact mis")
-        Validation.de(Etape.SESSION) == Pas.OK -> Bandeau("Connecté", "Calculateur joint", Teinte.BON)
+        a.enEssai() -> Bandeau("Connexion en cours", if (a.simule) "Calculateur simulé" else "Contact mis")
+        pret() -> Bandeau("Connecté", if (a.simule) "Calculateur simulé" else "Calculateur joint", Teinte.BON)
+        a.simule && !echec() -> Bandeau("Connexion", "Sans cordon ni voiture")
         Validation.de(Etape.ECHO) == Pas.ECHEC -> Bandeau("Pas d'écho", "Brancher la prise OBD, contact mis", Teinte.ERREUR)
         echec() -> Bandeau("Connexion non aboutie", "Voir ci-dessous", Teinte.ERREUR)
         a.cableBranche() -> Bandeau("Cordon branché", "Contact mis, se connecter")
@@ -325,7 +325,7 @@ class EcranCable(a: Actions) : Ecran(a) {
         val autoriser = !a.simule && a.cableBranche() && !a.cableAutorise()
         when {
             autoriser -> principal.montrer("Autoriser le câble", R.drawable.ic_lock, true)
-            pret() && !a.simule -> principal.montrer("Refaire", R.drawable.ic_redo, false)
+            pret() -> principal.montrer("Refaire", R.drawable.ic_redo, false)
             echec() -> principal.montrer("Réessayer", R.drawable.ic_redo, true)
             else -> principal.montrer("Connexion", R.drawable.ic_redo, true)
         }
@@ -334,7 +334,8 @@ class EcranCable(a: Actions) : Ecran(a) {
 
     /** Les trois premières étapes se lisent sur le téléphone, sans connexion. */
     private fun etat(e: Etape): Pas = when {
-        a.simule -> Pas.ATTENTE
+        // En simulé, le téléphone n'est pas examiné : tout vient de la connexion.
+        a.simule -> Validation.de(e)
         e == Etape.USB && a.usbHote() -> Pas.OK
         e == Etape.CABLE && a.cableBranche() -> Pas.OK
         e == Etape.ACCES && a.cableBranche() && a.cableAutorise() -> Pas.OK
