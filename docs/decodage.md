@@ -120,6 +120,16 @@ Vérifications sur les [49 cartos de base](https://github.com/Luca72/Td5MapEdito
 
 Les autres bits « confirmés » ou « publiés » sont fixés par le programme ou sa carto : les changer revient à modifier la carto. Ce que fait l'écriture « options montées » d'un Nanocom reste inconnu.
 
+### Vérifié en exécutant le programme
+
+`python -m td5.emulation sauvegarde.bin` (tools/python) exécute le traitement du service 21 sur PC, à partir d'un `.bin` ou d'un `.map`. Avec la mémoire vive à zéro, 25 bits de `21 20` sur 32 sortent identiques à la réponse réelle : les 11 fixes, les 5 bits de carto (1, 20, 24, 25, 26) et 9 bits jamais posés. Les 7 autres (0, 3, 16, 19, 27, 28, 31) dépendent de drapeaux en RAM, qu'on ne peut que déduire d'une réponse.
+
+### Autres programmes
+
+Essayé sur les 49 cartos de base de [Td5MapEditor](https://github.com/Luca72/Td5MapEditor) (préfixes `sthd`, `sthl`, `suhd`, `surd`, `svd`, `svl`, `swd`) : table et traitement retrouvés partout, 37 identifiants répondent, et `21 20` a la même forme (mêmes bits fixes, mêmes sources). Seules les adresses RAM et les décalages dans la carto changent : `--bits` les donne pour un fichier. Réponses non comparées à un véhicule, sauf `sttlp009`. Aucun programme MSB essayé.
+
+Les codes injecteurs (`21 3D`) viennent d'une mémoire absente de la sauvegarde. `21 33` lit le code de base, absent aussi.
+
 ## Contacteurs (`21 1E`) et sorties (`21 36`)
 
 Le programme recopie des entrées anti-rebond dans `0x0C38`-`0x0C39` ; les noms publiés (même référence) suivent les mêmes groupes. Octet 0 = premier octet de données.
