@@ -897,6 +897,8 @@ class MainActivity : Activity(), Actions {
         }
         if (simule) {
             noter("Calculateur simulé : ne vérifie ni le câble ni le véhicule.")
+            // Mêmes coches qu'en réel ; l'écho, la session et les options viennent du dialogue simulé.
+            if (test) listOf(Etape.USB, Etape.CABLE, Etape.ACCES, Etape.PORT).forEach { Validation.noter(it) }
             executer(mode, null, "simulateur", "aucune (simulateur)")
             return
         }
