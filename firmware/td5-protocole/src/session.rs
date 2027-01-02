@@ -117,6 +117,27 @@ impl<P: PortK, J: Journal> Session<P, J> {
         }
     }
 
+    /// Force un actionneur (`30 id FF`). Le calculateur le relâche seul après
+    /// une courte temporisation. L'appelant a vérifié que le moteur est arrêté.
+    #[cfg(feature = "actionneurs")]
+    pub fn commander_organe(&mut self, id: u8) -> Result<(), Erreur> {
+        let reponse = self.ligne.commander_organe(id)?;
+        match reponse.octets() {
+            [0x02, 0x70, r, _] if *r == id => Ok(()),
+            _ => Err(Erreur::ReponseInvalide),
+        }
+    }
+
+    /// Une impulsion sur l'injecteur `n` (`31 C2 n`).
+    #[cfg(feature = "actionneurs")]
+    pub fn impulsion_injecteur(&mut self, n: u8) -> Result<(), Erreur> {
+        let reponse = self.ligne.impulsion_injecteur(n)?;
+        match reponse.octets() {
+            [0x02, 0x71, 0xC2, _] => Ok(()),
+            _ => Err(Erreur::ReponseInvalide),
+        }
+    }
+
     /// Lit la carte des défauts (`02 21 3B`).
     pub fn lire_defauts(&mut self) -> Result<CarteDefauts, Erreur> {
         let reponse = self.ligne.echanger(liste_blanche::LECTURE_DEFAUTS)?;

@@ -62,6 +62,14 @@ pub enum Mode {
     Air,
     /// Commande le compte-tours, moteur arrêté.
     CompteTours,
+    /// États des sorties (`21 36`), en boucle jusqu'à l'arrêt demandé.
+    Organes,
+    /// Tensions des capteurs (`21 43`), en boucle jusqu'à l'arrêt demandé.
+    Capteurs,
+    /// Force un actionneur tant que le doigt reste, moteur arrêté.
+    Maintien(u8),
+    /// Une impulsion sur un injecteur (1 à 5), moteur arrêté.
+    Injecteur(u8),
 }
 
 /// Méthode de l'impulsion basse d'initialisation.
@@ -264,10 +272,20 @@ pub fn executer<P: PortEssai, S: Sortie>(
         Mode::Sauvegarde => memoire(&mut session, MEMOIRE_DEBUT, &generer_cle, &tampon, sortie),
         Mode::Effacement => effacement(&mut session, &tampon, sortie),
         Mode::Serie => serie(&mut session, &generer_cle, &tampon, sortie),
-        Mode::Options => options(&mut session, &tampon, sortie),
+        Mode::Options => {
+            injecteurs(&mut session, &tampon, sortie);
+            options(&mut session, &tampon, sortie)
+        }
         Mode::Contacteurs => direct::contacteurs(&mut session, &tampon, sortie),
         Mode::Air => direct::air(&mut session, &tampon, sortie),
         Mode::CompteTours => direct::compte_tours(&mut session, &tampon, sortie),
+        Mode::Organes => direct::organes(&mut session, &tampon, sortie),
+        Mode::Capteurs => direct::capteurs(&mut session, &tampon, sortie),
+        Mode::Maintien(id) => {
+            let max = direct::duree_max(id);
+            direct::maintenir(&mut session, &tampon, sortie, id, max)
+        }
+        Mode::Injecteur(n) => direct::injecteur(&mut session, &tampon, sortie, n),
     };
     // Sans cela, le calculateur refuse l'ouverture suivante.
     session.fermer();
@@ -432,10 +450,15 @@ fn injecteurs<P: PortK, S: Sortie>(
     let resultat = session.lire(liste_blanche::LECTURE_INJECTEURS);
     tampon.vider(sortie);
     match resultat {
-        Ok(r) => sortie.ligne(&format!(
-            "✓ Codage des injecteurs (21 3D, brut) : {}",
-            hexa(r.octets())
-        )),
+        Ok(r) => {
+            sortie.ligne(&format!(
+                "✓ Codage des injecteurs (21 3D, brut) : {}",
+                hexa(r.octets())
+            ));
+            if let Some(t) = direct::injecteurs(r.octets()) {
+                sortie.tableau(&t);
+            }
+        }
         Err(e) => sortie.ligne(&format!("✗ Codage des injecteurs non lu : {e}")),
     }
 }
@@ -688,13 +711,20 @@ fn mesures<P: PortK, S: Sortie>(
         }
         let mut tableau = String::new();
         for (i, requete) in requetes.iter().enumerate() {
-            if refus[i] >= MAX_REFUS || !sortie.continuer() {
+            // Arrêt demandé : un cycle coupé ne doit pas remplacer le dernier complet.
+            if !sortie.continuer() {
+                return true;
+            }
+            if refus[i] >= MAX_REFUS {
                 continue;
             }
             if [
                 liste_blanche::LECTURE_VITESSE,
                 liste_blanche::LECTURE_INJECTION,
                 liste_blanche::LECTURE_ERREUR_REGIME,
+                // Restées sans réponse une fois sur la voiture (01/01, 0.11.0).
+                liste_blanche::LECTURE_TEMPERATURES,
+                liste_blanche::LECTURE_EQUILIBRAGE,
             ]
             .contains(requete)
             {

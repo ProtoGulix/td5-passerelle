@@ -118,6 +118,11 @@ object SerieTests {
     /** Dernière étape lue avant `avant`. */
     @Synchronized fun derniereLue(avant: Int) = lues.keys.lastOrNull { it < avant }
 
+    /** Date de la dernière écriture de la série, pour ne pas la prendre pour du jour. */
+    @Synchronized
+    fun date(): String? = fichier?.lastModified()?.takeIf { it > 0 }
+        ?.let { java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.FRANCE).format(java.util.Date(it)) }
+
     /** Le compte rendu : la référence en entier, puis seulement ce qui change. */
     @Synchronized
     fun rapport(): String {

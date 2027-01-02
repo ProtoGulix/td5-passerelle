@@ -177,7 +177,7 @@ class EcranCalculateur(a: Actions) : Ecran(a) {
             }
             Calculateur.phase == Phase.ACCUEIL ->
                 if (a.nomReference() == null) {
-                    Bandeau("Calculateur", "Vérifier les réglages du moteur")
+                    Bandeau("Carto", "Vérifier les réglages du moteur")
                 } else {
                     Bandeau("Prêt à comparer", "Fichier vérifié")
                 }

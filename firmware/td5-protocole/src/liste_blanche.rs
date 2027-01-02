@@ -63,6 +63,26 @@ pub const EFFACEMENT_DEFAUTS: [u8; 21] = {
 #[cfg(feature = "actionneurs")]
 pub const TEST_COMPTE_TOURS: [u8; 4] = [0x03, 0x30, 0xB7, 0xFF];
 
+/// Actionneurs de `30 xx FF` admis (niveau 1, docs/securite.md, ajoutés le
+/// 01/01/2027) : voyant moteur, pompe, compresseur de clim, ventilateur, voyant
+/// et relais de préchauffage. `A0` (relais principal) coupe le calculateur : jamais.
+#[cfg(feature = "actionneurs")]
+pub const ORGANES: [u8; 6] = [0xA1, 0xA2, 0xA3, 0xA4, 0xAB, 0xB3];
+
+/// `30 id FF`, sans somme ; `None` hors de [`ORGANES`]. Absente de [`verifier`] :
+/// seule `Session::commander_organe` l'envoie.
+#[cfg(feature = "actionneurs")]
+pub fn trame_organe(id: u8) -> Option<[u8; 4]> {
+    ORGANES.contains(&id).then_some([0x03, 0x30, id, 0xFF])
+}
+
+/// Impulsion `31 C2 n` sur l'injecteur 1 à 5. Absente de [`verifier`] : seule
+/// `Session::impulsion_injecteur` l'envoie.
+#[cfg(feature = "actionneurs")]
+pub fn trame_injecteur(n: u8) -> Option<[u8; 4]> {
+    (1..=5).contains(&n).then_some([0x03, 0x31, 0xC2, n])
+}
+
 /// Lecture de la mémoire flash (`05 23`, adresse sur 3 octets, nombre d'octets),
 /// lecture seule (docs/securite.md). Plages de `read_NNN_Flash.py` (Ekaitza_Itzali).
 pub const PREFIXE_LECTURE_MEMOIRE: [u8; 2] = [0x05, 0x23];
@@ -192,6 +212,20 @@ mod tests {
         ] {
             assert_eq!(verifier(&trame), None);
         }
+    }
+
+    #[cfg(feature = "actionneurs")]
+    #[test]
+    fn actionneurs_bornes() {
+        for id in [0xA0, 0xB7, 0xBD, 0xBE, 0x00] {
+            assert_eq!(trame_organe(id), None, "{id:02X}");
+        }
+        assert_eq!(trame_organe(0xA1), Some([0x03, 0x30, 0xA1, 0xFF]));
+        assert_eq!(trame_injecteur(0), None);
+        assert_eq!(trame_injecteur(6), None);
+        // La liste générale ne les laisse pas passer.
+        assert_eq!(verifier(&[0x03, 0x30, 0xA1, 0xFF]), None);
+        assert_eq!(verifier(&[0x03, 0x31, 0xC2, 0x01]), None);
     }
 
     #[test]

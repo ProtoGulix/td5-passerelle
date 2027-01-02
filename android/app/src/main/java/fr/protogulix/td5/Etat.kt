@@ -32,7 +32,7 @@ enum class Etape(val libelle: String, val icone: Int) {
     PORT("Port et impulsion", R.drawable.ic_port),
     ECHO("Écho K-line (12 V)", R.drawable.ic_echo),
     SESSION("Session et clé", R.drawable.ic_key),
-    OPTIONS("Options et contacteurs", R.drawable.ic_chip),
+    OPTIONS("Options du calculateur", R.drawable.ic_chip),
 }
 
 /** Dernière connexion. */

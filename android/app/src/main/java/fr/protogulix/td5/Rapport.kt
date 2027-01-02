@@ -120,6 +120,13 @@ object Rapport {
         rubrique("Dernières actions" + (session.firstOrNull()?.let { " (${it.jour})" } ?: ""))
         ligne(Synthese.actions(session).joinToString("\n").ifEmpty { "Aucune." })
 
+        // Tout le journal, pas la seule session : un essai ne doit pas se perdre.
+        val essais = Synthese.essais(notes)
+        if (essais.isNotEmpty()) {
+            rubrique("Essais d'organes et d'injecteurs")
+            essais.forEach { ligne(it) }
+        }
+
         if (plantage.isNotEmpty()) {
             rubrique("Erreur")
             plantage.forEach { ligne(it) }
@@ -130,13 +137,14 @@ object Rapport {
             if (essai.any { Validation.de(it) == Pas.ECHEC }) ligne(Synthese.traduire(Validation.conseil))
         }
         if (SerieTests.commencee()) {
-            rubrique("Série de tests (service 21, réponses brutes ; ensuite seuls les changements)")
+            val date = SerieTests.date()?.let { " du $it" }.orEmpty()
+            rubrique("Série de tests$date (service 21, réponses brutes ; ensuite seuls les changements)")
             ligne(SerieTests.rapport())
         }
         if (Calculateur.erreur.isNotEmpty()) ligne("Lecture de la carto : ${Synthese.traduire(Calculateur.erreur)}")
 
         Trajet.defauts?.let { defauts ->
-            rubrique("Défauts lus à ${Trajet.heureDefauts}")
+            rubrique("Erreurs lues à ${Trajet.heureDefauts}")
             if (defauts.isEmpty()) ligne("Aucun.")
             defauts.forEach { ligne("${it.code} ${it.etat} : ${it.libelle}") }
         }

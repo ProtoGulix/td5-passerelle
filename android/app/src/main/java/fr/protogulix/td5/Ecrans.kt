@@ -34,10 +34,24 @@ interface Actions {
     fun tester()
     fun lireDefauts()
     fun lireEtape()
+    /** Valeurs en direct, sans enregistrement. */
+    fun lireValeurs()
+    fun valeursEnDirect(): Boolean
+    /** Enregistre, en arrêtant d'abord la lecture en direct. */
+    fun enregistrer()
     /** Options, contacteurs ou air ([Coeur]). */
     fun lire(mode: Int)
     /** Demande confirmation, puis commande le compte-tours. */
     fun testerCompteTours()
+    /** Organe de l'écran de test. */
+    val organe: Organe
+    /** Demande confirmation, puis ouvre l'écran de test. */
+    fun testerOrgane(o: Organe)
+    /** Commande tant que [relacherOrgane] n'est pas appelé ; `false` si rien n'est lancé. */
+    fun maintenirOrgane(id: Int): Boolean
+    fun relacherOrgane()
+    /** Demande confirmation, puis envoie une impulsion. */
+    fun impulsionInjecteur(n: Int)
     /** Demande confirmation, puis efface. */
     fun effacerDefauts()
     fun demarrerTrajet()
@@ -64,32 +78,43 @@ interface Actions {
     fun actualiser()
 }
 
-/** Les cinq premières pages sont les onglets, parcourus aussi par balayage. */
+/** Les quatre premières pages sont les onglets, parcourus aussi par balayage. */
 enum class Page(val libelle: String, val icone: Int) {
     CABLE("Connexion", R.drawable.ic_plug),
+    DIAGNOSTIC("Diagnostic", R.drawable.ic_echo),
+    DEFAUTS("Erreurs", R.drawable.ic_warn),
+    CONFIG("Config", R.drawable.ic_chip),
     VALEURS("Valeurs", R.drawable.ic_rpm),
-    TRAJET("Trajet", R.drawable.ic_trip),
-    DEFAUTS("Défauts", R.drawable.ic_warn),
-    TRACES("Trajets", R.drawable.ic_file),
+    CONTACTEURS("Contacteurs", R.drawable.ic_plug),
+    AIR("Air du moteur", R.drawable.ic_air),
+    COMPTE_TOURS("Compte-tours", R.drawable.ic_rpm),
+    SERIE("Série de tests", R.drawable.ic_ruler),
+    TRACES("Enregistrements", R.drawable.ic_file),
+    TRAMES("Trames", R.drawable.ic_trip),
+    OPTIONS("Équipements", R.drawable.ic_gear),
+    INJECTEURS("Injecteurs", R.drawable.ic_inj),
+    CALCULATEUR("Carto", R.drawable.ic_chip),
     PARAMETRES("Paramètres", R.drawable.ic_gear),
     REFERENCES("Références", R.drawable.ic_book),
-    CALCULATEUR("Calculateur", R.drawable.ic_chip),
     RAPPORT("Signaler un problème", R.drawable.ic_warn),
     ROUTE("Route", R.drawable.ic_road),
     ROUTE_REGLAGE("Mode route", R.drawable.ic_gear),
     ROUTE_CHOIX("Valeur", R.drawable.ic_rpm),
     VALEUR("Valeur", R.drawable.ic_rpm),
     JOURNAL("Journal", R.drawable.ic_list),
-    SERIE("Série de tests", R.drawable.ic_list),
-    OPTIONS("Options", R.drawable.ic_chip),
-    AIR("Air du moteur", R.drawable.ic_air),
-    COMPTE_TOURS("Test compte-tours", R.drawable.ic_rpm);
+    CAPTEURS("Capteurs", R.drawable.ic_pulse),
+    ORGANES("Organes", R.drawable.ic_gear),
+    ORGANE("Test d'organe", R.drawable.ic_gear),
+    TEST_INJECTEURS("Test des injecteurs", R.drawable.ic_inj);
 
-    val onglet get() = ordinal <= TRACES.ordinal
+    val onglet get() = ordinal <= CONFIG.ordinal
 }
 
 /** Titre, précision et couleur du bandeau. */
 data class Bandeau(val titre: String, val detail: String = "", val couleur: Int = Teinte.SOMBRE)
+
+/** Bande d'état sous le bandeau ; `cible` : page ouverte en la touchant. */
+data class Bande(val texte: String, val fondu: Int, val couleur: Int, val cible: Page? = null)
 
 /**
  * Un écran : un bandeau d'état, un contenu reconstruit quand les données
@@ -100,14 +125,19 @@ abstract class Ecran(protected val a: Actions) {
     protected val corps = ui.colonne()
     protected val pied = ui.ligne()
     private val tete = ui.ligne()
+    private val bande = ui.ligne()
     private var vu: Any? = null
+    /** Bouton du mode route dans le bandeau. */
+    protected open val modeRoute = false
+    /** La bande rouge rappelle l'enregistrement en cours et mène aux trames. */
+    protected open val rappel = false
     protected open val retour = false
     /** Page ouverte par l'engrenage d'un écran avec retour. */
     protected open val reglage: Page? = null
 
     val vue: View by lazy {
         with(ui) {
-            colonne(tete.place(), contenu().place(MATCH_PARENT, 0, 1f), pied.place())
+            colonne(tete.place(), bande.place(), contenu().place(MATCH_PARENT, 0, 1f), pied.place())
         }
     }
 
@@ -127,12 +157,41 @@ abstract class Ecran(protected val a: Actions) {
 
     fun actualiser() {
         commandes()
+        dessinerBande()
         val b = bandeau()
         val e = listOf(b, empreinte())
         if (e == vu) return
         vu = e
         dessinerBandeau(b)
         dessiner()
+    }
+
+    /** Texte, couleurs et destination de la bande sous le bandeau, ou `null`. */
+    protected open fun bande(): Bande? = if (rappel && Trajet.actif) {
+        Bande("●  ENREGISTREMENT ${Trajet.duree()}", Teinte.ERREUR, Teinte.FOND, Page.TRAMES)
+    } else {
+        null
+    }
+
+    private var vueBande: Bande? = null
+
+    private fun dessinerBande() = with(ui) {
+        val b = bande()
+        bande.visibility = if (b == null) View.GONE else View.VISIBLE
+        if (b == null || b == vueBande) return@with
+        vueBande = b
+        bande.removeAllViews()
+        bande.setBackgroundColor(b.fondu)
+        bande.setPadding(dp(16), 0, dp(16), 0)
+        bande.minimumHeight = dp(if (b.cible == null) 36 else 52)
+        bande.addView(texte(b.texte, 15f, b.couleur, gras).place(0, poids = 1f))
+        if (b.cible != null) {
+            bande.addView(texte("›", 24f, b.couleur).place(WRAP_CONTENT))
+            bande.setOnClickListener { a.aller(b.cible) }
+        } else {
+            bande.setOnClickListener(null)
+            bande.isClickable = false
+        }
     }
 
     private fun dessinerBandeau(b: Bandeau) = with(ui) {
@@ -149,7 +208,7 @@ abstract class Ecran(protected val a: Actions) {
         val titres = colonne(texte(b.titre.uppercase(), 22f, Teinte.FOND, gras))
         if (b.detail.isNotEmpty()) titres.addView(texte(b.detail, 15f, Teinte.FOND).place(haut = 4))
         tete.addView(titres.place(0, poids = 1f))
-        if (!retour) tete.addView(touche(R.drawable.ic_road, "Mode route") { a.aller(Page.ROUTE) })
+        if (modeRoute) tete.addView(touche(R.drawable.ic_road, "Mode route") { a.aller(Page.ROUTE) })
         val cible = if (retour) reglage else Page.PARAMETRES
         if (cible != null) tete.addView(touche(R.drawable.ic_gear, cible.libelle) { a.aller(cible) })
     }
@@ -167,6 +226,15 @@ abstract class Ecran(protected val a: Actions) {
         ui.texte(contenu, 15f, Teinte.DISCRET).apply { setLineSpacing(0f, 1.2f) },
         haut,
     )
+
+    /** Ligne « nom … état » des lectures en clair. */
+    protected fun rang(libelle: String, valeur: String, actif: Boolean, detail: String = "") = with(ui) {
+        val noms = colonne(texte(libelle))
+        if (detail.isNotEmpty()) noms.addView(texte(detail, 14f, Teinte.DISCRET).place(haut = 2))
+        val contenu = ligne(noms.place(0, poids = 1f)).apply { minimumHeight = dp(52) }
+        contenu.addView(texte(valeur, 16f, if (actif) Teinte.BON else Teinte.DISCRET, gras).place(WRAP_CONTENT, gauche = 10))
+        ajouter(colonne(contenu, filet()))
+    }
 
     /** État vide : icône, titre et une ligne, au centre de la place restante. */
     protected fun etatVide(icone: Int, titre: String, ligne: String): View = with(ui) {
@@ -210,16 +278,11 @@ abstract class Ecran(protected val a: Actions) {
 
 class EcranCable(a: Actions) : Ecran(a) {
     private val principal = ui.bouton("Connexion", R.drawable.ic_redo, true) {
-        when {
-            !a.simule && a.cableBranche() && !a.cableAutorise() -> a.autoriserCable()
-            pret() -> a.aller(Page.VALEURS)
-            else -> a.tester()
-        }
+        if (!a.simule && a.cableBranche() && !a.cableAutorise()) a.autoriserCable() else a.tester()
     }
-    private val refaire = ui.bouton("Refaire", R.drawable.ic_redo) { a.tester() }
 
     init {
-        commander(refaire, principal)
+        commander(principal)
     }
 
     private fun pret() = a.simule || Validation.de(Etape.SESSION) == Pas.OK
@@ -237,19 +300,13 @@ class EcranCable(a: Actions) : Ecran(a) {
 
     override fun commandes() {
         val autoriser = !a.simule && a.cableBranche() && !a.cableAutorise()
-        val testReussi = pret() && !a.simule
         when {
-            autoriser -> principal.montrer("Autoriser le câble", R.drawable.ic_lock)
-            pret() -> principal.montrer("Voir les valeurs", R.drawable.ic_rpm)
-            echec() -> principal.montrer("Réessayer", R.drawable.ic_redo)
-            else -> principal.montrer("Connexion", R.drawable.ic_redo)
+            autoriser -> principal.montrer("Autoriser le câble", R.drawable.ic_lock, true)
+            pret() && !a.simule -> principal.montrer("Refaire", R.drawable.ic_redo, false)
+            echec() -> principal.montrer("Réessayer", R.drawable.ic_redo, true)
+            else -> principal.montrer("Connexion", R.drawable.ic_redo, true)
         }
-        // En mode simulé, la connexion reste possible : il donne la carto, donc l'accès au Calculateur.
-        refaire.montrer(if (a.simule) "Connexion" else "Refaire", R.drawable.ic_redo)
-        refaire.visible(testReussi || a.simule)
-        val libre = !a.enEssai() && !Trajet.actif
-        principal.actif(libre || pret())
-        refaire.actif(libre)
+        principal.actif(!a.enEssai() && !Trajet.actif)
     }
 
     /** Les trois premières étapes se lisent sur le téléphone, sans connexion. */
@@ -311,7 +368,7 @@ class EcranCable(a: Actions) : Ecran(a) {
         val c = Validation.carto
         val textes = colonne(texte("Carto en place", 14f, Teinte.DISCRET))
         val titre = when {
-            c == null -> "Calculateur"
+            c == null -> "Carto"
             c.moteur.isEmpty() -> "Code inconnu"
             else -> "Prévue pour un ${c.moteur}"
         }
@@ -342,11 +399,11 @@ class EcranCable(a: Actions) : Ecran(a) {
             ).apply { minimumHeight = dp(46) }
             if (pas == Pas.ECHEC) rang.setBackgroundColor(Teinte.FOND_ERREUR)
             // L'étape des options mène à leur écran.
-            if (e == Etape.OPTIONS) {
-                rang.addView(texte("›", 22f, Teinte.DISCRET).place(WRAP_CONTENT, gauche = 10))
-                rang.setOnClickListener { a.aller(Page.OPTIONS) }
-            }
             val bloc = colonne(rang)
+            if (e == Etape.OPTIONS) {
+                bloc.addView(texte("Voir le détail ›", 14f, police = gras).apply { setPadding(dp(36), 0, 0, dp(10)) })
+                bloc.setOnClickListener { a.aller(Page.OPTIONS) }
+            }
             bloc.addView(filet())
             ajouter(bloc, 0)
         }
@@ -361,20 +418,7 @@ class EcranCable(a: Actions) : Ecran(a) {
         )
         if (Validation.carto != null || Calculateur.phase != Phase.ACCUEIL) carte()
         if (!a.simule && echec() && Validation.conseil.isNotEmpty()) note(Validation.conseil.removePrefix("✗ "))
-        ajouter(rang(R.drawable.ic_air, "Air du moteur") { a.aller(Page.AIR) })
-        ajouter(rang(R.drawable.ic_list, "Série de tests") { a.aller(Page.SERIE) })
-        ajouter(rang(R.drawable.ic_warn, "Signaler un problème") { a.aller(Page.RAPPORT) })
     }
-}
-
-/** Bouton de l'enregistrement, le même sur les écrans Valeurs et Trajet. */
-private fun Bouton.enregistrement(a: Actions) {
-    if (Trajet.actif) {
-        montrer("Terminer", R.drawable.ic_stop, true)
-    } else {
-        montrer("Démarrer l'enregistrement", R.drawable.ic_play, false)
-    }
-    actif(!a.enEssai())
 }
 
 private val SUITE = listOf(
@@ -384,31 +428,75 @@ private val SUITE = listOf(
 )
 
 class EcranValeurs(a: Actions) : Ecran(a) {
-    private val commande = ui.bouton("") { if (Trajet.actif) a.arreterTrajet() else a.demarrerTrajet() }
+    override val retour = true
+    override val modeRoute = true
 
-    init {
-        commander(commande)
+    private val gauche = ui.bouton("") {
+        when {
+            Trajet.actif -> Trajet.repere()
+            a.valeursEnDirect() -> a.arreterLecture()
+        }
+        a.actualiser()
     }
-
-    override fun bandeau(): Bandeau {
-        val alarme = alarme()
-        return when {
-            !Trajet.actif -> Bandeau("Valeurs", "À l'arrêt")
-            alarme != null -> Bandeau("Alarme", alarme, Teinte.ERREUR)
-            !Trajet.liaison() -> Bandeau("Connexion…", "Pas encore de réponse", Teinte.ATTENTION)
-            Trajet.simule -> Bandeau("Valeurs simulées", "Enregistrement ${Trajet.duree()}")
-            else -> Bandeau("En direct", "Enregistrement ${Trajet.duree()}", Teinte.BON)
+    private val droite = ui.bouton("", principal = true) {
+        when {
+            Trajet.actif -> a.arreterTrajet()
+            a.valeursEnDirect() -> a.enregistrer()
+            else -> a.lireValeurs()
         }
     }
 
-    override fun commandes() = commande.enregistrement(a)
+    init {
+        commander(gauche, droite)
+    }
 
-    override fun empreinte(): Any = listOf(Historique.version, a.seuils)
+    private fun rien() = !Trajet.actif && !a.valeursEnDirect() && Trajet.mesures.isEmpty()
+
+    override fun bandeau(): Bandeau {
+        val alarme = alarme()
+        val vivant = Trajet.actif || a.valeursEnDirect()
+        return when {
+            !vivant -> Bandeau("Valeurs", if (Trajet.mesures.isEmpty()) "Prêt" else "Lecture arrêtée")
+            alarme != null -> Bandeau("Alarme", alarme, Teinte.ERREUR)
+            Trajet.mesures.isEmpty() || Trajet.actif && !Trajet.liaison() ->
+                Bandeau("Connexion…", "Pas encore de réponse", Teinte.ATTENTION)
+            a.simule -> Bandeau("Valeurs", "Simulées")
+            else -> Bandeau("En direct", couleur = Teinte.BON)
+        }
+    }
+
+    override fun bande(): Bande? = when {
+        Trajet.actif -> Bande("●  ENREGISTREMENT ${Trajet.duree()} · trames", Teinte.ERREUR, Teinte.FOND, Page.TRAMES)
+        a.valeursEnDirect() -> Bande("NON ENREGISTRÉ", Teinte.FOND_ATTENTION, Teinte.TEXTE)
+        else -> null
+    }
+
+    override fun commandes() {
+        val direct = a.valeursEnDirect()
+        gauche.visible(Trajet.actif || direct)
+        if (Trajet.actif) gauche.montrer("Repère", R.drawable.ic_flag) else gauche.montrer("Arrêter", R.drawable.ic_stop)
+        when {
+            Trajet.actif -> droite.montrer("Terminer", R.drawable.ic_stop)
+            direct -> droite.montrer("Enregistrer", R.drawable.ic_play)
+            else -> droite.montrer("Lire", R.drawable.ic_play)
+        }
+        droite.actif(Trajet.actif || direct || !a.enEssai())
+        // Seul, le bouton de droite prend toute la largeur.
+        (droite.vue.layoutParams as LinearLayout.LayoutParams).leftMargin = if (Trajet.actif || direct) ui.dp(10) else 0
+    }
+
+    override fun empreinte(): Any = listOf(Historique.version, a.seuils, rien())
 
     private var tuiles: List<Tuile> = emptyList()
     private var disposition: List<String>? = null
 
     override fun dessiner() = with(ui) {
+        if (rien()) {
+            disposition = null
+            corps.removeAllViews()
+            vide(R.drawable.ic_play, "Rien de lu", "Lance la lecture.")
+            return@with
+        }
         val suite = SUITE.filter { Historique.connue(it) }
         if (suite != disposition) {
             disposition = suite
@@ -488,7 +576,9 @@ private class Journal(private val ui: Ui) : BaseAdapter() {
     }
 }
 
-class EcranTrajet(a: Actions) : Ecran(a) {
+class EcranTrames(a: Actions) : Ecran(a) {
+    override val retour = true
+    private var versTraces = false
     private var filtre = Filtre.TOUT
     private val mesuresVue = ui.colonne()
     private val tuiles by lazy {
@@ -510,9 +600,16 @@ class EcranTrajet(a: Actions) : Ecran(a) {
         setOnItemClickListener { _, _, position, _ -> journal.toucher(position) }
     }
     private val repere = ui.bouton("Repère", R.drawable.ic_flag) { Trajet.repere() }
-    private val commande = ui.bouton("") { if (Trajet.actif) a.arreterTrajet() else a.demarrerTrajet() }
+    private val commande = ui.bouton("Terminer", R.drawable.ic_stop, true) {
+        if (Trajet.actif) {
+            versTraces = true
+            a.arreterTrajet()
+        } else {
+            a.aller(Page.TRACES)
+        }
+    }
     private var vuJournal: Any? = null
-    private val accueil = etatVide(R.drawable.ic_trip, "Rien en cours", "Démarre l'enregistrement.")
+    private val accueil = etatVide(R.drawable.ic_trip, "Rien en cours", "Lance-en un depuis Valeurs.")
 
     private fun rienEnCours() = !Trajet.actif && Trajet.dureeS() == 0L && Trajet.journal { true }.isEmpty()
 
@@ -531,15 +628,23 @@ class EcranTrajet(a: Actions) : Ecran(a) {
 
     override fun bandeau(): Bandeau {
         if (!Trajet.actif) {
-            return Bandeau("Trajet", if (Trajet.dureeS() > 0) "Terminé, ${Trajet.duree()}" else "Prêt à enregistrer")
+            return Bandeau("Trames", if (Trajet.dureeS() > 0) "Terminé, ${Trajet.duree()}" else "Aucun enregistrement")
         }
         val alarme = alarme()
         val detail = alarme ?: if (Trajet.liaison()) "Liaison bonne" else "Pas de réponse du calculateur"
-        return Bandeau("● Enregistre ${Trajet.duree()}", detail, Teinte.ERREUR)
+        return Bandeau("● Trames ${Trajet.duree()}", detail, Teinte.ERREUR)
     }
 
     override fun commandes() {
-        commande.enregistrement(a)
+        if (Trajet.actif) {
+            commande.montrer("Terminer", R.drawable.ic_stop)
+        } else {
+            commande.montrer("Enregistrements", R.drawable.ic_file)
+            if (versTraces) {
+                versTraces = false
+                ui.context.mainExecutor.execute { a.aller(Page.TRACES) }
+            }
+        }
         repere.visible(Trajet.actif)
         val rien = rienEnCours()
         accueil.visibility = if (rien) View.VISIBLE else View.GONE
@@ -587,8 +692,9 @@ class EcranTrajet(a: Actions) : Ecran(a) {
 }
 
 class EcranDefauts(a: Actions) : Ecran(a) {
+    override val rappel = true
     private var deplie = setOf<String>()
-    private val commande = ui.bouton("Lire les défauts", R.drawable.ic_redo, true) { a.lireDefauts() }
+    private val commande = ui.bouton("Lire les erreurs", R.drawable.ic_redo, true) { a.lireDefauts() }
     private val effacer = ui.bouton("Effacer…", R.drawable.ic_trash, couleur = Teinte.ERREUR) { a.effacerDefauts() }
 
     init {
@@ -597,13 +703,13 @@ class EcranDefauts(a: Actions) : Ecran(a) {
 
     override fun bandeau(): Bandeau {
         bandeauEffacement()?.let { return it }
-        val d = Trajet.defauts ?: return Bandeau("Défauts", if (a.enEssai()) "Lecture en cours" else "Pas encore lus")
+        val d = Trajet.defauts ?: return Bandeau("Erreurs", if (a.enEssai()) "Lecture en cours" else "Pas encore lues")
         val presents = d.count { it.etat == "present" }
-        val autres = "${d.count { it.etat == "memorise" }} mémorisés · ${d.count { it.etat == "inconnu" }} à l'état inconnu"
+        val autres = "${d.count { it.etat == "memorise" }.let { "$it mémorisée${if (it > 1) "s" else ""}" }} · ${d.count { it.etat == "inconnu" }} à l'état inconnu"
         return when {
-            d.isEmpty() -> Bandeau("Aucun défaut", "Lu à ${Trajet.heureDefauts}", Teinte.BON)
-            presents > 0 -> Bandeau("$presents défaut${if (presents > 1) "s" else ""} présent${if (presents > 1) "s" else ""}", autres, Teinte.ERREUR)
-            else -> Bandeau("Aucun défaut présent", autres, Teinte.ATTENTION)
+            d.isEmpty() -> Bandeau("Aucune erreur", "Lu à ${Trajet.heureDefauts}", Teinte.BON)
+            presents > 0 -> Bandeau("$presents erreur${if (presents > 1) "s" else ""} présente${if (presents > 1) "s" else ""}", autres, Teinte.ERREUR)
+            else -> Bandeau("Aucune erreur présente", autres, Teinte.ATTENTION)
         }
     }
 
@@ -613,9 +719,9 @@ class EcranDefauts(a: Actions) : Ecran(a) {
         val apres = Trajet.defauts?.size ?: 0
         return when (e.verdict) {
             "fait" -> if (apres == 0) {
-                Bandeau("Défauts effacés", "${e.avant} avant · aucun après", Teinte.BON)
+                Bandeau("Erreurs effacées", "${e.avant} avant · aucun après", Teinte.BON)
             } else {
-                Bandeau("$apres défaut${if (apres > 1) "s revenus" else " revenu"}", "${e.avant} avant · relus après", Teinte.ERREUR)
+                Bandeau("$apres erreur${if (apres > 1) "s revenues" else " revenue"}", "${e.avant} avant · relus après", Teinte.ERREUR)
             }
             "incertain" -> Bandeau("Effacement à vérifier", "Envoyé, relecture impossible", Teinte.ATTENTION)
             else -> Bandeau("Pas effacé", if (e.verdict == "refuse") "Le calculateur a refusé" else e.motif, Teinte.ATTENTION)
@@ -627,8 +733,8 @@ class EcranDefauts(a: Actions) : Ecran(a) {
         val efface = !liste.isNullOrEmpty() && Trajet.effacement?.verdict != "fait"
         effacer.visible(efface)
         effacer.actif(!a.enEssai() && !Trajet.actif)
-        val relire = if (efface) "Relire" else "Relire les défauts"
-        commande.montrer(if (liste == null) "Lire les défauts" else relire, R.drawable.ic_redo)
+        val relire = if (efface) "Relire" else "Relire les erreurs"
+        commande.montrer(if (liste == null) "Lire les erreurs" else relire, R.drawable.ic_redo)
         // Pendant un enregistrement, le cœur relit les défauts de lui-même.
         commande.actif(!a.enEssai() && !Trajet.actif)
     }
@@ -651,12 +757,12 @@ class EcranDefauts(a: Actions) : Ecran(a) {
         corps.removeAllViews()
         val defauts = Trajet.defauts
         if (defauts == null) {
-            vide(R.drawable.ic_warn, "Pas encore lus", "Contact mis, puis lire.")
+            vide(R.drawable.ic_warn, "Pas encore lues", "Contact mis, puis lire.")
             return
         }
         listOf(
-            Triple("present", "Présents maintenant", Teinte.ERREUR),
-            Triple("memorise", "Mémorisés", Teinte.ATTENTION),
+            Triple("present", "Présentes maintenant", Teinte.ERREUR),
+            Triple("memorise", "Mémorisées", Teinte.ATTENTION),
             Triple("inconnu", "État inconnu", Teinte.TEXTE),
         ).forEach { (etat, libelle, couleur) ->
             val groupe = defauts.filter { it.etat == etat }
@@ -690,7 +796,7 @@ class EcranDefauts(a: Actions) : Ecran(a) {
         when (Trajet.effacement?.verdict) {
             "fait" -> note("Les autres peuvent revenir en roulant : relis après un trajet.")
             "refuse", "impossible" -> note("Rien n'a changé. ${Trajet.effacement?.conseil.orEmpty()}".trim())
-            "incertain" -> note("Liste d'avant : relis les défauts.")
+            "incertain" -> note("Liste d'avant : relis les erreurs.")
         }
         note("Lu à ${Trajet.heureDefauts}.")
     }

@@ -81,8 +81,10 @@ class MainActivity : Activity(), Actions {
     private var page = Page.CABLE
     private var onglet = Page.CABLE
     private var alarmeAvant = false
-    /** Page d'où « Signaler un problème » a été ouvert. */
-    private var origine = Page.CABLE
+    /** Pages traversées depuis l'onglet, pour le retour. */
+    private val pile = ArrayDeque<Page>()
+    /** Lancer l'enregistrement dès que la lecture en direct a rendu la liaison. */
+    private var enregistrerEnsuite = false
 
     private val arret = AtomicBoolean(false)
     private var enCours = false
@@ -143,14 +145,8 @@ class MainActivity : Activity(), Actions {
 
     override var valeurChoisie = "regime"
     override var caseChoisie = 0
-    /** Page d'où la valeur en plein écran a été ouverte. */
-    private var avantValeur = Page.VALEURS
-    /** Onglet d'où le mode route a été ouvert. */
-    private var avantRoute = Page.TRAJET
-
     override fun voir(id: String) {
         valeurChoisie = id
-        avantValeur = page
         aller(Page.VALEUR)
     }
 
@@ -197,7 +193,12 @@ class MainActivity : Activity(), Actions {
         } else {
             registerReceiver(recepteur, filtre)
         }
-        aller(if (Trajet.actif) Page.TRAJET else Page.CABLE)
+        if (Trajet.actif) {
+            aller(Page.DIAGNOSTIC)
+            aller(Page.VALEURS)
+        } else {
+            aller(Page.CABLE)
+        }
         if (savedInstanceState == null) proposerRapportApresPlantage()
     }
 
@@ -220,18 +221,30 @@ class MainActivity : Activity(), Actions {
         minuterie.post(rafraichir)
     }
 
-    override fun onPause() {
-        minuterie.removeCallbacks(rafraichir)
-        super.onPause()
-    }
-
     override fun onStop() {
         arreterDirect()
         super.onStop()
     }
 
     private fun arreterDirect() {
-        if (enCours && (modeEnCours == Coeur.CONTACTEURS || modeEnCours == Coeur.AIR)) arret.set(true)
+        val direct = modeEnCours in listOf(Coeur.CONTACTEURS, Coeur.AIR, Coeur.MESURES, Coeur.ORGANES, Coeur.CAPTEURS)
+        // Un test d'organe ou d'injecteur ne survit pas à son écran.
+        if (enCours && (direct || modeEnCours >= Coeur.MAINTIEN)) {
+            enregistrerEnsuite = false
+            arret.set(true)
+        }
+    }
+
+    // Panneau de notifications, appel, dialogue : le doigt ne commande plus.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) relacherOrgane()
+    }
+
+    override fun onPause() {
+        relacherOrgane()
+        minuterie.removeCallbacks(rafraichir)
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -245,8 +258,12 @@ class MainActivity : Activity(), Actions {
     private fun construireEcran() = with(ui) {
         ecrans = mapOf(
             Page.CABLE to EcranCable(this@MainActivity),
+            Page.DIAGNOSTIC to EcranDiagnostic(this@MainActivity),
+            Page.CONFIG to EcranConfig(this@MainActivity),
             Page.VALEURS to EcranValeurs(this@MainActivity),
-            Page.TRAJET to EcranTrajet(this@MainActivity),
+            Page.TRAMES to EcranTrames(this@MainActivity),
+            Page.CONTACTEURS to EcranContacteurs(this@MainActivity),
+            Page.INJECTEURS to EcranInjecteurs(this@MainActivity),
             Page.DEFAUTS to EcranDefauts(this@MainActivity),
             Page.TRACES to EcranTraces(this@MainActivity),
             Page.PARAMETRES to EcranParametres(this@MainActivity),
@@ -262,6 +279,10 @@ class MainActivity : Activity(), Actions {
             Page.OPTIONS to EcranOptions(this@MainActivity),
             Page.AIR to EcranAir(this@MainActivity),
             Page.COMPTE_TOURS to EcranCompteTours(this@MainActivity),
+            Page.CAPTEURS to EcranCapteurs(this@MainActivity),
+            Page.ORGANES to EcranOrganes(this@MainActivity),
+            Page.ORGANE to EcranOrgane(this@MainActivity),
+            Page.TEST_INJECTEURS to EcranTestInjecteurs(this@MainActivity),
         )
         bandeauSimule = texte("MODE SIMULÉ · aucune donnée de la voiture", 16f, police = gras).apply {
             gravity = android.view.Gravity.CENTER
@@ -302,26 +323,35 @@ class MainActivity : Activity(), Actions {
     }
 
     override fun aller(page: Page) {
-        if (page == Page.RAPPORT && this.page != Page.RAPPORT) origine = this.page
-        if (page == Page.ROUTE && this.page.onglet) avantRoute = this.page
         // Les écrans de travail seulement : ni réglages, ni journal, ni rapport.
-        if (page != this.page && (page.onglet || page in listOf(Page.ROUTE, Page.VALEUR, Page.CALCULATEUR, Page.SERIE, Page.OPTIONS, Page.AIR, Page.COMPTE_TOURS))) {
+        val travail = page.ordinal <= Page.CALCULATEUR.ordinal || page.ordinal >= Page.CAPTEURS.ordinal
+        if (page != this.page && (travail || page == Page.ROUTE || page == Page.VALEUR)) {
             val nom = if (page == Page.ROUTE) "mode route" else page.libelle
             JournalApp.noter(Synthese.ECRAN + nom + if (page == Page.VALEUR) " ($valeurChoisie)" else "", Qui.VOUS)
         }
-        if (page != this.page) arreterDirect()
+        // La lecture en direct des valeurs continue en mode route et en plein écran.
+        val suit = modeEnCours == Coeur.MESURES &&
+            page in listOf(Page.VALEURS, Page.VALEUR, Page.ROUTE, Page.ROUTE_REGLAGE, Page.ROUTE_CHOIX)
+        if (page != this.page && !suit) arreterDirect()
+        when {
+            page.onglet -> pile.clear()
+            page in pile -> while (pile.removeLast() != page) Unit
+            page != this.page -> pile.addLast(this.page)
+        }
         this.page = page
         if (page.onglet) onglet = page
         val ecran = ecrans.getValue(page)
         (ecran as? EcranTraces)?.relire()
         (ecran as? EcranRapport)?.ouvrir()
         if (page == Page.JOURNAL) (ecran as EcranJournal).ouvrir()
+        (ecran as? EcranOrgane)?.ouvrir()
         contenu.removeAllViews()
         contenu.addView(ecran.vue, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         dessinerBarre()
-        // Le mode route et le plein écran prennent toute la hauteur.
+        // Le mode route et le plein écran suivent l'orientation choisie.
         val plein = page == Page.ROUTE || page == Page.VALEUR
-        barre.visibility = if (plein) View.GONE else View.VISIBLE
+        // La barre ne sert qu'aux onglets : les autres pages ont la flèche retour.
+        barre.visibility = if (page.onglet) View.VISIBLE else View.GONE
         filetBarre.visibility = barre.visibility
         requestedOrientation = when {
             !plein || route.orientation == 0 -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -340,18 +370,7 @@ class MainActivity : Activity(), Actions {
         if ((ecrans.getValue(page) as? EcranRapport)?.fermerApercu() == true) return
         if (page == Page.CALCULATEUR && Calculateur.fermerVue()) return actualiser()
         if (page == Page.JOURNAL && (ecrans.getValue(page) as EcranJournal).fermerDetail()) return
-        aller(
-            when (page) {
-                Page.REFERENCES, Page.JOURNAL -> Page.PARAMETRES
-                Page.RAPPORT -> origine
-                Page.ROUTE -> avantRoute
-                Page.ROUTE_REGLAGE -> Page.ROUTE
-                Page.ROUTE_CHOIX -> Page.ROUTE_REGLAGE
-                Page.COMPTE_TOURS -> Page.OPTIONS
-                Page.VALEUR -> avantValeur
-                else -> onglet
-            },
-        )
+        aller(pile.lastOrNull() ?: onglet)
     }
 
     @Deprecated("Deprecated in Java")
@@ -647,9 +666,28 @@ class MainActivity : Activity(), Actions {
 
     // --- Trajet ---
 
+    override fun valeursEnDirect() = enCours && modeEnCours == Coeur.MESURES && !arret.get()
+
+    override fun lireValeurs() {
+        if (enCours || Trajet.actif) return
+        JournalApp.geste("Lire les valeurs")
+        if (!simule && !cableBranche()) return messageCable()
+        if (!simule && !cableAutorise()) return autoriserCable()
+        if (!simule && !cleImportee()) return message("Importez d'abord la table des clés.")
+        Trajet.mesures = emptyMap()
+        Historique.vider()
+        lancer(Coeur.MESURES)
+    }
+
+    override fun enregistrer() {
+        if (!valeursEnDirect()) return demarrerTrajet()
+        enregistrerEnsuite = true
+        arret.set(true)
+    }
+
     override fun demarrerTrajet() {
         if (Trajet.actif || enCours) return
-        JournalApp.geste("Démarrer le trajet")
+        JournalApp.geste("Démarrer l'enregistrement")
         if (!simule) {
             val cable = cable() ?: return messageCable()
             if (!usb.hasPermission(cable)) return autoriserCable()
@@ -689,6 +727,8 @@ class MainActivity : Activity(), Actions {
             when (mode) {
                 Coeur.CONTACTEURS -> "Lire les contacteurs"
                 Coeur.AIR -> "Lire l'air"
+                Coeur.ORGANES -> "Lire les organes"
+                Coeur.CAPTEURS -> "Lire les capteurs"
                 else -> "Lire les options"
             },
         )
@@ -714,8 +754,74 @@ class MainActivity : Activity(), Actions {
             .show()
     }
 
+    override var organe = ORGANES.first()
+        private set
+
+    /** La liaison est possible, sinon dit pourquoi. */
+    private fun liaisonPrete(): Boolean {
+        if (simule) return true
+        when {
+            !cableBranche() -> messageCable()
+            !cableAutorise() -> autoriserCable()
+            !cleImportee() -> message("Importez d'abord la table des clés.")
+            else -> return true
+        }
+        return false
+    }
+
+    private fun confirmer(titre: String, texte: String, bouton: String, suite: () -> Unit) {
+        AlertDialog.Builder(this)
+            .setTitle(titre)
+            .setMessage(texte)
+            .setNegativeButton("Annuler") { _, _ -> JournalApp.geste("Annuler le test") }
+            .setOnCancelListener { JournalApp.geste("Annuler le test") }
+            .setPositiveButton(bouton) { _, _ -> suite() }
+            .show()
+    }
+
+    override fun testerOrgane(o: Organe) {
+        if (Trajet.actif) return
+        JournalApp.geste("Tester ${o.sujet}")
+        if (!liaisonPrete()) return
+        confirmer(
+            if (simule) "Commander ${o.sujet} (simulé) ?" else "Commander ${o.sujet} ?",
+            "Tient tant que tu appuies. Moteur arrêté, contact mis." +
+                if (o.essaye) "" else " Jamais essayé sur la voiture.",
+            "Continuer",
+        ) {
+            organe = o
+            Direct.oublierTest()
+            aller(Page.ORGANE)
+        }
+    }
+
+    override fun maintenirOrgane(id: Int): Boolean {
+        if (enCours || Trajet.actif || !liaisonPrete()) return false
+        JournalApp.geste("Maintenir ${organe.sujet}")
+        lancer(Coeur.MAINTIEN + id)
+        return true
+    }
+
+    override fun relacherOrgane() {
+        if (enCours && modeEnCours in Coeur.MAINTIEN until Coeur.INJECTEUR) arret.set(true)
+    }
+
+    override fun impulsionInjecteur(n: Int) {
+        if (enCours || Trajet.actif) return
+        JournalApp.geste("Tester l'injecteur $n")
+        if (!liaisonPrete()) return
+        confirmer(
+            if (simule) "Commander l'injecteur $n (simulé) ?" else "Commander l'injecteur $n ?",
+            "Une seule impulsion. Moteur arrêté, contact mis.",
+            "Envoyer",
+        ) {
+            JournalApp.geste("Confirmer l'impulsion sur l'injecteur $n")
+            lancer(Coeur.INJECTEUR + n)
+        }
+    }
+
     override fun lireDefauts() {
-        JournalApp.geste("Lire les défauts")
+        JournalApp.geste("Lire les erreurs")
         if (!simule && !cableBranche()) return messageCable()
         if (!simule && !cableAutorise()) return autoriserCable()
         Trajet.effacement = null
@@ -724,12 +830,12 @@ class MainActivity : Activity(), Actions {
 
     override fun effacerDefauts() {
         if (enCours || Trajet.actif) return
-        JournalApp.geste("Effacer les défauts")
+        JournalApp.geste("Effacer les erreurs")
         if (!simule && !cableBranche()) return messageCable()
         if (!simule && !cableAutorise()) return autoriserCable()
         val n = Trajet.defauts?.size ?: return
         AlertDialog.Builder(this)
-            .setTitle(if (n > 1) "Effacer les $n défauts ?" else "Effacer le défaut ?")
+            .setTitle(if (n > 1) "Effacer les $n erreurs ?" else "Effacer l'erreur ?")
             .setMessage("Contact mis, moteur arrêté.\nLa liste est d'abord gardée dans le journal.")
             .setNegativeButton("Annuler") { _, _ -> JournalApp.geste("Annuler l'effacement") }
             .setOnCancelListener { JournalApp.geste("Annuler l'effacement") }
@@ -773,6 +879,10 @@ class MainActivity : Activity(), Actions {
                 if (mode == Coeur.SERIE) SerieTests.terminer(false)
                 runOnUiThread {
                     occupe(false)
+                    if (mode == Coeur.MESURES && enregistrerEnsuite) {
+                        enregistrerEnsuite = false
+                        demarrerTrajet()
+                    }
                     actualiser()
                 }
             }
@@ -849,8 +959,13 @@ class MainActivity : Activity(), Actions {
             Coeur.CONTACTEURS -> "contacteurs"
             Coeur.AIR -> "air"
             Coeur.COMPTE_TOURS -> "comptetours"
+            Coeur.ORGANES -> "organes"
+            Coeur.CAPTEURS -> "capteurs"
+            in Coeur.MAINTIEN until Coeur.INJECTEUR -> "organe"
+            in Coeur.INJECTEUR until Coeur.INJECTEUR + 256 -> "injecteur"
             else -> "sauvegarde"
         }
+        if (mode == Coeur.MESURES) return lireEnDirect(port)
         val lecture = mode == Coeur.CARBURANT || mode == Coeur.SAUVEGARDE
         val simulee = port == null
         val cles = if (port == null) ByteArray(0) else fichierCles.readBytes()
@@ -872,7 +987,7 @@ class MainActivity : Activity(), Actions {
 
                 override fun defauts(texte: String) {
                     Trajet.recevoirDefauts(texte)
-                    JournalApp.noter("Défauts lus : ${Trajet.defauts?.size ?: 0}", Qui.CALCULATEUR, Etat.FAIT)
+                    JournalApp.noter("Erreurs lues : ${Trajet.defauts?.size ?: 0}", Qui.CALCULATEUR, Etat.FAIT)
                 }
 
                 override fun garder(liste: String): Boolean {
@@ -931,7 +1046,7 @@ class MainActivity : Activity(), Actions {
             } else if (lecture) {
                 conclureLecture(reussi)
             } else if (!reussi && mode == Coeur.DEFAUTS) {
-                message("Lecture des défauts non aboutie, voir le journal.")
+                message("Lecture des erreurs non aboutie, voir le journal.")
             }
             // Un effacement non fait a déjà dit pourquoi : le dialogue, lui, a pu aboutir.
             if (reussi) {
@@ -943,6 +1058,22 @@ class MainActivity : Activity(), Actions {
             }
             noter("Trace : Téléchargements/Td5/${fichier.nom}")
             JournalApp.fichier = ""
+        }
+    }
+
+    /** Comme l'enregistrement, mais rien n'est écrit dans un fichier. */
+    private fun lireEnDirect(port: PortFtdi?) {
+        val cles = if (port == null) ByteArray(0) else fichierCles.readBytes()
+        val retour = object : Retour() {
+            override fun ligne(texte: String) = noter(texte)
+            override fun tableau(texte: String) = Trajet.recevoirMesures(texte)
+            override fun defauts(texte: String) = Trajet.recevoirDefauts(texte)
+            override fun trace(tMs: Long, sens: String, hex: String, etiquette: String, code: String) =
+                JournalApp.echange(sens, hex, etiquette, code)
+            override fun continuer() = !arret.get()
+        }
+        if (!Coeur.executer(Coeur.MESURES, port, cles, retour) && !arret.get()) {
+            message("Lecture des valeurs interrompue, voir le journal.")
         }
     }
 

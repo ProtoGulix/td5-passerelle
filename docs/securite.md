@@ -31,6 +31,7 @@ En phase 1, les outils n'envoient **que** les trames suivantes au calculateur. T
 | `02 21 32` | Nom de la cartographie, bibliothèque Rust et application (ajoutée le 31/12/2026) | [protocole-td5.md](protocole-td5.md#nom-de-la-cartographie) |
 | `02 21 20` | Options en octets bruts, bibliothèque Rust et application, lus pendant la connexion (ajoutée le 01/01/2027) | [protocole-td5.md](protocole-td5.md#options-et-codage-des-injecteurs) |
 | `02 21 xx` | 38 identifiants de la table du service 21 du programme, lus par la série de tests de l'application, réponses brutes, VIN masqué (ajoutée le 01/01/2027) | [decodage.md](decodage.md#série-de-tests) |
+| `02 21 36`, `02 21 43` | États des sorties et tensions des capteurs, lus en direct par l'application (ajoutée le 01/01/2027) | [decodage.md](decodage.md#21-43--tensions-brutes-des-capteurs) |
 | `02 21 3D` | Codage des injecteurs en octets bruts, bibliothèque Rust et application (ajoutée le 01/01/2027) | [protocole-td5.md](protocole-td5.md#options-et-codage-des-injecteurs) |
 | `05 23 a2 a1 a0 nn` | Lecture mémoire, outil Python (ajoutée le 26/12/2026) et bibliothèque Rust pour l'application (31/12/2026) : adresses `0x110000` à `0x13FFEF`, 64 ou 16 octets | [cartographie-nnn.md](cartographie-nnn.md#lire-et-sauvegarder-la-carto-en-place) |
 
@@ -41,10 +42,13 @@ Toutes celles de ce tableau sont des lectures ou des ouvertures et fermetures de
 | Trame | Niveau | Effet | Source |
 | --- | --- | --- | --- |
 | `14 31 DD` + 18 octets à zéro | 1 | Efface les défauts mémorisés (ajoutée le 01/01/2027) | [protocole-td5.md](protocole-td5.md#défauts) |
-
 | `03 30 B7 FF` | 1 | Test du compte-tours : environ 3 000 tr/min pendant environ 0,5 s (ajoutée le 01/01/2027), réponse `02 70 B7` | [decodage.md](decodage.md#test-du-compte-tours) |
+| `03 30 id FF`, `id` = `A1` pompe, `A2` voyant moteur, `A3` compresseur de clim, `A4` ventilateur, `AB` voyant de préchauffage, `B3` relais de préchauffage | 1 | Force l'actionneur tant que la trame est renvoyée ; relâché par le calculateur peu après (ajoutées le 01/01/2027), réponse `02 70 id` | [decodage.md](decodage.md#commandes-de-test-des-organes) |
+| `03 31 C2 n`, `n` = 1 à 5 | 1 | Une impulsion sur l'injecteur `n` (ajoutée le 01/01/2027), réponse `02 71 C2` | [decodage.md](decodage.md#commandes-de-test-des-organes) |
 
-Le test du compte-tours n'est compilé qu'avec l'option `actionneurs` (application Android seulement) et seule sa fonction l'envoie, une fois. Conditions : confirmation à chaque envoi, régime relu juste avant, refus si le moteur tourne ou si le régime est inconnu. Aucun autre actionneur n'est admis.
+Le test du compte-tours n'est compilé qu'avec l'option `actionneurs` (application Android seulement) et seule sa fonction l'envoie, une fois. Conditions : confirmation à chaque envoi, régime relu juste avant, refus si le moteur tourne ou si le régime est inconnu.
+
+Organes et injecteurs : même option `actionneurs`. Confirmation à l'écran, moteur arrêté vérifié avant chaque envoi, refus si le régime est inconnu. Un organe n'est commandé que tant que le doigt reste sur le bouton, au plus 10 s (5 s pour le relais de préchauffage) ; quitter l'écran arrête les renvois. Ces durées sont un choix du projet, pas des valeurs constructeur. Injecteurs : une seule impulsion par confirmation. `A0` (relais principal, coupe le calculateur), `BD` et `BE` (EGR, wastegate) sont refusés. Aucun autre actionneur n'est admis. Premier essai sur véhicule le 01/01/2027 : voyant moteur, pompe, préchauffage, compresseur de clim, ventilateur et injecteurs ont réagi ; voyant de préchauffage et compte-tours non confirmés.
 
 L'effacement ne figure pas dans la liste blanche ci-dessus : la bibliothèque Rust ne la compile qu'avec l'option `effacement` (application Android, ni le boîtier ni l'outil Python) et seule la fonction d'effacement l'envoie. Conditions : confirmation, moteur arrêté, défauts relus et enregistrés avant, relecture après.
 

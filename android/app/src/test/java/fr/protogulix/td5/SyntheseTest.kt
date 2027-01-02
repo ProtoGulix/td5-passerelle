@@ -10,6 +10,26 @@ class SyntheseTest {
     private val lancement = n(Qui.APP, "Lancement 0.8.0, x")
 
     @Test
+    fun chaqueEssaiDOrganeEstRepris() {
+        val notes = listOf(
+            lancement,
+            n(Qui.VOUS, "Maintenir le ventilateur"),
+            n(Qui.APP, "Test d'organe A4 : fini  (2989 ms)"),
+            n(Qui.VOUS, "Ventilateur : constaté"),
+            lancement,
+            n(Qui.VOUS, "Confirmer l'impulsion sur l'injecteur 2"),
+            n(Qui.APP, "Impulsion sur l'injecteur 2 : moteur 780 tr/min"),
+        )
+        assertEquals(
+            listOf(
+                "01/01 13:00  Ventilateur : commande acceptée après 2989 ms · réponse : oui, a réagi",
+                "01/01 13:00  Injecteur 2 : moteur tournant (780 tr/min)",
+            ),
+            Synthese.essais(notes),
+        )
+    }
+
+    @Test
     fun apresUnPlantageOnRevientALaSessionPrecedente() {
         val notes = listOf(lancement, n(Qui.VOUS, "Lire la carto"), lancement, n(Qui.VOUS, "Envoyer un rapport"))
         assertEquals("Lire la carto", Synthese.session(notes)[1].texte)
@@ -26,7 +46,7 @@ class SyntheseTest {
 
     @Test
     fun lesDefautsNeSontPasRepetes() {
-        val a = Synthese.actions(listOf(lancement, n(Qui.APP, "22-1  mémorisé  Signal"), n(Qui.VOUS, "Lire les défauts")))
+        val a = Synthese.actions(listOf(lancement, n(Qui.APP, "22-1  mémorisé  Signal"), n(Qui.VOUS, "Lire les erreurs")))
         assertEquals(1, a.size)
     }
 
@@ -57,10 +77,10 @@ class SyntheseTest {
     }
 
     private val trajetApresEffacement = listOf(
-        lancement, n(Qui.VOUS, "Activer le mode simulé"), n(Qui.VOUS, "Lire les défauts"),
-        n(Qui.VOUS, "Effacer les défauts"), n(Qui.APP, "Échanges enregistrés", f = "a_android_effacement.jsonl"),
-        n(Qui.VOUS, "Démarrer le trajet"), n(Qui.APP, "Échanges enregistrés", f = "b_android_trajet.jsonl"),
-        n(Qui.VOUS, "Écran mode route"), n(Qui.VOUS, "Arrêter le trajet"),
+        lancement, n(Qui.VOUS, "Activer le mode simulé"), n(Qui.VOUS, "Lire les erreurs"),
+        n(Qui.VOUS, "Effacer les erreurs"), n(Qui.APP, "Échanges enregistrés", f = "a_android_effacement.jsonl"),
+        n(Qui.VOUS, "Démarrer l'enregistrement"), n(Qui.APP, "Échanges enregistrés", f = "b_android_trajet.jsonl"),
+        n(Qui.VOUS, "Écran mode route"), n(Qui.VOUS, "Arrêter l'enregistrement"),
         n(Qui.VOUS, "Partager 1 trace(s)"), n(Qui.VOUS, "Supprimer 1 trace(s)"),
     )
 
@@ -68,7 +88,7 @@ class SyntheseTest {
     fun seuleLaDerniereOperationCompte() {
         assertEquals("b_android_trajet.jsonl", Synthese.fichier(trajetApresEffacement))
         assertEquals(
-            listOf("Activer le mode simulé", "Démarrer le trajet", "Écran mode route", "Arrêter le trajet"),
+            listOf("Activer le mode simulé", "Démarrer l'enregistrement", "Écran mode route", "Arrêter l'enregistrement"),
             Synthese.etapes(trajetApresEffacement),
         )
     }
@@ -76,10 +96,10 @@ class SyntheseTest {
     @Test
     fun uneRelectureApresEffacementEnFaitPartie() {
         val s = trajetApresEffacement.take(5) +
-            listOf(n(Qui.VOUS, "Lire les défauts"), n(Qui.APP, "Échanges enregistrés", f = "c_android_defauts.jsonl"))
+            listOf(n(Qui.VOUS, "Lire les erreurs"), n(Qui.APP, "Échanges enregistrés", f = "c_android_defauts.jsonl"))
         assertEquals("a_android_effacement.jsonl", Synthese.fichier(s))
         assertEquals(
-            listOf("Activer le mode simulé", "Lire les défauts", "Effacer les défauts", "Lire les défauts"),
+            listOf("Activer le mode simulé", "Lire les erreurs", "Effacer les erreurs", "Lire les erreurs"),
             Synthese.etapes(s),
         )
     }

@@ -41,7 +41,7 @@ class EnregistrementService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent == null || intent.action == ARRETER) {
-            if (intent != null) JournalApp.geste("Arrêter le trajet")
+            if (intent != null) JournalApp.geste("Arrêter l'enregistrement")
             arret.set(true)
             if (fil == null) stopSelf()
             return START_NOT_STICKY
@@ -82,7 +82,7 @@ class EnregistrementService : Service() {
         )
         return Notification.Builder(this, CANAL)
             .setSmallIcon(R.drawable.icone)
-            .setContentTitle("Td5 : enregistrement du trajet")
+            .setContentTitle("Td5 : enregistrement en cours")
             .setContentText(texte)
             .setContentIntent(ouvrir)
             .setOngoing(true)

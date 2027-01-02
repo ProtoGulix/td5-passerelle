@@ -166,6 +166,20 @@ impl<P: PortK, J: Journal> LigneK<P, J> {
         self.emettre(&liste_blanche::TEST_COMPTE_TOURS, "Test du compte-tours", 5)
     }
 
+    /// `30 id FF` pour un actionneur admis, une fois.
+    #[cfg(feature = "actionneurs")]
+    pub(crate) fn commander_organe(&mut self, id: u8) -> Result<Reponse, Erreur> {
+        let trame = liste_blanche::trame_organe(id).ok_or(Erreur::TrameInterdite)?;
+        self.emettre(&trame, "Test d'organe", 5)
+    }
+
+    /// `31 C2 n`, une fois.
+    #[cfg(feature = "actionneurs")]
+    pub(crate) fn impulsion_injecteur(&mut self, n: u8) -> Result<Reponse, Erreur> {
+        let trame = liste_blanche::trame_injecteur(n).ok_or(Erreur::TrameInterdite)?;
+        self.emettre(&trame, "Impulsion sur un injecteur", 5)
+    }
+
     fn emettre(
         &mut self,
         requete: &[u8],

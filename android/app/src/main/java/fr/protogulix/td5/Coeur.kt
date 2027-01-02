@@ -22,6 +22,14 @@ object Coeur {
     const val AIR = 9
     /** Commande le compte-tours, moteur arrêté. */
     const val COMPTE_TOURS = 10
+    /** États des sorties en direct, jusqu'à l'arrêt. */
+    const val ORGANES = 11
+    /** Tensions des capteurs en direct, jusqu'à l'arrêt. */
+    const val CAPTEURS = 12
+    /** Plus l'identifiant : force un actionneur jusqu'à l'arrêt demandé. */
+    const val MAINTIEN = 1000
+    /** Plus le numéro : une impulsion sur un injecteur. */
+    const val INJECTEUR = 2000
 
     init {
         System.loadLibrary("td5_android")
