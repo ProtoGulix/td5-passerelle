@@ -263,6 +263,10 @@ Pas de routine écrite ni essayée : ce qui suit vient seulement de la lecture d
 
 Stocké dans une liste circulaire à `0x13A000` (secteur d'identification), enregistrements de 46 octets, 80 emplacements (`0x115444`, `0x1154BC`). Le programme cherche le premier `0xFF` pour trouver la fin, donc le dernier enregistrement valide juste avant ; chaque écriture ajoute un enregistrement plutôt que d'effacer (ménage la flash). `1A 87` (et `3B 87` pour l'écriture) lisent/écrivent ce secteur : réponse standard « ReadEcuIdentification », VIN et les autres champs publiés (numéro de calculateur, etc.) à l'intérieur, format non détaillé ici (dépôt public). Rien dans le programme ne compare le VIN ailleurs (pas de contrôle croisé trouvé) : **probable**, il sert à l'identification seule, pas à l'autorisation de démarrer.
 
+**Longueur de la réponse** : confirmée par le programme à 50 octets en session normale (`0x120B32`, `c1e`=`0x32`), ou 53 en session étendue (`c1e`=`0x35`). Recoupé sur véhicule (02/01) : réponse à `1A 87` bien de 50 octets. Avec l'en-tête (longueur, service, identifiant, 3 octets) et la somme (1 octet), les données utiles font **46 octets**, exactement la taille d'un enregistrement.
+
+**Pas de structure interne dans le programme** : il renvoie l'enregistrement tel qu'il a été écrit par `3B 87`, sans relire ni vérifier un format particulier. La référence externe parfois citée (VIN en ASCII sur 11 octets + 3 BCD, réponse de 18 octets au total) ne correspond pas à la longueur réellement observée ici (50 octets) : à ne pas utiliser telle quelle pour ce calculateur. Sans un enregistrement connu à comparer (VIN déjà lu ailleurs, par un Nanocom par exemple), la position exacte du VIN dans les 46 octets n'est pas établie ; je ne peux pas la donner avec certitude.
+
 ### Antidémarrage
 
 Deux éléments distincts, tous deux en lecture par `21` :
