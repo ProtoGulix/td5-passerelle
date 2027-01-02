@@ -86,6 +86,8 @@ class MainActivity : Activity(), Actions {
 
     private val arret = AtomicBoolean(false)
     private var enCours = false
+    /** Mode de l'essai en cours, pour arrêter les lectures en direct avec leur écran. */
+    private var modeEnCours = -1
 
     private val fichierCles get() = File(filesDir, "td5_cle.bin")
     private val fichierReference get() = File(noBackupFilesDir, "reference.map")
@@ -223,6 +225,15 @@ class MainActivity : Activity(), Actions {
         super.onPause()
     }
 
+    override fun onStop() {
+        arreterDirect()
+        super.onStop()
+    }
+
+    private fun arreterDirect() {
+        if (enCours && (modeEnCours == Coeur.CONTACTEURS || modeEnCours == Coeur.AIR)) arret.set(true)
+    }
+
     override fun onDestroy() {
         arret.set(true)
         unregisterReceiver(recepteur)
@@ -247,6 +258,10 @@ class MainActivity : Activity(), Actions {
             Page.ROUTE_CHOIX to EcranRouteChoix(this@MainActivity),
             Page.VALEUR to EcranValeur(this@MainActivity),
             Page.JOURNAL to EcranJournal(this@MainActivity),
+            Page.SERIE to EcranSerie(this@MainActivity),
+            Page.OPTIONS to EcranOptions(this@MainActivity),
+            Page.AIR to EcranAir(this@MainActivity),
+            Page.COMPTE_TOURS to EcranCompteTours(this@MainActivity),
         )
         bandeauSimule = texte("MODE SIMULÉ · aucune donnée de la voiture", 16f, police = gras).apply {
             gravity = android.view.Gravity.CENTER
@@ -290,10 +305,11 @@ class MainActivity : Activity(), Actions {
         if (page == Page.RAPPORT && this.page != Page.RAPPORT) origine = this.page
         if (page == Page.ROUTE && this.page.onglet) avantRoute = this.page
         // Les écrans de travail seulement : ni réglages, ni journal, ni rapport.
-        if (page != this.page && (page.onglet || page in listOf(Page.ROUTE, Page.VALEUR, Page.CALCULATEUR))) {
+        if (page != this.page && (page.onglet || page in listOf(Page.ROUTE, Page.VALEUR, Page.CALCULATEUR, Page.SERIE, Page.OPTIONS, Page.AIR, Page.COMPTE_TOURS))) {
             val nom = if (page == Page.ROUTE) "mode route" else page.libelle
             JournalApp.noter(Synthese.ECRAN + nom + if (page == Page.VALEUR) " ($valeurChoisie)" else "", Qui.VOUS)
         }
+        if (page != this.page) arreterDirect()
         this.page = page
         if (page.onglet) onglet = page
         val ecran = ecrans.getValue(page)
@@ -331,6 +347,7 @@ class MainActivity : Activity(), Actions {
                 Page.ROUTE -> avantRoute
                 Page.ROUTE_REGLAGE -> Page.ROUTE
                 Page.ROUTE_CHOIX -> Page.ROUTE_REGLAGE
+                Page.COMPTE_TOURS -> Page.OPTIONS
                 Page.VALEUR -> avantValeur
                 else -> onglet
             },
@@ -350,6 +367,8 @@ class MainActivity : Activity(), Actions {
     }
 
     override fun actualiser() {
+        // La série simulée a son fichier : elle ne prend pas la place de celle de la voiture.
+        if (!enCours) SerieTests.ouvrir(java.io.File(filesDir, if (simule) "serie-simulee.txt" else "serie.txt"))
         bandeauSimule.visibility = if (simule) View.VISIBLE else View.GONE
         surveiller()
         ecrans.getValue(page).actualiser()
@@ -651,9 +670,48 @@ class MainActivity : Activity(), Actions {
     override fun enEssai() = enCours
 
     override fun tester() {
-        JournalApp.geste("Tester le câble")
+        JournalApp.geste("Connexion")
         if (!simule && !cableBranche()) return messageCable()
         lancer(Coeur.COMPATIBILITE)
+    }
+
+    override fun lireEtape() {
+        if (enCours || Trajet.actif) return
+        JournalApp.geste("Série de tests")
+        if (!simule && !cableBranche()) return messageCable()
+        if (!simule && !cableAutorise()) return autoriserCable()
+        lancer(Coeur.SERIE)
+    }
+
+    override fun lire(mode: Int) {
+        if (enCours || Trajet.actif) return
+        JournalApp.geste(
+            when (mode) {
+                Coeur.CONTACTEURS -> "Lire les contacteurs"
+                Coeur.AIR -> "Lire l'air"
+                else -> "Lire les options"
+            },
+        )
+        if (!simule && !cableBranche()) return messageCable()
+        if (!simule && !cableAutorise()) return autoriserCable()
+        lancer(mode)
+    }
+
+    override fun testerCompteTours() {
+        if (enCours || Trajet.actif) return
+        JournalApp.geste("Tester le compte-tours")
+        if (!simule && !cableBranche()) return messageCable()
+        if (!simule && !cableAutorise()) return autoriserCable()
+        AlertDialog.Builder(this)
+            .setTitle(if (simule) "Envoyer (simulé) ?" else "Envoyer à la voiture ?")
+            .setMessage("Fait bouger le compte-tours. Jamais essayé.\nContact mis, moteur arrêté.")
+            .setNegativeButton("Annuler") { _, _ -> JournalApp.geste("Annuler le test du compte-tours") }
+            .setOnCancelListener { JournalApp.geste("Annuler le test du compte-tours") }
+            .setPositiveButton("Envoyer") { _, _ ->
+                JournalApp.geste("Confirmer le test du compte-tours")
+                lancer(Coeur.COMPTE_TOURS)
+            }
+            .show()
     }
 
     override fun lireDefauts() {
@@ -693,6 +751,9 @@ class MainActivity : Activity(), Actions {
         if (mode == Coeur.COMPATIBILITE) Validation.vider()
         arret.set(false)
         occupe(true)
+        modeEnCours = mode
+        Direct.oublier(mode)
+        if (mode == Coeur.SERIE) SerieTests.demarrer()
         actualiser()
         val lecture = mode == Coeur.CARBURANT || mode == Coeur.SAUVEGARDE
         thread(name = "essai") {
@@ -709,6 +770,7 @@ class MainActivity : Activity(), Actions {
                     if (Calculateur.erreur.isEmpty()) Calculateur.erreur = "Lecture non démarrée, voir le journal."
                     conclureLecture(false)
                 }
+                if (mode == Coeur.SERIE) SerieTests.terminer(false)
                 runOnUiThread {
                     occupe(false)
                     actualiser()
@@ -723,7 +785,7 @@ class MainActivity : Activity(), Actions {
             noter("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
         }
         if (simule) {
-            noter("Calculateur simulé : ne teste ni le câble ni le véhicule.")
+            noter("Calculateur simulé : ne vérifie ni le câble ni le véhicule.")
             executer(mode, null, "simulateur", "aucune (simulateur)")
             return
         }
@@ -782,6 +844,11 @@ class MainActivity : Activity(), Actions {
             Coeur.DEFAUTS -> "defauts"
             Coeur.EFFACEMENT -> "effacement"
             Coeur.CARBURANT -> "carto"
+            Coeur.SERIE -> "serie"
+            Coeur.OPTIONS -> "options"
+            Coeur.CONTACTEURS -> "contacteurs"
+            Coeur.AIR -> "air"
+            Coeur.COMPTE_TOURS -> "comptetours"
             else -> "sauvegarde"
         }
         val lecture = mode == Coeur.CARBURANT || mode == Coeur.SAUVEGARDE
@@ -791,12 +858,17 @@ class MainActivity : Activity(), Actions {
             JournalApp.fichier = fichier.nom
             val retour = object : Retour() {
                 override fun ligne(texte: String) {
-                    if (mode == Coeur.COMPATIBILITE) Validation.conseil = texte
+                    if (mode == Coeur.COMPATIBILITE) {
+                        Validation.conseil = texte
+                        Validation.recevoirLigne(texte)
+                    }
                     if (lecture && !texte.startsWith("✓") && !texte.startsWith("Lecture terminée")) Calculateur.erreur = texte.removePrefix("✗ ")
                     noter(texte)
                 }
 
-                override fun tableau(texte: String) = Unit
+                override fun tableau(texte: String) {
+                    if (mode == Coeur.SERIE) SerieTests.recevoir(texte) else Direct.recevoir(texte)
+                }
 
                 override fun defauts(texte: String) {
                     Trajet.recevoirDefauts(texte)
@@ -820,6 +892,11 @@ class MainActivity : Activity(), Actions {
                 override fun carto(texte: String) = Validation.recevoirCarto(texte)
 
                 override fun progres(lus: Int, total: Int) {
+                    if (mode == Coeur.SERIE) {
+                        SerieTests.total = total
+                        SerieTests.lus = lus
+                        return
+                    }
                     Calculateur.total = total
                     Calculateur.lus = lus
                 }
@@ -849,6 +926,8 @@ class MainActivity : Activity(), Actions {
                 } else if (Validation.de(Etape.ECHO) != Pas.ECHEC) {
                     Validation.noter(Etape.SESSION, Pas.ECHEC)
                 }
+            } else if (mode == Coeur.SERIE) {
+                SerieTests.terminer(reussi)
             } else if (lecture) {
                 conclureLecture(reussi)
             } else if (!reussi && mode == Coeur.DEFAUTS) {
@@ -857,7 +936,9 @@ class MainActivity : Activity(), Actions {
             // Un effacement non fait a déjà dit pourquoi : le dialogue, lui, a pu aboutir.
             if (reussi) {
                 noter("✓ Essai réussi")
-            } else if (mode != Coeur.EFFACEMENT || Trajet.effacement == null) {
+            } else if ((mode != Coeur.EFFACEMENT || Trajet.effacement == null) &&
+                (mode != Coeur.COMPTE_TOURS || Direct.tacho == null)
+            ) {
                 noter("Essai terminé sans dialogue complet avec le calculateur")
             }
             noter("Trace : Téléchargements/Td5/${fichier.nom}")

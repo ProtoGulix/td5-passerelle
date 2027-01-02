@@ -33,6 +33,11 @@ interface Actions {
     fun importerCle()
     fun tester()
     fun lireDefauts()
+    fun lireEtape()
+    /** Options, contacteurs ou air ([Coeur]). */
+    fun lire(mode: Int)
+    /** Demande confirmation, puis commande le compte-tours. */
+    fun testerCompteTours()
     /** Demande confirmation, puis efface. */
     fun effacerDefauts()
     fun demarrerTrajet()
@@ -61,7 +66,7 @@ interface Actions {
 
 /** Les cinq premières pages sont les onglets, parcourus aussi par balayage. */
 enum class Page(val libelle: String, val icone: Int) {
-    CABLE("Câble", R.drawable.ic_plug),
+    CABLE("Connexion", R.drawable.ic_plug),
     VALEURS("Valeurs", R.drawable.ic_rpm),
     TRAJET("Trajet", R.drawable.ic_trip),
     DEFAUTS("Défauts", R.drawable.ic_warn),
@@ -74,7 +79,11 @@ enum class Page(val libelle: String, val icone: Int) {
     ROUTE_REGLAGE("Mode route", R.drawable.ic_gear),
     ROUTE_CHOIX("Valeur", R.drawable.ic_rpm),
     VALEUR("Valeur", R.drawable.ic_rpm),
-    JOURNAL("Journal", R.drawable.ic_list);
+    JOURNAL("Journal", R.drawable.ic_list),
+    SERIE("Série de tests", R.drawable.ic_list),
+    OPTIONS("Options", R.drawable.ic_chip),
+    AIR("Air du moteur", R.drawable.ic_air),
+    COMPTE_TOURS("Test compte-tours", R.drawable.ic_rpm);
 
     val onglet get() = ordinal <= TRACES.ordinal
 }
@@ -200,7 +209,7 @@ abstract class Ecran(protected val a: Actions) {
 }
 
 class EcranCable(a: Actions) : Ecran(a) {
-    private val principal = ui.bouton("Tester le câble", R.drawable.ic_redo, true) {
+    private val principal = ui.bouton("Connexion", R.drawable.ic_redo, true) {
         when {
             !a.simule && a.cableBranche() && !a.cableAutorise() -> a.autoriserCable()
             pret() -> a.aller(Page.VALEURS)
@@ -217,12 +226,12 @@ class EcranCable(a: Actions) : Ecran(a) {
     private fun echec() = Etape.values().any { Validation.de(it) == Pas.ECHEC }
 
     override fun bandeau() = when {
-        a.simule -> Bandeau("Câble simulé", "Ne teste ni le cordon ni la voiture")
-        a.enEssai() -> Bandeau("Test en cours", "Contact mis")
-        Validation.de(Etape.SESSION) == Pas.OK -> Bandeau("Câble prêt", "Calculateur joint", Teinte.BON)
+        a.simule -> Bandeau("Connexion simulée", "Sans cordon ni voiture")
+        a.enEssai() -> Bandeau("Connexion en cours", "Contact mis")
+        Validation.de(Etape.SESSION) == Pas.OK -> Bandeau("Connecté", "Calculateur joint", Teinte.BON)
         Validation.de(Etape.ECHO) == Pas.ECHEC -> Bandeau("Pas d'écho", "Brancher la prise OBD, contact mis", Teinte.ERREUR)
-        echec() -> Bandeau("Test non abouti", "Voir ci-dessous", Teinte.ERREUR)
-        a.cableBranche() -> Bandeau("Cordon branché", "Contact mis, lancer le test")
+        echec() -> Bandeau("Connexion non aboutie", "Voir ci-dessous", Teinte.ERREUR)
+        a.cableBranche() -> Bandeau("Cordon branché", "Contact mis, se connecter")
         else -> Bandeau("Aucun cordon", "Le brancher avec l'adaptateur OTG")
     }
 
@@ -232,18 +241,18 @@ class EcranCable(a: Actions) : Ecran(a) {
         when {
             autoriser -> principal.montrer("Autoriser le câble", R.drawable.ic_lock)
             pret() -> principal.montrer("Voir les valeurs", R.drawable.ic_rpm)
-            echec() -> principal.montrer("Relancer le test", R.drawable.ic_redo)
-            else -> principal.montrer("Tester le câble", R.drawable.ic_redo)
+            echec() -> principal.montrer("Réessayer", R.drawable.ic_redo)
+            else -> principal.montrer("Connexion", R.drawable.ic_redo)
         }
-        // En mode simulé, le test reste possible : il donne la carto, donc l'accès au Calculateur.
-        refaire.montrer(if (a.simule) "Tester" else "Refaire", R.drawable.ic_redo)
+        // En mode simulé, la connexion reste possible : il donne la carto, donc l'accès au Calculateur.
+        refaire.montrer(if (a.simule) "Connexion" else "Refaire", R.drawable.ic_redo)
         refaire.visible(testReussi || a.simule)
         val libre = !a.enEssai() && !Trajet.actif
         principal.actif(libre || pret())
         refaire.actif(libre)
     }
 
-    /** Les trois premières étapes se lisent sur le téléphone, sans test. */
+    /** Les trois premières étapes se lisent sur le téléphone, sans connexion. */
     private fun etat(e: Etape): Pas = when {
         a.simule -> Pas.ATTENTE
         e == Etape.USB && a.usbHote() -> Pas.OK
@@ -332,7 +341,14 @@ class EcranCable(a: Actions) : Ecran(a) {
                 pastille(signe(pas), teinte(pas), 30),
             ).apply { minimumHeight = dp(46) }
             if (pas == Pas.ECHEC) rang.setBackgroundColor(Teinte.FOND_ERREUR)
-            ajouter(colonne(rang, filet()), 0)
+            // L'étape des options mène à leur écran.
+            if (e == Etape.OPTIONS) {
+                rang.addView(texte("›", 22f, Teinte.DISCRET).place(WRAP_CONTENT, gauche = 10))
+                rang.setOnClickListener { a.aller(Page.OPTIONS) }
+            }
+            val bloc = colonne(rang)
+            bloc.addView(filet())
+            ajouter(bloc, 0)
         }
         ajouter(
             rang(
@@ -345,6 +361,8 @@ class EcranCable(a: Actions) : Ecran(a) {
         )
         if (Validation.carto != null || Calculateur.phase != Phase.ACCUEIL) carte()
         if (!a.simule && echec() && Validation.conseil.isNotEmpty()) note(Validation.conseil.removePrefix("✗ "))
+        ajouter(rang(R.drawable.ic_air, "Air du moteur") { a.aller(Page.AIR) })
+        ajouter(rang(R.drawable.ic_list, "Série de tests") { a.aller(Page.SERIE) })
         ajouter(rang(R.drawable.ic_warn, "Signaler un problème") { a.aller(Page.RAPPORT) })
     }
 }

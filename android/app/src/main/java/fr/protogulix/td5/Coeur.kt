@@ -12,6 +12,16 @@ object Coeur {
     const val SAUVEGARDE = 4
     /** Lit les défauts, les fait garder, les efface puis les relit. */
     const val EFFACEMENT = 5
+    /** Une étape de la série de tests : tout le service 21. */
+    const val SERIE = 6
+    /** Relit les options. */
+    const val OPTIONS = 7
+    /** Contacteurs en direct, jusqu'à l'arrêt. */
+    const val CONTACTEURS = 8
+    /** Air mesuré et attendu en direct, jusqu'à l'arrêt. */
+    const val AIR = 9
+    /** Commande le compte-tours, moteur arrêté. */
+    const val COMPTE_TOURS = 10
 
     init {
         System.loadLibrary("td5_android")

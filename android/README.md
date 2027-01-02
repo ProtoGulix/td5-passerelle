@@ -1,6 +1,6 @@
 # Application Android
 
-Application de test du cœur Td5 sur téléphone, **en lecture seule sauf l'effacement des défauts** : détection du câble KKL, test de compatibilité, lecture des défauts et des valeurs. Elle s'appuie sur [td5-protocole](../firmware/td5-protocole/) (Rust), et pilote le câble par les API USB hôte d'Android, sans root.
+Application de test du cœur Td5 sur téléphone, **en lecture seule sauf l'effacement des défauts et le test du compte-tours** ([sécurité](../docs/securite.md)) : détection du câble KKL, test de compatibilité, lecture des défauts et des valeurs. Elle s'appuie sur [td5-protocole](../firmware/td5-protocole/) (Rust), et pilote le câble par les API USB hôte d'Android, sans root.
 
 Rien n'a encore été essayé sur téléphone avec le câble ni sur le véhicule.
 
@@ -42,18 +42,18 @@ Puis, dans l'application : « Importer la table des clés ».
 
 ## Essai
 
-Cinq écrans, par la barre du bas : **Câble** (validation étape par étape), **Valeurs**, **Trajet** (enregistrement et repères, journal), **Défauts** et **Trajets** (partage, renommage, suppression, purge).
+Cinq écrans, par la barre du bas : **Connexion** (étape par étape), **Valeurs**, **Trajet** (enregistrement et repères, journal), **Défauts** et **Trajets** (partage, renommage, suppression, purge).
 
 1. Sans câble : activer « Mode simulé » dans les paramètres, puis « Démarrer l'enregistrement » dans **Valeurs** : vérifie l'application et le cœur. Les mesures rejouent en boucle un vrai trajet de 13 min, à partir d'un peu avant le premier départ (le débitmètre figé et l'air extérieur à -50 °C viennent du véhicule relevé).
 2. Désactiver le mode simulé, brancher le câble sur le téléphone et sur la prise OBD, contact mis.
-3. Dans **Câble** : « Autoriser le câble », puis « Tester le câble ».
+3. Dans **Connexion** : « Autoriser le câble », puis « Connexion ».
 4. Dans **Défauts** : « Lire les défauts », à comparer avec `python -m td5 defauts` sur PC.
 
 N'ayez aucun autre outil de diagnostic branché. Chaque essai et chaque enregistrement écrit une trace dans `Téléchargements/Td5/`, au [format du projet](../traces/FORMAT.md).
 
 Le **journal** (Paramètres) dit qui a fait quoi (vous, l'application, le calculateur) et si cela a marché ; un échec s'ouvre sur ses trames et son fichier d'échanges.
 
-Cinq onglets (Câble, Valeurs, Trajet, Défauts, Trajets), parcourus aussi d'un balayage gauche ou droite ; l'engrenage du bandeau ouvre les paramètres (seuils d'alarme, table des clés, écran allumé, mode simulé, références).
+Cinq onglets (Connexion, Valeurs, Trajet, Défauts, Trajets), parcourus aussi d'un balayage gauche ou droite ; l'engrenage du bandeau ouvre les paramètres (seuils d'alarme, table des clés, écran allumé, mode simulé, références).
 
 ## Mode route
 
@@ -65,13 +65,13 @@ La consommation est une **estimation** : débit injecté commandé (`02 21 1D`, 
 
 Page **Défauts**, « Effacer… » (après confirmation) : relit les défauts, vérifie que le moteur est arrêté, garde la liste dans le journal et la trace, envoie l'effacement, relit et montre ce qui reste. Validé sur un NNN (0.8.1).
 
-Après un test du câble, toucher la carte « Carto en place » ouvre l'écran **Calculateur**, en lecture seule : import d'un `.map` Nanocom et comparaison de la partie carburant, ou sauvegarde de toute la mémoire lisible. La copie contient le VIN et le codage antidémarrage : elle reste dans le stockage privé de l'application (hors sauvegarde Android) jusqu'à « Exporter la copie ». Durées non mesurées sur véhicule.
+Après une connexion, toucher la carte « Carto en place » ouvre l'écran **Calculateur**, en lecture seule : import d'un `.map` Nanocom et comparaison de la partie carburant, ou sauvegarde de toute la mémoire lisible. La copie contient le VIN et le codage antidémarrage : elle reste dans le stockage privé de l'application (hors sauvegarde Android) jusqu'à « Exporter la copie ». Durées non mesurées sur véhicule.
 
 ## Enregistrer un trajet
 
 1. Charger le téléphone avant : l'OTG occupe la prise. Dans les réglages Android de l'application, mettre la batterie sur « Non restreint ».
 2. Brancher le cordon, choisir d'ouvrir Td5 Passerelle « toujours » pour ce câble.
-3. À l'arrêt, contact mis : « Tester le câble ».
+3. À l'arrêt, contact mis : « Connexion ».
 4. Dans **Trajet**, « Démarrer l'enregistrement », attendre que les valeurs défilent, puis ne plus toucher le téléphone.
 5. À l'arrivée : « Terminer ».
 
@@ -79,7 +79,7 @@ L'enregistrement continue écran éteint, lit toutes les requêtes de la liste b
 
 ## Signaler un problème
 
-Depuis l'écran **Câble** ou les paramètres. L'utilisateur décrit ce qui s'est passé, indique son calculateur (NNN ou MSB, référence, année, modèle), relit le rapport en entier puis choisit comment l'envoyer. Rien ne part tout seul.
+Depuis l'écran **Connexion** ou les paramètres. L'utilisateur décrit ce qui s'est passé, indique son calculateur (NNN ou MSB, référence, année, modèle), relit le rapport en entier puis choisit comment l'envoyer. Rien ne part tout seul.
 
 Le rapport est un seul fichier texte court, écrit dans `Téléchargements/Td5/` : votre phrase (demandée), version et téléphone, étapes pour reproduire et dernières actions de la session concernée, erreur (plantage de cette version seulement), défauts lus, et le fichier d'échanges de l'opération en cause. Les seeds, les clés (somme de contrôle comprise) et les VIN y sont remplacés. Le texte libre n'est filtré que pour les VIN.
 

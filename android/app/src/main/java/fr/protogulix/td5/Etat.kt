@@ -24,7 +24,7 @@ data class Carto(val programme: String, val carburant: String, val homologation:
 
 enum class Pas { ATTENTE, OK, ECHEC }
 
-/** Étapes de la validation du câble, dans l'ordre. */
+/** Étapes de la connexion, dans l'ordre. */
 enum class Etape(val libelle: String, val icone: Int) {
     USB("USB du téléphone", R.drawable.ic_phone),
     CABLE("Cordon FTDI détecté", R.drawable.ic_plug),
@@ -32,9 +32,10 @@ enum class Etape(val libelle: String, val icone: Int) {
     PORT("Port et impulsion", R.drawable.ic_port),
     ECHO("Écho K-line (12 V)", R.drawable.ic_echo),
     SESSION("Session et clé", R.drawable.ic_key),
+    OPTIONS("Options et contacteurs", R.drawable.ic_chip),
 }
 
-/** Dernier test du câble. */
+/** Dernière connexion. */
 object Validation {
     private val pas = java.util.concurrent.ConcurrentHashMap<Etape, Pas>()
     /** Explication donnée par le cœur quand la session ne s'ouvre pas. */
@@ -45,6 +46,15 @@ object Validation {
     fun recevoirCarto(texte: String) {
         val c = texte.split('\t')
         if (c.size == 5) carto = Carto(c[0], c[1], c[2], c[3], c[4])
+    }
+
+    /** Ligne du cœur : le résultat de l'étape des options. */
+    fun recevoirLigne(texte: String) {
+        if (texte.startsWith("✓ Options du calculateur")) {
+            noter(Etape.OPTIONS)
+        } else if (texte.startsWith("✗ Options du calculateur")) {
+            noter(Etape.OPTIONS, Pas.ECHEC)
+        }
     }
 
     fun de(etape: Etape) = pas[etape] ?: Pas.ATTENTE

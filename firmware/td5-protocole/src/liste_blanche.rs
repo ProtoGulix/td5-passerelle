@@ -31,6 +31,20 @@ pub const LECTURE_DEFAUTS: &[u8] = &[0x02, 0x21, 0x3B];
 /// Nom de la cartographie : ajoutée le 31/12/2026, lecture seule (docs/securite.md).
 pub const LECTURE_CARTO: &[u8] = &[0x02, 0x21, 0x32];
 
+/// Options du calculateur, 32 bits non décodés : ajoutée le 01/01/2027,
+/// lecture seule (docs/securite.md).
+pub const LECTURE_OPTIONS: &[u8] = &[0x02, 0x21, 0x20];
+/// Codage des injecteurs, octets bruts : ajoutée le 01/01/2027, lecture seule.
+pub const LECTURE_INJECTEURS: &[u8] = &[0x02, 0x21, 0x3D];
+
+/// Identifiants du service 21 lus par la série de tests : ceux de la table d'un
+/// programme NNN (docs/decodage.md), ajoutés le 01/01/2027. Lectures seules.
+pub const LIDS_SERIE: [u8; 38] = [
+    0x01, 0x03, 0x04, 0x05, 0x07, 0x09, 0x0D, 0x0E, 0x10, 0x18, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F,
+    0x20, 0x21, 0x23, 0x24, 0x32, 0x33, 0x36, 0x37, 0x38, 0x39, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x40,
+    0x42, 0x43, 0x44, 0x45, 0x46, 0x61,
+];
+
 /// Effacement des défauts : routine `31 DD` et 18 octets à zéro (niveau 1,
 /// docs/securite.md). Absente de [`verifier`] : seule
 /// `Session::effacer_defauts` l'envoie.
@@ -42,6 +56,12 @@ pub const EFFACEMENT_DEFAUTS: [u8; 21] = {
     trame[2] = 0xDD;
     trame
 };
+
+/// Test du compte-tours (`30 B7 FF`), seule commande d'actionneur (niveau 1,
+/// docs/securite.md). Absente de [`verifier`] : seule
+/// `Session::tester_compte_tours` l'envoie.
+#[cfg(feature = "actionneurs")]
+pub const TEST_COMPTE_TOURS: [u8; 4] = [0x03, 0x30, 0xB7, 0xFF];
 
 /// Lecture de la mémoire flash (`05 23`, adresse sur 3 octets, nombre d'octets),
 /// lecture seule (docs/securite.md). Plages de `read_NNN_Flash.py` (Ekaitza_Itzali).
@@ -106,6 +126,8 @@ pub const TRAMES_FIXES: &[(&[u8], &str)] = &[
     (LECTURE_EGR_ADMISSION, "Lecture volet d'admission EGR"),
     (LECTURE_DEFAUTS, "Lecture des défauts"),
     (LECTURE_CARTO, "Lecture du nom de la cartographie"),
+    (LECTURE_OPTIONS, "Lecture des options"),
+    (LECTURE_INJECTEURS, "Lecture du codage des injecteurs"),
 ];
 
 /// Préfixe de l'envoi de clé : `04 27 02` suivi de 2 octets de clé.
@@ -130,6 +152,11 @@ pub fn verifier(trame: &[u8]) -> Option<&'static str> {
     }
     if trame.len() == 5 && trame.starts_with(&PREFIXE_ENVOI_CLE) {
         return Some("Envoi de la clé");
+    }
+    if let [0x02, 0x21, identifiant] = *trame
+        && LIDS_SERIE.contains(&identifiant)
+    {
+        return Some("Lecture (série)");
     }
     if est_lecture_memoire(trame) {
         return Some("Lecture mémoire");
@@ -172,6 +199,7 @@ mod tests {
         let interdites: &[&[u8]] = &[
             &[0x02, 0x21, 0x02],
             &[0x02, 0x3E, 0x01],
+            &[0x03, 0x30, 0xB7, 0xFF],
             &[0x04, 0x27, 0x02, 0xAB],
             &[0x14, 0x31, 0xDD, 0x00],
             &[0x02, 0x21, 0x09, 0x00],

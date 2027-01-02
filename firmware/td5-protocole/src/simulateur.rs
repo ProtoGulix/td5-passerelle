@@ -48,6 +48,14 @@ const REPONSES: &[(&[u8], &[u8])] = &[
     (&[0x21, 0x23], &[0x61, 0x23, 0x27, 0x70, 0x27, 0x45]),
     // Réponse composée d'après le format des sources, pas relevée sur un calculateur.
     (&[0x21, 0x32], b"\x61\x32sttlp009sthle0220000"),
+    // Contenu inventé : seule la longueur (4 octets) est établie.
+    (&[0x21, 0x20], &[0x61, 0x20, 0, 0, 0, 0]),
+    (
+        &[0x21, 0x3D],
+        &[
+            0x61, 0x3D, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        ],
+    ),
 ];
 
 const CARBURANT: u32 = 0x13_C000;

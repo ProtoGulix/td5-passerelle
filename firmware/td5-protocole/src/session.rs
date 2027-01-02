@@ -11,6 +11,9 @@ use crate::liste_blanche;
 
 /// Pause entre les étapes de l'ouverture, valeur d'Ekaitza_Itzali (main.py).
 pub const DELAI_ETAPES_MS: u32 = 100;
+/// Pause avant chaque trame de fermeture (P3 minimal d'ISO 14230 : 55 ms). Envoyé
+/// 14 ms après une réponse, `01 20` est resté sans réponse sur un NNN.
+pub const DELAI_FERMETURE_MS: u32 = 60;
 
 /// Données d'une réponse à la lecture mémoire : `00 LL 63 …` ou `LL 63 …`.
 pub fn donnees_memoire(reponse: &[u8]) -> Option<&[u8]> {
@@ -61,7 +64,9 @@ impl<P: PortK, J: Journal> Session<P, J> {
     /// Ferme la session. Un refus ou une absence de réponse sont sans conséquence
     /// (ils restent dans la trace) : rien ne dit qu'une session était ouverte.
     pub fn fermer(&mut self) {
+        self.ligne.port.attendre_ms(DELAI_FERMETURE_MS);
         let _ = self.ligne.echanger(liste_blanche::STOP_DIAGNOSTIC_SESSION);
+        self.ligne.port.attendre_ms(DELAI_FERMETURE_MS);
         let _ = self.ligne.echanger(liste_blanche::STOP_COMMUNICATION);
     }
 
@@ -97,6 +102,17 @@ impl<P: PortK, J: Journal> Session<P, J> {
         let reponse = self.ligne.effacer_defauts()?;
         match reponse.octets() {
             [0x02, 0x71, 0xDD, _] => Ok(()),
+            _ => Err(Erreur::ReponseInvalide),
+        }
+    }
+
+    /// Fait afficher environ 3 000 tr/min au compte-tours pendant environ 0,5 s
+    /// (`30 B7 FF`). L'appelant a vérifié que le moteur est arrêté.
+    #[cfg(feature = "actionneurs")]
+    pub fn tester_compte_tours(&mut self) -> Result<(), Erreur> {
+        let reponse = self.ligne.tester_compte_tours()?;
+        match reponse.octets() {
+            [0x02, 0x70, 0xB7, _] => Ok(()),
             _ => Err(Erreur::ReponseInvalide),
         }
     }

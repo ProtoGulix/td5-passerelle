@@ -29,6 +29,9 @@ En phase 1, les outils n'envoient **que** les trames suivantes au calculateur. T
 | `02 21 45` | Lecture du volet d'admission EGR (ajoutée le 01/12/2026) | [protocole-td5.md](protocole-td5.md#données) |
 | `02 21 3B` | Lecture des défauts (ajoutée le 30/11/2026) | [protocole-td5.md](protocole-td5.md#défauts) |
 | `02 21 32` | Nom de la cartographie, bibliothèque Rust et application (ajoutée le 31/12/2026) | [protocole-td5.md](protocole-td5.md#nom-de-la-cartographie) |
+| `02 21 20` | Options en octets bruts, bibliothèque Rust et application, lus pendant la connexion (ajoutée le 01/01/2027) | [protocole-td5.md](protocole-td5.md#options-et-codage-des-injecteurs) |
+| `02 21 xx` | 38 identifiants de la table du service 21 du programme, lus par la série de tests de l'application, réponses brutes, VIN masqué (ajoutée le 01/01/2027) | [decodage.md](decodage.md#série-de-tests) |
+| `02 21 3D` | Codage des injecteurs en octets bruts, bibliothèque Rust et application (ajoutée le 01/01/2027) | [protocole-td5.md](protocole-td5.md#options-et-codage-des-injecteurs) |
 | `05 23 a2 a1 a0 nn` | Lecture mémoire, outil Python (ajoutée le 26/12/2026) et bibliothèque Rust pour l'application (31/12/2026) : adresses `0x110000` à `0x13FFEF`, 64 ou 16 octets | [cartographie-nnn.md](cartographie-nnn.md#lire-et-sauvegarder-la-carto-en-place) |
 
 Toutes celles de ce tableau sont des lectures ou des ouvertures et fermetures de session. La mémoire lue contient le VIN et le codage antidémarrage : elle n'est jamais écrite dans les traces. Les trames sont données sans leur somme de contrôle. L'ajout d'une trame à cette liste passe par une pull request qui documente sa source et son effet.
@@ -39,7 +42,11 @@ Toutes celles de ce tableau sont des lectures ou des ouvertures et fermetures de
 | --- | --- | --- | --- |
 | `14 31 DD` + 18 octets à zéro | 1 | Efface les défauts mémorisés (ajoutée le 01/01/2027) | [protocole-td5.md](protocole-td5.md#défauts) |
 
-Elle ne figure pas dans la liste blanche ci-dessus : la bibliothèque Rust ne la compile qu'avec l'option `effacement` (application Android, ni le boîtier ni l'outil Python) et seule la fonction d'effacement l'envoie. Conditions : confirmation, moteur arrêté, défauts relus et enregistrés avant, relecture après.
+| `03 30 B7 FF` | 1 | Test du compte-tours : environ 3 000 tr/min pendant environ 0,5 s (ajoutée le 01/01/2027), réponse `02 70 B7` | [decodage.md](decodage.md#test-du-compte-tours) |
+
+Le test du compte-tours n'est compilé qu'avec l'option `actionneurs` (application Android seulement) et seule sa fonction l'envoie, une fois. Conditions : confirmation à chaque envoi, régime relu juste avant, refus si le moteur tourne ou si le régime est inconnu. Aucun autre actionneur n'est admis.
+
+L'effacement ne figure pas dans la liste blanche ci-dessus : la bibliothèque Rust ne la compile qu'avec l'option `effacement` (application Android, ni le boîtier ni l'outil Python) et seule la fonction d'effacement l'envoie. Conditions : confirmation, moteur arrêté, défauts relus et enregistrés avant, relecture après.
 
 ## Niveaux d'écriture
 

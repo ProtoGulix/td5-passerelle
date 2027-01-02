@@ -125,6 +125,19 @@ impl Rejeu {
         self.silences = fois;
     }
 
+    /// Options, contacteurs au repos et test du compte-tours. Valeurs inventées.
+    fn direct_repond(trame: &[u8]) -> Option<Vec<u8>> {
+        let mut reponse = match *trame {
+            // Compte-tours et embrayage (bits 24, 27), climatisation (bit 16).
+            [0x02, 0x21, 0x20, _] => vec![0x06, 0x61, 0x20, 0x09, 0x01, 0x00, 0x00],
+            [0x02, 0x21, 0x1E, _] => vec![0x04, 0x61, 0x1E, 0x03, 0x82],
+            [0x03, 0x30, 0xB7, 0xFF, _] => vec![0x02, 0x70, 0xB7],
+            _ => return None,
+        };
+        reponse.push(somme_controle(&reponse));
+        Some(reponse)
+    }
+
     /// Réponse aux requêtes de défauts et au régime figé.
     fn atelier_repond(&mut self, trame: &[u8]) -> Option<Vec<u8>> {
         let mut reponse = match *trame {
@@ -200,7 +213,7 @@ impl PortK for Rejeu {
             self.attente.extend_from_slice(octets); // écho seul
             return;
         }
-        if let Some(reponse) = self.atelier_repond(octets) {
+        if let Some(reponse) = Self::direct_repond(octets).or_else(|| self.atelier_repond(octets)) {
             self.attente.extend_from_slice(octets); // écho
             self.attente.extend(reponse);
             return;

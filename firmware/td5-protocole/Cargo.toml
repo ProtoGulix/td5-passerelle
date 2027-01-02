@@ -10,6 +10,8 @@ publish = false
 [features]
 # Écriture de niveau 1 (docs/securite.md) : désactivée par défaut.
 effacement = []
+# Test du compte-tours (niveau 1) : désactivé par défaut.
+actionneurs = []
 
 [dependencies]
 

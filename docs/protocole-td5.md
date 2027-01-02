@@ -29,6 +29,7 @@ Les octets sont notés en hexadécimal. Pour les sources issues des sous-modules
 ## Fin de session
 
 * **StopDiagnosticSession** `01 20` puis **StopCommunication** `01 82` (norme ISO 14230 ; discovery2-diag les envoie en fin de session). Elles ne modifient rien dans le calculateur. Envoyées par l'application Android seulement ; réponse du Td5 NNN à vérifier.
+* 60 ms de pause avant chacune : le 01/01/2027 sur NNN, `01 20` envoyé 14 ms après une réponse est resté sans réponse, puis `01 82` a été refusé (`7F 82 10`). Effet de la pause non encore vérifié sur véhicule.
 * Observé le 30/12/2026 sur NNN (application Android, sans ces trames) : 15 `StartCommunication` de suite refusés (`03 7F 81 10 13`) pendant 46 s, essais espacés de 2 à 6 s ; la session ne s'est rouverte qu'après une coupure du contact (confirmée par le conducteur). Cause probable, non démontrée : session précédente restée ouverte, entretenue par les relances.
 
 ## Accès sécurisé
@@ -82,6 +83,14 @@ Hors liste blanche, connues des sources mais non utilisées : `02 21 20` (envoy�
 Requête `02 21 32`, lecture dans la session ouverte, sans autre changement. Réponse attendue : `16 61 32`, puis 8 caractères de variante programme, 8 de variante carburant, 4 d'homologation et la somme. Sources : `Ekaitza_Itzali/main_menu.py` (`get_setting`), `Td5-Diagnostic-App/Firmware/Td5_Diagnostic/td5_provider.cpp` (`readEcuIdentity`) ; `TD5Tester` et `Td5OpenDiag-android` envoient la même requête. **Pas encore observée par ce projet sur un calculateur.**
 
 Le code carburant désigne le véhicule et la norme (`sthle` : Defender manuel Europe EU2), d'après `td5mapVariants.cpp` de Td5MapEditor. Ce nom ne dit ni si le contenu a été modifié, ni quel moteur est monté. Le numéro du moteur, frappé sur le bloc côté échappement ([manuel d'atelier](https://workshop-manuals.com/landrover/defendertd5/introduction/location_of_identification_numbers/)), commence par 10P à 14P en EU2 et 15P à 19P en EU3 ([td5inside](https://www.td5inside.pt/en/tech-info)).
+
+## Options et codage des injecteurs
+
+Suivi et preuves : [decodage.md](decodage.md).
+
+Requête `02 21 20`, lue après le nom de la carto : 4 octets, champ de bits construit par le programme, en partie depuis des mots de la partie carburant. Établi par désassemblage d'un programme NNN `sttlp009` (table des identifiants du service 21). **Nom de chaque bit inconnu ; jamais observée sur véhicule.**
+
+`02 21 3D`, lue pendant la connexion et notée brute au journal, renvoie 18 octets : trois réglages par cylindre (6 places, la sixième à 0) utilisés dans le calcul d'injection, c'est-à-dire le codage des injecteurs, et non les options. Même source, plus une réponse observée sur un NNN.
 
 ## Défauts
 
