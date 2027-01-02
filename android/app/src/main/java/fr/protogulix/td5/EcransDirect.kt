@@ -53,9 +53,11 @@ class EcranContacteurs(a: Actions) : Ecran(a) {
     override fun dessiner() = with(ui) {
         corps.removeAllViews()
         if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
-        val c = Direct.contacteurs ?: return@with vide(R.drawable.ic_play, "Rien de lu", "Lance la lecture.")
+        val c = Direct.contacteurs
+        griser(a.enEssai() && c != null)
         // Un bit non établi pour ce programme n'est pas affiché, plutôt que « Relâché ».
         fun etat(cle: String, libelle: String, oui: String, non: String) {
+            if (c == null) return rang(libelle, "—", false)
             val v = c[cle] ?: return
             rang(libelle, if (v) oui else non, v)
         }
@@ -70,7 +72,7 @@ class EcranContacteurs(a: Actions) : Ecran(a) {
         etat("regulateur_reprise", "Régulateur : reprise", "Appuyé", "Relâché")
         ajouter(ui.rubrique("Transmission"), 4)
         etat("gamme_courte", "Gamme courte", "Oui", "Non")
-        if (c.size < 8) note("Des contacteurs manquent : leur position n'est pas établie pour ce programme.")
+        if (c != null && c.size < 8) note("Des contacteurs manquent : leur position n'est pas établie pour ce programme.")
         note("Noms pas tous vérifiés. Actionne pour contrôler.")
     }
 }
@@ -195,23 +197,29 @@ class EcranAir(a: Actions) : Ecran(a) {
         corps.removeAllViews()
         val air = Direct.air
         if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
-        if (air == null) return@with vide(R.drawable.ic_play, "Rien de lu", "Lance la lecture.")
-        if (air.regime == 0) return@with vide(R.drawable.ic_air, "Démarre le moteur", "Rien à mesurer à l'arrêt.")
-        fun masse(titre: String, valeur: Float, origine: String) = ajouter(
+        // Moteur arrêté : rien à mesurer.
+        val mesure = air?.takeIf { it.regime != 0 }
+        griser(a.enEssai() && mesure != null)
+        if (air != null && mesure == null) note("Démarre le moteur : rien à mesurer à l'arrêt.")
+        fun masse(titre: String, valeur: Float?, origine: String) = ajouter(
             colonne(
                 texte(titre, 15f, Teinte.DISCRET, gras),
-                texte("${valeur.roundToInt()} mg/coup", 44f, police = chiffres).place(haut = 4),
+                texte("${valeur?.roundToInt() ?: "—"} mg/coup", 44f, police = chiffres).place(haut = 4),
                 texte(origine, 14f, Teinte.DISCRET).place(haut = 4),
             ),
             16,
         )
-        masse("MESURÉ", air.mesure, "Par le débitmètre")
-        masse("ATTENDU", air.attendu, "Calculé d'après pression et température")
-        val ecart = (air.mesure - air.attendu).roundToInt()
-        val part = if (air.attendu > 0) (100 * (air.mesure - air.attendu) / air.attendu).roundToInt() else 0
-        ajouter(texte("Écart  ${signe(ecart)} mg · ${signe(part)} %", 22f, police = gras), 16)
-        ajouter(CourbeAir(context, Direct.courbe()).place(hauteur = dp(140)), 16)
-        note("Dernière minute : trait plein mesuré, pointillé attendu.")
+        masse("MESURÉ", mesure?.mesure, "Par le débitmètre")
+        masse("ATTENDU", mesure?.attendu, "Calculé d'après pression et température")
+        val ecart = mesure?.let {
+            val part = if (it.attendu > 0) (100 * (it.mesure - it.attendu) / it.attendu).roundToInt() else 0
+            "${signe((it.mesure - it.attendu).roundToInt())} mg · ${signe(part)} %"
+        } ?: "—"
+        ajouter(texte("Écart  $ecart", 22f, police = gras), 16)
+        if (mesure != null) {
+            ajouter(CourbeAir(context, Direct.courbe()).place(hauteur = dp(140)), 16)
+            note("Dernière minute : trait plein mesuré, pointillé attendu.")
+        }
     }
 }
 

@@ -93,6 +93,8 @@ class Tuile(
         }
     }
 
+    val vide get() = chiffre.text == "—"
+
     fun maj() = with(ui) {
         val m = Historique.derniere(id, maintenant())
         val alarme = a.seuils.depasse(m)
