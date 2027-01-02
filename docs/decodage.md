@@ -10,7 +10,7 @@ Document à mettre à jour dans toute PR qui décode quelque chose. Trames : [pr
 
 Ce qui dépend du programme est dans [donnees/profils-programmes.csv](donnees/profils-programmes.csv), compilé dans l'application : adresses en mémoire vive, bits de `21 20`, `21 1E` et `21 36`. L'état de preuve des sections ci-dessous vaut pour `sttlp009`.
 
-Les 12 autres programmes NNN viennent d'une analyse **statique** des binaires TestBook publiés sur [andrewrevill.co.uk](https://www.andrewrevill.co.uk/) (MapFirmwareLibrary, non déposés ici). Rien n'a été émulé ni essayé sur véhicule. Les 13 ont les mêmes 38 identifiants du service 21, de mêmes longueurs.
+Les autres profils (12 NNN et 15 MSB) viennent d'une analyse **statique** des binaires TestBook publiés sur [andrewrevill.co.uk](https://www.andrewrevill.co.uk/) (MapFirmwareLibrary, non déposés ici). Rien n'a été émulé ni essayé sur véhicule. Les 13 NNN ont les mêmes 38 identifiants du service 21, de mêmes longueurs.
 
 | Programmes | Charge | Compteur |
 | --- | --- | --- |
@@ -20,8 +20,27 @@ Les 12 autres programmes NNN viennent d'une analyse **statique** des binaires Te
 | `swtnp004` `swtnp006` | `0x0DB8` | `0x0F7C` |
 
 * Adresses : motifs d'instructions dans les 13 binaires ; compteur recoupé avec la table de corrélation de MEMS Tools, charge avec la seconde entrée `42` de la table 21.
-* `21 20` et `21 36` : mêmes positions sur les 13.
-* `21 1E` octet 0 : identique sur les 8 programmes `st*` / `su*`, non retrouvé sur `sv*` / `sw*`. Octet 1 (frein, clim, gamme courte) : non comparé. Ces contacteurs sont absents des profils. Les positions des mesures (`mesures-td5.csv`) et le codage `21 3D` restent communs, ce qui n'est **pas vérifié** sur d'autres programmes.
+* `21 20`, `21 36` et `21 1E` (les deux octets) : mêmes positions d'écriture que sur `sttlp009` dans les 48 binaires. Le sens des bits en est déduit, les sources des entrées n'ont pas été comparées.
+
+### MSB
+
+15 programmes, même méthode et mêmes réserves (statique, aucun véhicule). Charge : seconde entrée `42`, confirmée dans chaque désassemblage.
+
+| Programmes | Charge | Compteur |
+| --- | --- | --- |
+| `sttdp005` `sttlp003` `sutdp006` | `0x083A` | `0x09E8` |
+| `sttdp006` `sttlp005` `sutdp007` `sutzp001` | `0x0844` | `0x09F0` |
+| `sttdp007` `sutdp008` `sutzp002` | `0x084C` | `0x09F4` |
+| `sttdp008` `sutdp009` `sutzp003` | `0x085C` | `0x0A04` |
+| `sttlp006` | `0x0854` | `0x0A00` |
+| `sttlp007` | `0x085E` | `0x0A08` |
+
+* Service 21 : identifiants du NNN sauf `44` et `61`. `21 32` a la même forme.
+* `21 1B` : 8 octets, contre 10 sur NNN. Les sources de [protocole-td5.md](protocole-td5.md) disent l'inverse : à trancher sur véhicule, la piste 3 est douteuse d'ici là.
+* Effacement : la routine `31 DD` existe ; le service `14` est absent.
+* **Non vérifié** : ouverture de session, clé, plage acceptée par `23`. La lecture et la sauvegarde de la carto restent écrites pour le NNN.
+
+[MEMSTools](https://www.andrewrevill.co.uk/) contient des noms de tables (`MemsMapper.LandRoverTd5.def`), non recoupés ici : table 23 « Idle - Integral Gain » (rôle inconnu chez nous), table 5 « Torque Limiter Low Range » (contredit notre « linéarisation débitmètre », à vérifier). Les positions des mesures (`mesures-td5.csv`) et le codage `21 3D` restent communs, ce qui n'est **pas vérifié** sur d'autres programmes.
 
 Pour un autre programme : sauvegarder sa mémoire, refaire l'analyse, ajouter ses lignes. Sans profil, aucune lecture mémoire vive ; les bits sont ceux de `sttlp009`, signalés « non vérifiés ».
 

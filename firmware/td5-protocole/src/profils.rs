@@ -136,7 +136,13 @@ mod tests {
             p.trame_memoire("charge"),
             Some([0x05, 0x23, 0x00, 0x0D, 0xB6, 0x0A])
         );
-        assert_eq!(p.lignes("contacteur").count(), 0);
+        assert_eq!(p.lignes("contacteur").count(), 8);
+        // MSB.
+        let p = profil(["sttlp007", ""]).unwrap();
+        assert_eq!(
+            p.trame_memoire("compteur"),
+            Some([0x05, 0x23, 0x00, 0x0A, 0x08, 0x04])
+        );
         assert_eq!(profil(["sttlp011", "sthle022"]), None);
         assert_eq!(profil(["", ""]), None);
     }
