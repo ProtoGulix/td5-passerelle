@@ -394,7 +394,7 @@ class EcranCable(a: Actions) : Ecran(a) {
         }
         val carte = ligne(
             colonne(
-                texte("Numéro de châssis (VIN)", 14f, Teinte.DISCRET),
+                texte("VIN enregistré dans le calculateur", 14f, Teinte.DISCRET),
                 texte(if (clair) montrable else masque, if (clair && brut) 14f else 18f, police = gras).place(haut = 2),
             ).place(0, poids = 1f),
             lien.place(WRAP_CONTENT, gauche = 8),

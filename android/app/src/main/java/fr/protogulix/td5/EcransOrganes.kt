@@ -59,6 +59,7 @@ class EcranOrganes(a: Actions) : Ecran(a) {
     }
 
     override fun bandeau() = when {
+        moteurTournant() -> Bandeau("Coupe le moteur", "Tests bloqués", Teinte.ERREUR)
         a.enEssai() && Direct.organes != null -> Bandeau("Organes", "En direct", Teinte.BON)
         a.enEssai() -> Bandeau("Organes", "Connexion…", Teinte.ATTENTION)
         Direct.organes != null -> Bandeau("Organes", "Lecture arrêtée")
@@ -88,8 +89,8 @@ class EcranOrganes(a: Actions) : Ecran(a) {
 
     private fun tester(o: Organe) {
         val lu = Direct.organes?.get(o.cle)
-        val bouton = ui.bouton("Tester", taille = 16f) { a.testerOrgane(o) }
-        bouton.actif(!Trajet.actif && moteurArrete())
+        val bouton = boutonTest(ui) { a.testerOrgane(o) }
+        bouton.bloquer(!Trajet.actif && moteurArrete())
         val etat = when (lu) {
             true -> o.oui
             false -> o.non
@@ -125,10 +126,21 @@ class EcranOrganes(a: Actions) : Ecran(a) {
 /** Moteur lu à l'arrêt. Le cœur relit le régime juste avant tout envoi. */
 private fun moteurArrete() = Direct.organes?.get("moteur") == false
 
+private fun moteurTournant() = Direct.organes?.get("moteur") == true
+
+private fun boutonTest(ui: Ui, action: () -> Unit) =
+    ui.bouton("Tester", couleur = if (moteurTournant()) Teinte.ERREUR else Teinte.TEXTE, taille = 16f, action = action)
+
+/** Moteur tournant : rouge, et bien visible. Autre blocage : grisé. */
+private fun Bouton.bloquer(libre: Boolean) {
+    actif(libre)
+    if (moteurTournant()) vue.alpha = 1f
+}
+
 /** Pourquoi les tests sont bloqués, ou `null`. */
 private fun blocage() = when (Direct.organes?.get("moteur")) {
     false -> null
-    true -> "Moteur tournant : tests bloqués. Coupe-le, contact mis, puis « Lire »."
+    true -> "Moteur tournant. Coupe-le, laisse le contact, puis « Lire »."
     null -> "Tests bloqués tant que le régime n'est pas lu : « Lire » sur l'écran Organes."
 }
 
@@ -310,7 +322,7 @@ class EcranTestInjecteurs(a: Actions) : Ecran(a) {
         a.actualiser()
     }
 
-    override fun bandeau() = Bandeau(
+    override fun bandeau() = if (moteurTournant()) Bandeau("Coupe le moteur", "Tests bloqués", Teinte.ERREUR) else Bandeau(
         "Injecteurs",
         if (a.enEssai()) "Envoi en cours" else "Une impulsion",
         if (a.enEssai()) Teinte.ATTENTION else Teinte.SOMBRE,
@@ -339,8 +351,8 @@ class EcranTestInjecteurs(a: Actions) : Ecran(a) {
         }
         if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
         for (i in 1..5) {
-            val bouton = ui.bouton("Tester", taille = 16f) { a.impulsionInjecteur(i) }
-            bouton.actif(a.libre() && moteurArrete())
+            val bouton = boutonTest(ui) { a.impulsionInjecteur(i) }
+            bouton.bloquer(a.libre() && moteurArrete())
             val contenu = ligne(
                 texte("Injecteur $i", 17f, police = gras).place(0, poids = 1f),
                 bouton.vue.place(WRAP_CONTENT, gauche = 10),
@@ -489,9 +501,9 @@ class EcranCharge(a: Actions) : Ecran(a) {
                 7,
             )
         }
-        ajouter(rubrique("Compteur du calculateur"), 4)
-        ajouter(texte(String.format(Locale.FRANCE, "%,d", c.secondes), 28f, police = gras), 4)
-        note("Avance d'un par seconde. Ce qu'il compte n'est pas établi.", 2)
+        ajouter(rubrique("Cumul contact mis"), 4)
+        ajouter(texte(String.format(Locale.FRANCE, "%,d h %02d min", c.secondes / 3600, c.secondes % 3600 / 60), 28f, police = gras), 4)
+        note("Compteur du calculateur : arrêté contact coupé (constaté sur un véhicule).", 2)
         note("Seuils et unité lus dans le programme, pas vérifiés sur la voiture.")
     }
 }

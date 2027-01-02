@@ -136,8 +136,8 @@ impl Rejeu {
             [0x03, 0x31, 0xC2, _, _] => vec![0x02, 0x71, 0xC2],
             // VIN inventé, et antidémarrage à l'état stable.
             [0x02, 0x1A, 0x87, _] => {
-                let mut r = vec![0x13, 0x5A, 0x87];
-                r.extend(b"SALEXEMPLE0000000");
+                let mut r = vec![0x10, 0x5A, 0x87];
+                r.extend(b"SALEXEMPLE0\x00\x00\x00");
                 r
             }
             [0x02, 0x21, 0x24, _] => vec![0x03, 0x61, 0x24, 0x02],

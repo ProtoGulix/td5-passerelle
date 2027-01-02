@@ -299,7 +299,7 @@ Pas de routine écrite ni essayée : ce qui suit vient seulement de la lecture d
 
 ### VIN
 
-Stocké dans une liste circulaire à `0x13A000` (secteur d'identification), enregistrements de 46 octets, 80 emplacements (`0x115444`, `0x1154BC`). Le programme cherche le premier `0xFF` pour trouver la fin, donc le dernier enregistrement valide juste avant ; chaque écriture ajoute un enregistrement plutôt que d'effacer (ménage la flash). `21 1A 87` (et `3B 87` pour l'écriture) lisent/écrivent ce secteur : réponse standard « ReadEcuIdentification », VIN et les autres champs publiés (numéro de calculateur, etc.) à l'intérieur, format non détaillé ici (dépôt public). Rien dans le programme ne compare le VIN ailleurs (pas de contrôle croisé trouvé) : **probable**, il sert à l'identification seule, pas à l'autorisation de démarrer.
+Stocké dans une liste circulaire à `0x13A000` (secteur d'identification), enregistrements de 46 octets, 80 emplacements (`0x115444`, `0x1154BC`). Le programme cherche le premier `0xFF` pour trouver la fin, donc le dernier enregistrement valide juste avant ; chaque écriture ajoute un enregistrement plutôt que d'effacer (ménage la flash). `21 1A 87` (et `3B 87` pour l'écriture) lisent/écrivent ce secteur : réponse standard « ReadEcuIdentification ». Sur véhicule (02/01/2027, `1A 87`) : le VIN est en tête, **11 caractères ASCII puis les 6 chiffres de série en BCD sur 3 octets** ; le sens des octets suivants n'est pas établi. Ce VIN est celui enregistré dans le calculateur, pas forcément celui du véhicule (calculateur d'échange). Rien dans le programme ne compare le VIN ailleurs (pas de contrôle croisé trouvé) : **probable**, il sert à l'identification seule, pas à l'autorisation de démarrer.
 
 ### Antidémarrage
 
