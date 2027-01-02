@@ -17,7 +17,7 @@ android {
         applicationId = "fr.protogulix.td5"
         minSdk = apiMin
         targetSdk = 35
-        versionCode = 28
+        versionCode = 29
         versionName = "0.16.0"
     }
     sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("rust"))
