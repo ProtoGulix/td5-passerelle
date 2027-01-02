@@ -17,7 +17,7 @@ use td5_protocole::PortK;
 use td5_protocole::simulateur::{CLE, SEED};
 
 use crate::carto;
-use crate::essai::{self, Echange, Impulsion, Mode, PortEssai, Sortie};
+use crate::essai::{self, Echange, Impulsion, Mode, PortEssai, Sortie, Suite};
 use crate::scenario::Rejeu;
 
 /// Le calculateur simulé garde l'effacement jusqu'à l'arrêt de l'application.
@@ -93,9 +93,59 @@ impl PortEssai for PortJava<'_, '_> {
 
 impl PortEssai for Rejeu {}
 
+/// Calculateur simulé d'une session : moteur arrêté à l'atelier, tournant sinon.
+struct Simule(Rejeu);
+
+impl Simule {
+    fn pour(mode: Mode) -> Rejeu {
+        // Défauts, effacement et tests : à l'atelier, moteur arrêté.
+        if matches!(
+            mode,
+            Mode::Defauts
+                | Mode::Effacement
+                | Mode::CompteTours
+                | Mode::Organes
+                | Mode::Capteurs
+                | Mode::Charge
+                | Mode::Antidemarrage
+                | Mode::Maintien(_)
+                | Mode::Injecteur(_)
+        ) {
+            Rejeu::atelier(0, EFFACE.load(Ordering::Relaxed))
+        } else {
+            Rejeu::new()
+        }
+    }
+}
+
+impl PortK for Simule {
+    fn ecrire(&mut self, octets: &[u8]) {
+        self.0.ecrire(octets);
+    }
+    fn lire(&mut self, tampon: &mut [u8]) -> usize {
+        self.0.lire(tampon)
+    }
+    fn vider_entree(&mut self) {
+        self.0.vider_entree();
+    }
+    fn ligne_basse(&mut self, basse: bool) {
+        self.0.ligne_basse(basse);
+    }
+    fn attendre_ms(&mut self, ms: u32) {
+        self.0.attendre_ms(ms);
+    }
+}
+
+impl PortEssai for Simule {
+    fn preparer(&mut self, mode: Mode) {
+        self.0 = Self::pour(mode);
+    }
+}
+
 struct SortieJava<'a, 'l> {
     env: Env<'a, 'l>,
     objet: &'a JObject<'l>,
+    simule: bool,
 }
 
 impl SortieJava<'_, '_> {
@@ -143,6 +193,10 @@ impl Sortie for SortieJava<'_, '_> {
     }
 
     fn effacement(&mut self, texte: &str) {
+        // Le calculateur simulé garde l'effacement.
+        if self.simule && texte.starts_with("fait") {
+            EFFACE.store(true, Ordering::Relaxed);
+        }
         self.texte("effacement", texte);
     }
 
@@ -199,6 +253,36 @@ impl Sortie for SortieJava<'_, '_> {
             .unwrap_or(false)
     }
 
+    fn suivant(&mut self) -> Suite {
+        let code = self
+            .env
+            .borrow_mut()
+            .call_method(self.objet, "suivant", "()I", &[])
+            .and_then(|v| v.i())
+            .unwrap_or(-2);
+        match code {
+            -1 => Suite::Attendre,
+            c if c >= 0 => Suite::Faire(mode_de(c)),
+            _ => Suite::Fermer,
+        }
+    }
+
+    fn fini(&mut self, reussi: bool) {
+        let _ = self.env.borrow_mut().call_method(
+            self.objet,
+            "fini",
+            "(Z)V",
+            &[JValue::Bool(reussi.into())],
+        );
+    }
+
+    fn rendre(&mut self) {
+        let _ = self
+            .env
+            .borrow_mut()
+            .call_method(self.objet, "rendre", "()V", &[]);
+    }
+
     fn continuer(&mut self) -> bool {
         self.env
             .borrow_mut()
@@ -208,7 +292,30 @@ impl Sortie for SortieJava<'_, '_> {
     }
 }
 
+fn mode_de(mode: jint) -> Mode {
+    match mode {
+        0 => Mode::Compatibilite,
+        1 => Mode::Defauts,
+        3 => Mode::Carburant,
+        4 => Mode::Sauvegarde,
+        5 => Mode::Effacement,
+        6 => Mode::Serie,
+        7 => Mode::Options,
+        8 => Mode::Contacteurs,
+        9 => Mode::Air,
+        10 => Mode::CompteTours,
+        11 => Mode::Organes,
+        12 => Mode::Capteurs,
+        13 => Mode::Charge,
+        14 => Mode::Antidemarrage,
+        1000..=1255 => Mode::Maintien((mode - 1000) as u8),
+        2000..=2255 => Mode::Injecteur((mode - 2000) as u8),
+        _ => Mode::Mesures,
+    }
+}
+
 /// `Coeur.executer(mode, port, tableCles, retour)` ; `port` nul = calculateur simulé.
+/// Ne revient qu'à la fin de la session ([`essai::executer`]).
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_fr_protogulix_td5_Coeur_executer<'l>(
     env: JNIEnv<'l>,
@@ -219,25 +326,7 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_executer<'l>(
     retour: JObject<'l>,
 ) -> jboolean {
     catch_unwind(AssertUnwindSafe(|| {
-        let mode = match mode {
-            0 => Mode::Compatibilite,
-            1 => Mode::Defauts,
-            3 => Mode::Carburant,
-            4 => Mode::Sauvegarde,
-            5 => Mode::Effacement,
-            6 => Mode::Serie,
-            7 => Mode::Options,
-            8 => Mode::Contacteurs,
-            9 => Mode::Air,
-            10 => Mode::CompteTours,
-            11 => Mode::Organes,
-            12 => Mode::Capteurs,
-            13 => Mode::Charge,
-            14 => Mode::Antidemarrage,
-            1000..=1255 => Mode::Maintien((mode - 1000) as u8),
-            2000..=2255 => Mode::Injecteur((mode - 2000) as u8),
-            _ => Mode::Mesures,
-        };
+        let mode = mode_de(mode);
         let simule = port.is_null();
         let table = if simule {
             Vec::new()
@@ -248,31 +337,11 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_executer<'l>(
         let mut sortie = SortieJava {
             env: &env,
             objet: &retour,
+            simule,
         };
         if simule {
             let cle = |seed| if seed == SEED { CLE } else { 0 };
-            // Défauts et effacement : à l'atelier, moteur arrêté.
-            let port = if matches!(
-                mode,
-                Mode::Defauts
-                    | Mode::Effacement
-                    | Mode::CompteTours
-                    | Mode::Organes
-                    | Mode::Capteurs
-                    | Mode::Charge
-                    | Mode::Antidemarrage
-                    | Mode::Maintien(_)
-                    | Mode::Injecteur(_)
-            ) {
-                Rejeu::atelier(0, EFFACE.load(Ordering::Relaxed))
-            } else {
-                Rejeu::new()
-            };
-            let reussi = essai::executer(port, mode, cle, &mut sortie);
-            if reussi && mode == Mode::Effacement {
-                EFFACE.store(true, Ordering::Relaxed);
-            }
-            reussi
+            essai::executer(Simule(Simule::pour(mode)), mode, cle, &mut sortie)
         } else {
             let port = PortJava {
                 env: &env,
@@ -291,6 +360,7 @@ pub extern "system" fn Java_fr_protogulix_td5_Coeur_executer<'l>(
                 SortieJava {
                     env: &env,
                     objet: &retour,
+                    simule,
                 }
                 .ligne(&format!("✗ Erreur interne du cœur : {motif}"));
                 false

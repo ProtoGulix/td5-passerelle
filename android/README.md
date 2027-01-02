@@ -4,6 +4,10 @@ Application de test du cœur Td5 sur téléphone, **en lecture seule sauf l'effa
 
 Rien n'a encore été essayé sur téléphone avec le câble ni sur le véhicule.
 
+## Session
+
+Une seule session, partagée par les pages et l'enregistrement. « Connexion » l'ouvre (à défaut, la première lecture) ; après 1,5 s sans échange, le régime est lu pour la garder ouverte. Elle est fermée quand l'application quitte l'écran (hors enregistrement), au débranchement du câble et au changement de mode simulé. Perdue (contact coupé), elle se rouvre à la lecture suivante.
+
 ## Matériel
 
 * Téléphone Android 10 ou plus, avec USB hôte (OTG).

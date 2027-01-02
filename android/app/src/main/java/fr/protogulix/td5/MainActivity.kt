@@ -101,6 +101,7 @@ class MainActivity : Activity(), Actions {
             field = valeur
             JournalApp.geste(if (valeur) "Activer le mode simulé" else "Quitter le mode simulé")
             Validation.vider()
+            if (!Trajet.actif) Liaison.couper()
             // Des valeurs de la voiture ne doivent pas passer pour simulées, ni l'inverse.
             if (!Trajet.actif) Trajet.oublier()
             // Après la fin de l'appui en cours sur l'interrupteur.
@@ -162,7 +163,10 @@ class MainActivity : Activity(), Actions {
 
     private val recepteur = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == UsbManager.ACTION_USB_DEVICE_DETACHED) Validation.vider()
+            if (intent.action == UsbManager.ACTION_USB_DEVICE_DETACHED) {
+                Validation.vider()
+                Liaison.couper()
+            }
             JournalApp.noter(
                 when (intent.action) {
                     UsbManager.ACTION_USB_DEVICE_ATTACHED -> "Périphérique USB branché"
@@ -216,6 +220,11 @@ class MainActivity : Activity(), Actions {
             .show()
     }
 
+    override fun onStart() {
+        super.onStart()
+        Liaison.visible = true
+    }
+
     override fun onResume() {
         super.onResume()
         minuterie.post(rafraichir)
@@ -223,6 +232,8 @@ class MainActivity : Activity(), Actions {
 
     override fun onStop() {
         arreterDirect()
+        // La session se ferme dès que l'opération en cours est finie, hors trajet.
+        Liaison.visible = false
         super.onStop()
     }
 
@@ -892,6 +903,8 @@ class MainActivity : Activity(), Actions {
 
     private fun essai(mode: Int, simule: Boolean) {
         val test = mode == Coeur.COMPATIBILITE
+        // Le test du câble repart d'un port neuf.
+        if (test) Liaison.fermer()
         if (test) {
             noter("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
         }
@@ -899,7 +912,7 @@ class MainActivity : Activity(), Actions {
             noter("Calculateur simulé : ne vérifie ni le câble ni le véhicule.")
             // Mêmes coches qu'en réel ; l'écho, la session et les options viennent du dialogue simulé.
             if (test) listOf(Etape.USB, Etape.CABLE, Etape.ACCES, Etape.PORT).forEach { Validation.noter(it) }
-            executer(mode, null, "simulateur", "aucune (simulateur)")
+            executer(mode, true, "simulateur", "aucune (simulateur)") { null }
             return
         }
 
@@ -921,28 +934,29 @@ class MainActivity : Activity(), Actions {
             Validation.noter(Etape.ACCES)
         }
 
-        PortFtdi(usb, cable).use { port ->
-            port.configurer()
-            if (test) {
-                noter("✓ Port ouvert et réglé à ${PortFtdi.DEBIT_KLINE} bauds")
-                port.debit(PortFtdi.DEBIT_IMPULSION)
-                port.debit(PortFtdi.DEBIT_KLINE)
-                noter("✓ Débit d'impulsion (${PortFtdi.DEBIT_IMPULSION} bauds) accepté")
-                port.breakActif(true)
-                port.breakActif(false)
-                noter("✓ Break accepté")
-                Validation.noter(Etape.PORT)
-                noter("Durée d'une requête USB : %.1f ms".format(dureeRequete(port)))
-            }
-            if (!cleImportee()) {
-                message("Importez la table des clés pour dialoguer avec le calculateur.")
-                noter("✗ Importez la table des clés pour dialoguer avec le calculateur.")
-                return
-            }
-            if (test) noter("Dialogue avec le calculateur (contact mis)…")
-            executer(mode, port, "USB ${Build.MODEL}", "FTDI ${identifiant(cable)}")
-            port.erreur?.let { noter("✗ Liaison USB perdue : $it") }
+        fun ouvrir() = PortFtdi(usb, cable).also { it.configurer() }
+        var pret: PortFtdi? = null
+        if (test) {
+            val port = ouvrir()
+            pret = port
+            noter("✓ Port ouvert et réglé à ${PortFtdi.DEBIT_KLINE} bauds")
+            port.debit(PortFtdi.DEBIT_IMPULSION)
+            port.debit(PortFtdi.DEBIT_KLINE)
+            noter("✓ Débit d'impulsion (${PortFtdi.DEBIT_IMPULSION} bauds) accepté")
+            port.breakActif(true)
+            port.breakActif(false)
+            noter("✓ Break accepté")
+            Validation.noter(Etape.PORT)
+            noter("Durée d'une requête USB : %.1f ms".format(dureeRequete(port)))
         }
+        if (!cleImportee()) {
+            pret?.close()
+            message("Importez la table des clés pour dialoguer avec le calculateur.")
+            noter("✗ Importez la table des clés pour dialoguer avec le calculateur.")
+            return
+        }
+        if (test) noter("Dialogue avec le calculateur (contact mis)…")
+        executer(mode, false, "USB ${Build.MODEL}", "FTDI ${identifiant(cable)}") { pret ?: ouvrir() }
     }
 
     private fun dureeRequete(port: PortFtdi): Double {
@@ -951,7 +965,7 @@ class MainActivity : Activity(), Actions {
         return (SystemClock.elapsedRealtimeNanos() - debut) / 20 / 1e6
     }
 
-    private fun executer(mode: Int, port: PortFtdi?, nomPort: String, puce: String) {
+    private fun executer(mode: Int, simulee: Boolean, nomPort: String, puce: String, ouvrir: () -> PortFtdi?) {
         val suffixe = when (mode) {
             Coeur.COMPATIBILITE -> "test"
             Coeur.DEFAUTS -> "defauts"
@@ -970,10 +984,9 @@ class MainActivity : Activity(), Actions {
             in Coeur.INJECTEUR until Coeur.INJECTEUR + 256 -> "injecteur"
             else -> "sauvegarde"
         }
-        if (mode == Coeur.MESURES) return lireEnDirect(port)
+        if (mode == Coeur.MESURES) return lireEnDirect(simulee, ouvrir)
         val lecture = mode == Coeur.CARBURANT || mode == Coeur.SAUVEGARDE
-        val simulee = port == null
-        val cles = if (port == null) ByteArray(0) else fichierCles.readBytes()
+        val cles = if (simulee) ByteArray(0) else fichierCles.readBytes()
         TraceJsonl(this, suffixe, nomPort, puce).use { fichier ->
             JournalApp.fichier = fichier.nom
             val retour = object : Retour() {
@@ -1040,7 +1053,7 @@ class MainActivity : Activity(), Actions {
                 override fun continuer() = !arret.get()
                 override fun appuye() = appui.get()
             }
-            val reussi = Coeur.executer(mode, port, cles, retour)
+            val (reussi, perte) = Liaison.executer(mode, simulee, cles, retour, ouvrir)
             if (mode == Coeur.COMPATIBILITE) {
                 if (reussi) {
                     Validation.noter(Etape.SESSION)
@@ -1062,14 +1075,15 @@ class MainActivity : Activity(), Actions {
             ) {
                 noter("Essai terminé sans dialogue complet avec le calculateur")
             }
+            perte?.let { noter("✗ Liaison USB perdue : $it") }
             noter("Trace : Téléchargements/Td5/${fichier.nom}")
             JournalApp.fichier = ""
         }
     }
 
     /** Comme l'enregistrement, mais rien n'est écrit dans un fichier. */
-    private fun lireEnDirect(port: PortFtdi?) {
-        val cles = if (port == null) ByteArray(0) else fichierCles.readBytes()
+    private fun lireEnDirect(simulee: Boolean, ouvrir: () -> PortFtdi?) {
+        val cles = if (simulee) ByteArray(0) else fichierCles.readBytes()
         val retour = object : Retour() {
             override fun ligne(texte: String) = noter(texte)
             override fun tableau(texte: String) = Trajet.recevoirMesures(texte)
@@ -1079,9 +1093,9 @@ class MainActivity : Activity(), Actions {
                 JournalApp.echange(sens, hex, etiquette, code)
             override fun continuer() = !arret.get()
         }
-        if (!Coeur.executer(Coeur.MESURES, port, cles, retour) && !arret.get()) {
-            message("Lecture des valeurs interrompue, voir le journal.")
-        }
+        val (reussi, perte) = Liaison.executer(Coeur.MESURES, simulee, cles, retour, ouvrir)
+        perte?.let { noter("✗ Liaison USB perdue : $it") }
+        if (!reussi && !arret.get()) message("Lecture des valeurs interrompue, voir le journal.")
     }
 
     /** La commande d'effacement et sa réponse se notent même quand tout va bien. */

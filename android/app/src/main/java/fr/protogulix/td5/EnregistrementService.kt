@@ -180,18 +180,17 @@ class EnregistrementService : Service() {
     /** Une session, jusqu'à sa perte ou l'arrêt. Renvoie ce qui l'a empêchée, ou `null`. */
     private fun session(simule: Boolean, retour: Retour): String? {
         if (simule) {
-            Coeur.executer(Coeur.MESURES, null, ByteArray(0), retour)
+            Liaison.executer(Coeur.MESURES, true, ByteArray(0), retour) { null }
             return null
         }
         val usb = getSystemService(UsbManager::class.java)
         val cable: UsbDevice = usb.cable() ?: return "✗ Cordon absent."
         if (!usb.hasPermission(cable)) return "✗ Accès USB à autoriser : ouvrez l'application."
         val cles = File(filesDir, "td5_cle.bin").readBytes()
-        PortFtdi(usb, cable).use { port ->
-            port.configurer()
-            Coeur.executer(Coeur.MESURES, port, cles, retour)
-            return port.erreur?.let { "✗ Liaison USB perdue : $it" }
+        val (_, perte) = Liaison.executer(Coeur.MESURES, false, cles, retour) {
+            PortFtdi(usb, cable).also { it.configurer() }
         }
+        return perte?.let { "✗ Liaison USB perdue : $it" }
     }
 
     companion object {

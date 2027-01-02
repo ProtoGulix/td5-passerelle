@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::fmt::Write as _;
 use std::rc::Rc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::carto;
 use crate::direct;
@@ -28,6 +28,9 @@ const CYCLES_ENTRE_DEFAUTS: u32 = 60;
 /// Réponses négatives après lesquelles une requête n'est plus envoyée.
 const MAX_REFUS: u32 = 3;
 const MAX_ERREURS: u32 = 5;
+/// Silence au-delà duquel la session est entretenue : bien sous les 5 s au bout
+/// desquelles l'émulateur la lâche (docs/protocole-td5.md).
+const MAINTIEN_SESSION: Duration = Duration::from_millis(1500);
 /// Attente entre l'effacement et la relecture.
 const ATTENTE_APRES_EFFACEMENT_MS: u32 = 1000;
 /// Lectures du régime avant de renoncer à effacer.
@@ -77,6 +80,15 @@ pub enum Mode {
     Injecteur(u8),
 }
 
+/// Ce que l'application demande à une session ouverte.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Suite {
+    Faire(Mode),
+    /// Rien pour l'instant : la session est maintenue.
+    Attendre,
+    Fermer,
+}
+
 /// Méthode de l'impulsion basse d'initialisation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Impulsion {
@@ -89,6 +101,8 @@ pub enum Impulsion {
 /// Port K-line dont la méthode d'impulsion est réglable.
 pub trait PortEssai: PortK {
     fn impulsion(&mut self, _methode: Impulsion) {}
+    /// Avant chaque opération ; sert au calculateur simulé.
+    fn preparer(&mut self, _mode: Mode) {}
 }
 
 /// Une ligne de trace (traces/FORMAT.md).
@@ -125,6 +139,15 @@ pub trait Sortie {
     /// Mémoire lue en entier. Elle contient le VIN et le codage antidémarrage.
     fn memoire(&mut self, octets: &[u8]);
     fn continuer(&mut self) -> bool;
+    /// Opération suivante sur la session ouverte ; attend au plus un court instant.
+    fn suivant(&mut self) -> Suite {
+        Suite::Fermer
+    }
+    /// Fin d'une opération demandée par [`Sortie::suivant`].
+    fn fini(&mut self, _reussi: bool) {}
+    /// La session s'est perdue avant que l'opération demandée commence : rien n'en a
+    /// été envoyé, elle est à refaire sur une nouvelle session.
+    fn rendre(&mut self) {}
     /// Doigt posé sur « Maintenir » ([`Mode::Maintien`]).
     fn appuye(&mut self) -> bool {
         true
@@ -154,6 +177,10 @@ impl Tampon {
             etiquette,
             code,
         });
+    }
+
+    fn oublier(&self) {
+        self.0.borrow_mut().clear();
     }
 
     pub(crate) fn vider(&self, sortie: &mut impl Sortie) {
@@ -196,13 +223,18 @@ pub fn cle_de(table: &[u8], seed: u16) -> u16 {
     }
 }
 
-/// Déroule un essai. Renvoie `true` s'il a réussi.
+/// Ouvre une session, déroule `mode`, puis les opérations de [`Sortie::suivant`]
+/// sans rouvrir. La session est maintenue entre deux, et rendue à la fermeture
+/// demandée ou dès que le calculateur ne répond plus. Renvoie `true` si `mode`
+/// a réussi.
 pub fn executer<P: PortEssai, S: Sortie>(
     port: P,
     mode: Mode,
     generer_cle: impl Fn(u16) -> u16,
     sortie: &mut S,
 ) -> bool {
+    let mut port = port;
+    port.preparer(mode);
     let tampon = Tampon::default();
     let mut session = Session::new(LigneK::avec_journal(port, tampon.clone()));
 
@@ -265,48 +297,118 @@ pub fn executer<P: PortEssai, S: Sortie>(
 
     // Le programme décide de ce qui peut être lu et des bits affichés.
     let profil = carto(&mut session, &tampon, sortie);
-    let bits = profil.unwrap_or_else(profils::reference);
 
-    let reussi = match mode {
-        Mode::Compatibilite => {
-            injecteurs(&mut session, &tampon, sortie);
-            options(&mut session, &tampon, sortie, bits);
-            identification(&mut session, &tampon, sortie);
-            true
-        }
-        Mode::Defauts => defauts(&mut session, &tampon, sortie),
-        Mode::Mesures => mesures(&mut session, &tampon, sortie),
-        Mode::Carburant => memoire(
-            &mut session,
-            carto::CARBURANT,
-            &generer_cle,
-            &tampon,
-            sortie,
-        ),
-        Mode::Sauvegarde => memoire(&mut session, MEMOIRE_DEBUT, &generer_cle, &tampon, sortie),
-        Mode::Effacement => effacement(&mut session, &tampon, sortie),
-        Mode::Serie => serie(&mut session, &generer_cle, &tampon, sortie),
-        Mode::Options => {
-            injecteurs(&mut session, &tampon, sortie);
-            options(&mut session, &tampon, sortie, bits)
-        }
-        Mode::Contacteurs => direct::contacteurs(&mut session, &tampon, sortie, bits),
-        Mode::Air => direct::air(&mut session, &tampon, sortie),
-        Mode::CompteTours => direct::compte_tours(&mut session, &tampon, sortie),
-        Mode::Organes => direct::organes(&mut session, &tampon, sortie, bits),
-        Mode::Capteurs => direct::capteurs(&mut session, &tampon, sortie),
-        Mode::Charge => direct::charge(&mut session, &tampon, sortie, profil),
-        Mode::Antidemarrage => direct::antidemarrage(&mut session, &tampon, sortie),
-        Mode::Maintien(id) => {
-            let max = direct::duree_max(id);
-            direct::maintenir(&mut session, &tampon, sortie, id, max)
-        }
-        Mode::Injecteur(n) => direct::injecteur(&mut session, &tampon, sortie, n),
-    };
+    let reussi = operation(&mut session, mode, profil, &generer_cle, &tampon, sortie);
+    sortie.fini(reussi);
+    if reussi || vivante(&mut session, &tampon, sortie) {
+        maintenir_session(&mut session, profil, &generer_cle, &tampon, sortie);
+    }
     // Sans cela, le calculateur refuse l'ouverture suivante.
     session.fermer();
     tampon.vider(sortie);
     reussi
+}
+
+/// Attend les opérations suivantes. Revient à la fermeture demandée ou à la perte
+/// de la session.
+fn maintenir_session<P: PortEssai, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    profil: Option<Profil>,
+    generer_cle: &impl Fn(u16) -> u16,
+    tampon: &Tampon,
+    sortie: &mut S,
+) {
+    let mut dernier = Instant::now();
+    loop {
+        match sortie.suivant() {
+            Suite::Fermer => return,
+            Suite::Faire(mode) => {
+                // Une session restée sans échange est vérifiée avant de servir.
+                if dernier.elapsed() >= MAINTIEN_SESSION && !vivante(session, tampon, sortie) {
+                    sortie.rendre();
+                    return;
+                }
+                session.ligne.port.preparer(mode);
+                session.ligne.port.attendre_ms(ATTENTE_ENTRE_SERIE_MS);
+                if mode == Mode::Mesures {
+                    sortie.ligne("✓ Session ouverte (déjà)");
+                }
+                let reussi = operation(session, mode, profil, generer_cle, tampon, sortie);
+                sortie.fini(reussi);
+                if !reussi && !vivante(session, tampon, sortie) {
+                    return;
+                }
+                dernier = Instant::now();
+            }
+            Suite::Attendre => {
+                if dernier.elapsed() >= MAINTIEN_SESSION {
+                    if !vivante(session, tampon, sortie) {
+                        sortie.ligne("Session perdue, rouverte à la prochaine lecture.");
+                        return;
+                    }
+                    dernier = Instant::now();
+                }
+            }
+        }
+    }
+}
+
+/// Lecture du régime, qui garde la session ouverte. Seuls ses échecs sont tracés.
+fn vivante<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    tampon: &Tampon,
+    sortie: &mut S,
+) -> bool {
+    for _ in 0..ESSAIS_REGIME {
+        session.ligne.port.attendre_ms(ATTENTE_LECTURE_FRAGILE_MS);
+        if session.lire(liste_blanche::LECTURE_REGIME).is_ok() {
+            tampon.oublier();
+            return true;
+        }
+        tampon.vider(sortie);
+    }
+    false
+}
+
+fn operation<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    mode: Mode,
+    profil: Option<Profil>,
+    generer_cle: &impl Fn(u16) -> u16,
+    tampon: &Tampon,
+    sortie: &mut S,
+) -> bool {
+    let bits = profil.unwrap_or_else(profils::reference);
+    match mode {
+        Mode::Compatibilite => {
+            injecteurs(session, tampon, sortie);
+            options(session, tampon, sortie, bits);
+            identification(session, tampon, sortie);
+            true
+        }
+        Mode::Defauts => defauts(session, tampon, sortie),
+        Mode::Mesures => mesures(session, tampon, sortie),
+        Mode::Carburant => memoire(session, carto::CARBURANT, generer_cle, tampon, sortie),
+        Mode::Sauvegarde => memoire(session, MEMOIRE_DEBUT, generer_cle, tampon, sortie),
+        Mode::Effacement => effacement(session, tampon, sortie),
+        Mode::Serie => serie(session, generer_cle, tampon, sortie),
+        Mode::Options => {
+            injecteurs(session, tampon, sortie);
+            options(session, tampon, sortie, bits)
+        }
+        Mode::Contacteurs => direct::contacteurs(session, tampon, sortie, bits),
+        Mode::Air => direct::air(session, tampon, sortie),
+        Mode::CompteTours => direct::compte_tours(session, tampon, sortie),
+        Mode::Organes => direct::organes(session, tampon, sortie, bits),
+        Mode::Capteurs => direct::capteurs(session, tampon, sortie),
+        Mode::Charge => direct::charge(session, tampon, sortie, profil),
+        Mode::Antidemarrage => direct::antidemarrage(session, tampon, sortie),
+        Mode::Maintien(id) => {
+            let max = direct::duree_max(id);
+            direct::maintenir(session, tampon, sortie, id, max)
+        }
+        Mode::Injecteur(n) => direct::injecteur(session, tampon, sortie, n),
+    }
 }
 
 fn conseil(erreur: Erreur, seed_recu: bool) -> &'static str {
@@ -1309,5 +1411,151 @@ mod tests {
         table[usize::from(SEED) * 2..][..2].copy_from_slice(&CLE.to_be_bytes());
         assert_eq!(cle_de(&table, SEED), CLE);
         assert_eq!(cle_de(&[], SEED), 0);
+    }
+
+    /// Sortie qui demande d'autres opérations sur la même session.
+    struct Enchaine {
+        r: Recueil,
+        suites: Vec<Suite>,
+        issues: Vec<bool>,
+    }
+
+    impl Sortie for Enchaine {
+        fn ligne(&mut self, t: &str) {
+            self.r.ligne(t);
+        }
+        fn tableau(&mut self, t: &str) {
+            self.r.tableau(t);
+        }
+        fn trace(&mut self, e: &Echange) {
+            self.r.trace(e);
+        }
+        fn defauts(&mut self, t: &str) {
+            self.r.defauts(t);
+        }
+        fn garder(&mut self, t: &str) -> bool {
+            self.r.garder(t)
+        }
+        fn effacement(&mut self, t: &str) {
+            self.r.effacement(t);
+        }
+        fn progres(&mut self, _: usize, _: usize) {}
+        fn memoire(&mut self, _: &[u8]) {}
+        fn carto(&mut self, t: &str) {
+            self.r.carto(t);
+        }
+        fn continuer(&mut self) -> bool {
+            self.r.continuer()
+        }
+        fn suivant(&mut self) -> Suite {
+            let s = self.suites.pop().unwrap_or(Suite::Fermer);
+            if s == Suite::Attendre {
+                std::thread::sleep(MAINTIEN_SESSION);
+            }
+            s
+        }
+        fn fini(&mut self, reussi: bool) {
+            self.issues.push(reussi);
+        }
+    }
+
+    #[test]
+    fn une_seule_session_pour_plusieurs_operations() {
+        let mut s = Enchaine {
+            r: Recueil::default(),
+            suites: vec![
+                Suite::Faire(Mode::Options),
+                Suite::Attendre,
+                Suite::Faire(Mode::Options),
+            ],
+            issues: Vec::new(),
+        };
+        assert!(executer(
+            PortSimule::new(),
+            Mode::Compatibilite,
+            cle,
+            &mut s
+        ));
+        assert_eq!(s.issues, [true, true, true], "{:?}", s.r.lignes);
+        let envois = |hex: &str| {
+            s.r.trace
+                .iter()
+                .filter(|e| e.sens == "tx" && e.hex == hex)
+                .count()
+        };
+        assert_eq!(envois("81 13 F7 81 0C"), 1, "une seule ouverture");
+        assert_eq!(envois("01 82 83"), 1, "une seule fermeture, à la fin");
+    }
+
+    /// Calculateur simulé que l'on peut rendre muet.
+    struct Coupable(PortSimule, Rc<std::cell::Cell<bool>>);
+
+    impl PortK for Coupable {
+        fn ecrire(&mut self, o: &[u8]) {
+            self.0.ecrire(o);
+        }
+        fn lire(&mut self, t: &mut [u8]) -> usize {
+            if self.1.get() { 0 } else { self.0.lire(t) }
+        }
+        fn vider_entree(&mut self) {
+            self.0.vider_entree();
+        }
+        fn ligne_basse(&mut self, b: bool) {
+            self.0.ligne_basse(b);
+        }
+        fn attendre_ms(&mut self, ms: u32) {
+            self.0.attendre_ms(ms);
+        }
+    }
+
+    impl PortEssai for Coupable {}
+
+    #[test]
+    fn session_perdue_rendue() {
+        let muet = Rc::new(std::cell::Cell::new(false));
+        struct Coupe(Enchaine, Rc<std::cell::Cell<bool>>);
+        impl Sortie for Coupe {
+            fn ligne(&mut self, t: &str) {
+                self.0.ligne(t);
+            }
+            fn tableau(&mut self, _: &str) {}
+            fn trace(&mut self, _: &Echange) {}
+            fn defauts(&mut self, _: &str) {}
+            fn garder(&mut self, _: &str) -> bool {
+                false
+            }
+            fn effacement(&mut self, _: &str) {}
+            fn progres(&mut self, _: usize, _: usize) {}
+            fn memoire(&mut self, _: &[u8]) {}
+            fn carto(&mut self, _: &str) {}
+            fn continuer(&mut self) -> bool {
+                true
+            }
+            fn suivant(&mut self) -> Suite {
+                self.1.set(true);
+                self.0.suivant()
+            }
+        }
+        let mut s = Coupe(
+            Enchaine {
+                r: Recueil::default(),
+                suites: vec![Suite::Faire(Mode::Options), Suite::Attendre],
+                issues: Vec::new(),
+            },
+            muet.clone(),
+        );
+        executer(
+            Coupable(PortSimule::new(), muet),
+            Mode::Compatibilite,
+            cle,
+            &mut s,
+        );
+        assert!(
+            s.0.r.lignes.last().unwrap().contains("Session perdue"),
+            "{:?}",
+            s.0.r.lignes
+        );
+        // Rendue sans exécuter l'opération en attente.
+        assert_eq!(s.0.suites.len(), 1);
     }
 }
