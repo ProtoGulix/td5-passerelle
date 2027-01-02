@@ -5,6 +5,7 @@
 use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
+use td5_protocole::profils::{Ligne, Profil};
 use td5_protocole::{Erreur, PortK, Session, liste_blanche};
 
 use crate::essai::{Sortie, Tampon, hexa, regime};
@@ -17,29 +18,6 @@ const MAX_ERREURS: u32 = 5;
 /// rien n'est envoyé avant la fin.
 const ATTENTE_IMPULSION_MS: u32 = 700;
 
-/// Bits de `21 20` montrés à l'écran.
-const OPTIONS: [(&str, u32); 7] = [
-    ("compte_tours", 24),
-    ("boite_auto", 3),
-    ("wastegate", 25),
-    ("volet_egr", 26),
-    ("embrayage", 27),
-    ("climatisation", 16),
-    ("regulateur", 28),
-];
-
-/// Contacteurs de `21 1E` : octet de données, bit, vrai à 0.
-const CONTACTEURS: [(&str, usize, u8, bool); 8] = [
-    ("frein", 1, 7, true),
-    ("frein_2", 0, 0, true),
-    ("embrayage", 0, 1, true),
-    ("climatisation", 1, 3, false),
-    ("regulateur_marche", 0, 2, false),
-    ("regulateur_reglage", 0, 3, false),
-    ("regulateur_reprise", 0, 4, false),
-    ("gamme_courte", 1, 6, false),
-];
-
 /// Données d'une réponse `LL 61 id …`, d'au moins `n` octets.
 fn donnees(reponse: &[u8], identifiant: u8, n: usize) -> Option<&[u8]> {
     match reponse {
@@ -48,13 +26,25 @@ fn donnees(reponse: &[u8], identifiant: u8, n: usize) -> Option<&[u8]> {
     }
 }
 
+/// `nom⇥0|1` par bit `octet.bit` du profil, dans les deux octets de données.
+fn bits(mut t: String, d: &[u8], lignes: impl Iterator<Item = Ligne>) -> Option<String> {
+    for l in lignes {
+        let (octet, bit) = l.position.split_once('.')?;
+        let (octet, bit): (usize, u8) = (octet.parse().ok()?, bit.parse().ok()?);
+        let actionne = (d.get(octet)? >> bit & 1 == 1) == l.actif_a_un;
+        let _ = writeln!(t, "{}\t{}", l.nom, u8::from(actionne));
+    }
+    Some(t)
+}
+
 /// `options`, puis `nom⇥0|1` par ligne.
-pub(crate) fn options(reponse: &[u8]) -> Option<String> {
+pub(crate) fn options(reponse: &[u8], profil: Profil) -> Option<String> {
     let d = donnees(reponse, 0x20, 4)?;
     let mot = u32::from_be_bytes([d[0], d[1], d[2], d[3]]);
     let mut t = "options\n".to_string();
-    for (nom, bit) in OPTIONS {
-        let _ = writeln!(t, "{nom}\t{}", mot >> bit & 1);
+    for l in profil.lignes("option") {
+        let bit: u8 = l.position.parse().ok()?;
+        let _ = writeln!(t, "{}\t{}", l.nom, mot >> bit & 1);
     }
     Some(t)
 }
@@ -70,14 +60,9 @@ pub(crate) fn injecteurs(reponse: &[u8]) -> Option<String> {
 }
 
 /// `contacteurs`, puis `nom⇥0|1` par ligne (1 : actionné).
-fn lire_contacteurs(reponse: &[u8]) -> Option<String> {
+fn lire_contacteurs(reponse: &[u8], profil: Profil) -> Option<String> {
     let d = donnees(reponse, 0x1E, 2)?;
-    let mut t = "contacteurs\n".to_string();
-    for (nom, octet, bit, a_zero) in CONTACTEURS {
-        let actionne = (d[octet] >> bit & 1 == 1) != a_zero;
-        let _ = writeln!(t, "{nom}\t{}", u8::from(actionne));
-    }
-    Some(t)
+    bits("contacteurs\n".to_string(), d, profil.lignes("contacteur"))
 }
 
 /// Lit `requete` en boucle et remet ce que `traduire` en tire.
@@ -114,11 +99,12 @@ pub(crate) fn contacteurs<P: PortK, S: Sortie>(
     session: &mut Session<P, Tampon>,
     tampon: &Tampon,
     sortie: &mut S,
+    profil: Profil,
 ) -> bool {
     en_direct(session, tampon, sortie, |session, tampon, sortie| {
         let reponse = session.lire(&[0x02, 0x21, 0x1E]);
         tampon.vider(sortie);
-        Ok(lire_contacteurs(reponse?.octets()))
+        Ok(lire_contacteurs(reponse?.octets(), profil))
     })
 }
 
@@ -147,25 +133,10 @@ pub(crate) fn air<P: PortK, S: Sortie>(
     })
 }
 
-/// Bits de `21 36` montrés : nom, octet de données, bit (1 : alimenté).
-const SORTIES: [(&str, usize, u8); 7] = [
-    ("ventilateur", 0, 1),
-    ("relais_principal", 1, 0),
-    ("pompe", 1, 2),
-    ("clim", 1, 3),
-    ("voyant_moteur", 1, 4),
-    ("voyant_prechauffage", 1, 5),
-    ("relais_prechauffage", 1, 6),
-];
-
 /// `organes`, puis `nom⇥0|1` par ligne.
-fn lire_sorties(reponse: &[u8]) -> Option<String> {
+fn lire_sorties(reponse: &[u8], profil: Profil) -> Option<String> {
     let d = donnees(reponse, 0x36, 2)?;
-    let mut t = "organes\n".to_string();
-    for (nom, octet, bit) in SORTIES {
-        let _ = writeln!(t, "{nom}\t{}", d[octet] >> bit & 1);
-    }
-    Some(t)
+    bits("organes\n".to_string(), d, profil.lignes("sortie"))
 }
 
 /// `capteurs`, puis `voie⇥volts` : 16 mots, 0 à 1023 pour 0 à 5 V (échelle probable).
@@ -203,13 +174,21 @@ pub(crate) fn charge<P: PortK, S: Sortie>(
     session: &mut Session<P, Tampon>,
     tampon: &Tampon,
     sortie: &mut S,
+    profil: Option<Profil>,
 ) -> bool {
+    // Sur un programme sans profil, ces adresses pourraient contenir autre chose.
+    let trames =
+        profil.and_then(|p| Some((p.trame_memoire("charge")?, p.trame_memoire("compteur")?)));
+    let Some((charge, sous_tension)) = trames else {
+        sortie.ligne("✗ Charge injecteurs : programme sans profil, mémoire non lue.");
+        return false;
+    };
     en_direct(session, tampon, sortie, |session, tampon, sortie| {
-        let temps = session.lire(liste_blanche::LECTURE_CHARGE_INJECTEURS);
+        let temps = session.lire(&charge);
         tampon.vider(sortie);
         let temps = temps?;
         session.ligne.port.attendre_ms(ATTENTE_LECTURE_FRAGILE_MS);
-        let compteur = session.lire(liste_blanche::LECTURE_TEMPS_SOUS_TENSION);
+        let compteur = session.lire(&sous_tension);
         tampon.vider(sortie);
         Ok(lire_charge(temps.octets(), compteur?.octets()))
     })
@@ -232,11 +211,12 @@ pub(crate) fn organes<P: PortK, S: Sortie>(
     session: &mut Session<P, Tampon>,
     tampon: &Tampon,
     sortie: &mut S,
+    profil: Profil,
 ) -> bool {
     en_direct(session, tampon, sortie, |session, tampon, sortie| {
         let reponse = session.lire(&[0x02, 0x21, 0x36]);
         tampon.vider(sortie);
-        Ok(lire_sorties(reponse?.octets()))
+        Ok(lire_sorties(reponse?.octets(), profil))
     })
 }
 
@@ -348,7 +328,9 @@ pub(crate) fn maintenir<P: PortK, S: Sortie>(
         return false;
     }
     let ms = debut.map_or(0, |d| d.elapsed().as_millis());
-    sortie.ligne(&format!("Test d'organe {id:02X} : {verdict} {motif} ({ms} ms)"));
+    sortie.ligne(&format!(
+        "Test d'organe {id:02X} : {verdict} {motif} ({ms} ms)"
+    ));
     issue(sortie, verdict, &motif, ms);
     debut.is_some()
 }
@@ -368,14 +350,14 @@ pub(crate) fn injecteur<P: PortK, S: Sortie>(
             tampon.vider(sortie);
             match reponse {
                 Ok(()) => ("fini", String::new()),
-                Err(Erreur::ReponseNegative { code, .. }) => {
-                    ("refuse", hexa(&[0x7F, 0x31, code]))
-                }
+                Err(Erreur::ReponseNegative { code, .. }) => ("refuse", hexa(&[0x7F, 0x31, code])),
                 Err(e) => ("incertain", e.to_string()),
             }
         }
     };
-    sortie.ligne(&format!("Impulsion sur l'injecteur {n} : {verdict} {motif}"));
+    sortie.ligne(&format!(
+        "Impulsion sur l'injecteur {n} : {verdict} {motif}"
+    ));
     sortie.tableau(&format!("test\tI{n}\t{verdict}\t{motif}\t0"));
     verdict == "fini"
 }
@@ -440,8 +422,8 @@ mod tests {
     use super::*;
     use crate::essai::{Echange, Mode, PortEssai, executer};
     use crate::scenario::Rejeu;
-    use td5_protocole::LigneK;
     use td5_protocole::simulateur::{CLE, SEED};
+    use td5_protocole::{LigneK, profils};
 
     /// Rejeu dont une requête reçoit une autre réponse (vide : silence).
     struct Detourne {
@@ -480,6 +462,31 @@ mod tests {
     }
 
     impl PortEssai for Detourne {}
+
+    /// Rejeu d'un calculateur qui annonce un autre programme.
+    struct AutreProgramme(Detourne);
+
+    impl PortK for AutreProgramme {
+        fn ecrire(&mut self, octets: &[u8]) {
+            if octets.get(1..3) == Some(&[0x21, 0x32]) {
+                self.0.ecrire(octets);
+            } else {
+                self.0.rejeu.ecrire(octets);
+            }
+        }
+        fn lire(&mut self, tampon: &mut [u8]) -> usize {
+            self.0.lire(tampon)
+        }
+        fn vider_entree(&mut self) {
+            self.0.vider_entree();
+        }
+        fn ligne_basse(&mut self, basse: bool) {
+            self.0.ligne_basse(basse);
+        }
+        fn attendre_ms(&mut self, _ms: u32) {}
+    }
+
+    impl PortEssai for AutreProgramme {}
 
     fn detourne(regime: u8, service: u8, reponse: &[u8]) -> Detourne {
         Detourne {
@@ -594,7 +601,11 @@ mod tests {
             arret_apres: Some(3),
             ..Recueil::default()
         };
-        assert!(lancer(Rejeu::atelier(0, false), Mode::Maintien(0xA1), &mut r));
+        assert!(lancer(
+            Rejeu::atelier(0, false),
+            Mode::Maintien(0xA1),
+            &mut r
+        ));
         assert_eq!(commandes(&r), 3);
         assert!(r.tableaux.last().unwrap().starts_with("test\tA1\tfini\t"));
     }
@@ -602,12 +613,20 @@ mod tests {
     #[test]
     fn maintien_refuse_moteur_tournant_ou_organe_interdit() {
         let mut r = Recueil::default();
-        assert!(!lancer(Rejeu::atelier(25, false), Mode::Maintien(0xA1), &mut r));
+        assert!(!lancer(
+            Rejeu::atelier(25, false),
+            Mode::Maintien(0xA1),
+            &mut r
+        ));
         assert_eq!(commandes(&r), 0);
         assert!(r.tableaux[0].starts_with("test\tA1\tmoteur\t"));
         // Relais principal : hors liste, rien ne part.
         let mut r = Recueil::default();
-        assert!(!lancer(Rejeu::atelier(0, false), Mode::Maintien(0xA0), &mut r));
+        assert!(!lancer(
+            Rejeu::atelier(0, false),
+            Mode::Maintien(0xA0),
+            &mut r
+        ));
         assert_eq!(commandes(&r), 0);
     }
 
@@ -618,7 +637,11 @@ mod tests {
             doigt: Some(vec![false, false, true, true, true, true, false]),
             ..Recueil::default()
         };
-        assert!(lancer(Rejeu::atelier(0, false), Mode::Maintien(0xA4), &mut r));
+        assert!(lancer(
+            Rejeu::atelier(0, false),
+            Mode::Maintien(0xA4),
+            &mut r
+        ));
         assert_eq!(commandes(&r), 2);
         assert!(r.tableaux[0].starts_with("test\tA4\tpret\t"));
         assert!(r.tableaux.last().unwrap().starts_with("test\tA4\tfini\t"));
@@ -640,13 +663,22 @@ mod tests {
 
     #[test]
     fn injecteur_une_seule_impulsion() {
-        let impulsions = |r: &Recueil| r.envois.iter().filter(|h| h.starts_with("03 31 C2")).count();
+        let impulsions = |r: &Recueil| {
+            r.envois
+                .iter()
+                .filter(|h| h.starts_with("03 31 C2"))
+                .count()
+        };
         let mut r = Recueil::default();
         assert!(lancer(Rejeu::atelier(0, false), Mode::Injecteur(3), &mut r));
         assert_eq!(impulsions(&r), 1);
         assert_eq!(r.tableaux, ["test\tI3\tfini\t\t0"]);
         let mut r = Recueil::default();
-        assert!(!lancer(Rejeu::atelier(25, false), Mode::Injecteur(3), &mut r));
+        assert!(!lancer(
+            Rejeu::atelier(25, false),
+            Mode::Injecteur(3),
+            &mut r
+        ));
         assert_eq!(impulsions(&r), 0);
     }
 
@@ -656,14 +688,22 @@ mod tests {
             arret_apres: Some(1),
             ..Recueil::default()
         };
-        assert!(lancer(Rejeu::atelier(0, false), Mode::Antidemarrage, &mut r));
+        assert!(lancer(
+            Rejeu::atelier(0, false),
+            Mode::Antidemarrage,
+            &mut r
+        ));
         assert_eq!(r.tableaux[0], "antidemarrage\t2\n");
     }
 
     #[test]
     fn le_vin_n_entre_pas_dans_les_traces() {
         let mut r = Recueil::default();
-        assert!(lancer(Rejeu::atelier(0, false), Mode::Compatibilite, &mut r));
+        assert!(lancer(
+            Rejeu::atelier(0, false),
+            Mode::Compatibilite,
+            &mut r
+        ));
         assert!(r.tableaux.iter().any(|t| t == "vin\tSALEXEMPLE0000000\n"));
         let hex = "53 41 4C 45 58";
         assert!(r.envois.iter().any(|e| e.starts_with("02 1A 87")));
@@ -684,6 +724,18 @@ mod tests {
     }
 
     #[test]
+    fn programme_inconnu_rien_lu_en_memoire() {
+        let mut reponse = vec![0x16, 0x61, 0x32];
+        reponse.extend(b"xxxxx001yyyyy0010000");
+        reponse.push(td5_protocole::trames::somme_controle(&reponse));
+        let mut r = Recueil::default();
+        let port = AutreProgramme(detourne(0, 0x21, &reponse));
+        assert!(!lancer(port, Mode::Charge, &mut r));
+        assert!(r.tableaux.is_empty());
+        assert!(!r.envois.iter().any(|h| h.starts_with("05 23")));
+    }
+
+    #[test]
     fn organes_et_capteurs() {
         let mut r = Recueil {
             arret_apres: Some(1),
@@ -696,7 +748,11 @@ mod tests {
             ..Recueil::default()
         };
         assert!(lancer(Rejeu::atelier(0, false), Mode::Capteurs, &mut r));
-        assert!(r.tableaux[0].starts_with("capteurs\n0\t"), "{}", r.tableaux[0]);
+        assert!(
+            r.tableaux[0].starts_with("capteurs\n0\t"),
+            "{}",
+            r.tableaux[0]
+        );
         assert_eq!(r.tableaux[0].lines().count(), 17);
     }
 
@@ -732,7 +788,7 @@ mod tests {
         assert_eq!(r.tableaux.len(), 2);
         assert!(r.tableaux[0].lines().skip(1).all(|l| l.ends_with("\t0")));
         // Embrayage et frein enfoncés : bits à 0.
-        let t = lire_contacteurs(&[0x04, 0x61, 0x1E, 0x01, 0x02, 0]).unwrap();
+        let t = lire_contacteurs(&[0x04, 0x61, 0x1E, 0x01, 0x02, 0], profils::reference()).unwrap();
         assert!(t.contains("frein\t1\n") && t.contains("embrayage\t1\n"));
         assert!(t.contains("frein_2\t0\n"));
     }

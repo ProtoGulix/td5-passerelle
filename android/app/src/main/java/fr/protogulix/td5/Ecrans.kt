@@ -136,6 +136,8 @@ abstract class Ecran(protected val a: Actions) {
     /** La bande rouge rappelle l'enregistrement en cours et mène aux trames. */
     protected open val rappel = false
     protected open val retour = false
+    /** Ses valeurs dépendent du programme du calculateur : le dire s'il n'a pas de profil. */
+    protected open val selonProgramme = false
     /** Page ouverte par l'engrenage d'un écran avec retour. */
     protected open val reglage: Page? = null
 
@@ -171,8 +173,13 @@ abstract class Ecran(protected val a: Actions) {
     }
 
     /** Texte, couleurs et destination de la bande sous le bandeau, ou `null`. */
-    protected open fun bande(): Bande? = if (rappel && Trajet.actif) {
-        Bande("●  ENREGISTREMENT ${Trajet.duree()}", Teinte.ERREUR, Teinte.FOND, Page.TRAMES)
+    protected open fun bande(): Bande? = when {
+        rappel && Trajet.actif -> Bande("●  ENREGISTREMENT ${Trajet.duree()}", Teinte.ERREUR, Teinte.FOND, Page.TRAMES)
+        else -> nonVerifie()
+    }
+
+    protected fun nonVerifie(): Bande? = if (selonProgramme && Validation.profil == false) {
+        Bande("PROGRAMME NON VÉRIFIÉ", Teinte.FOND_ATTENTION, Teinte.TEXTE)
     } else {
         null
     }
@@ -460,6 +467,7 @@ private val SUITE = listOf(
 )
 
 class EcranValeurs(a: Actions) : Ecran(a) {
+    override val selonProgramme = true
     override val retour = true
     override val modeRoute = true
 
@@ -499,6 +507,7 @@ class EcranValeurs(a: Actions) : Ecran(a) {
 
     override fun bande(): Bande? = when {
         Trajet.actif -> Bande("●  ENREGISTREMENT ${Trajet.duree()} · trames", Teinte.ERREUR, Teinte.FOND, Page.TRAMES)
+        nonVerifie() != null -> nonVerifie()
         a.valeursEnDirect() -> Bande("NON ENREGISTRÉ", Teinte.FOND_ATTENTION, Teinte.TEXTE)
         else -> null
     }

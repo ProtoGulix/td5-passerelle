@@ -21,6 +21,7 @@ private fun Actions.libre() = !enEssai() && !Trajet.actif
 
 /** Contacteurs (`21 1E`) en direct. */
 class EcranContacteurs(a: Actions) : Ecran(a) {
+    override val selonProgramme = true
     override val retour = true
 
     private val commande = ui.bouton("Lire", R.drawable.ic_play, true) {
@@ -53,8 +54,11 @@ class EcranContacteurs(a: Actions) : Ecran(a) {
         corps.removeAllViews()
         if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
         val c = Direct.contacteurs ?: return@with vide(R.drawable.ic_play, "Rien de lu", "Lance la lecture.")
-        fun etat(cle: String, libelle: String, oui: String, non: String) =
-            rang(libelle, if (c[cle] == true) oui else non, c[cle] == true)
+        // Un bit non établi pour ce programme n'est pas affiché, plutôt que « Relâché ».
+        fun etat(cle: String, libelle: String, oui: String, non: String) {
+            val v = c[cle] ?: return
+            rang(libelle, if (v) oui else non, v)
+        }
         ajouter(ui.rubrique("Pédales"), 4)
         etat("frein", "Frein", "Appuyé", "Relâché")
         etat("frein_2", "Second contact de frein", "Appuyé", "Relâché")
@@ -66,6 +70,7 @@ class EcranContacteurs(a: Actions) : Ecran(a) {
         etat("regulateur_reprise", "Régulateur : reprise", "Appuyé", "Relâché")
         ajouter(ui.rubrique("Transmission"), 4)
         etat("gamme_courte", "Gamme courte", "Oui", "Non")
+        if (c.size < 8) note("Des contacteurs manquent : leur position n'est pas établie pour ce programme.")
         note("Noms pas tous vérifiés. Actionne pour contrôler.")
     }
 }
@@ -104,6 +109,7 @@ abstract class EcranDeclare(a: Actions, private val titre: String) : Ecran(a) {
 
 /** Équipements (`21 20`). */
 class EcranOptions(a: Actions) : EcranDeclare(a, "Équipements") {
+    override val selonProgramme = true
     override fun lu() = Direct.options != null
 
     override fun dessiner() = with(ui) {
@@ -152,6 +158,7 @@ class EcranInjecteurs(a: Actions) : EcranDeclare(a, "Injecteurs") {
 
 /** Air mesuré par le débitmètre et air attendu (`21 1D`). Sans verdict. */
 class EcranAir(a: Actions) : Ecran(a) {
+    override val selonProgramme = true
     override val retour = true
 
     private val commande = ui.bouton("Lire", R.drawable.ic_play, true) {

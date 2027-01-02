@@ -43,10 +43,17 @@ object Validation {
     /** `null` tant qu'aucun test ne l'a lue. */
     @Volatile var carto: Carto? = null
 
+    /** `false` : programme sans profil ou non lu ; `null` : aucune session encore. */
+    @Volatile var profil: Boolean? = null
+
     fun recevoirCarto(texte: String) {
         val c = texte.split('\t')
+        if (c.size != 6) return
+        profil = c[5] == "1"
+        // Nom non lu : on garde le dernier connu à l'écran, sans profil.
+        if (c[0].isEmpty() && c[1].isEmpty()) return
         Releve.valeur("carto", texte)
-        if (c.size == 5) carto = Carto(c[0], c[1], c[2], c[3], c[4])
+        carto = Carto(c[0], c[1], c[2], c[3], c[4])
     }
 
     /** Ligne du cœur : le résultat de l'étape des options. */
@@ -67,6 +74,7 @@ object Validation {
         pas.clear()
         conseil = ""
         carto = null
+        profil = null
         Direct.oublierVin()
     }
 }

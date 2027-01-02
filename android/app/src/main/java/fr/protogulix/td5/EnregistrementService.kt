@@ -136,6 +136,8 @@ class EnregistrementService : Service() {
                 trace.info(texte)
             }
 
+            override fun carto(texte: String) = Validation.recevoirCarto(texte)
+
             override fun tableau(texte: String) {
                 Trajet.recevoirMesures(texte)
                 val maintenant = SystemClock.elapsedRealtime()

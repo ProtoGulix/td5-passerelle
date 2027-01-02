@@ -10,6 +10,7 @@ use crate::carto;
 use crate::direct;
 use td5_protocole::defauts::{CarteDefauts, Etat};
 use td5_protocole::liste_blanche::MEMOIRE_DEBUT;
+use td5_protocole::profils::{self, Profil};
 use td5_protocole::{Erreur, Journal, LigneK, PortK, Session, donnees, liste_blanche};
 
 /// Essais d'ouverture, en alternant les deux méthodes d'impulsion.
@@ -114,8 +115,9 @@ pub trait Sortie {
     /// `verdict⇥nombre avant⇥motif⇥conseil` (conseil facultatif), verdict `fait`, `refuse`, `impossible`
     /// (rien n'a été envoyé) ou `incertain` (envoyé, relecture impossible).
     fn effacement(&mut self, texte: &str);
-    /// Carto annoncée : `programme⇥carburant⇥homologation⇥famille⇥moteur prévu`,
-    /// les deux derniers vides si le code est inconnu.
+    /// Carto annoncée : `programme⇥carburant⇥homologation⇥famille⇥moteur prévu⇥profil`,
+    /// famille et moteur vides si le code est inconnu, profil à 1 si le programme en a
+    /// un. Remis à chaque session ; tout est vide et profil à 0 si elle n'est pas lue.
     fn carto(&mut self, texte: &str);
     fn trace(&mut self, echange: &Echange);
     /// Avancement d'une lecture de la mémoire, en octets.
@@ -261,11 +263,14 @@ pub fn executer<P: PortEssai, S: Sortie>(
         return false;
     }
 
+    // Le programme décide de ce qui peut être lu et des bits affichés.
+    let profil = carto(&mut session, &tampon, sortie);
+    let bits = profil.unwrap_or_else(profils::reference);
+
     let reussi = match mode {
         Mode::Compatibilite => {
-            carto(&mut session, &tampon, sortie);
             injecteurs(&mut session, &tampon, sortie);
-            options(&mut session, &tampon, sortie);
+            options(&mut session, &tampon, sortie, bits);
             identification(&mut session, &tampon, sortie);
             true
         }
@@ -283,14 +288,14 @@ pub fn executer<P: PortEssai, S: Sortie>(
         Mode::Serie => serie(&mut session, &generer_cle, &tampon, sortie),
         Mode::Options => {
             injecteurs(&mut session, &tampon, sortie);
-            options(&mut session, &tampon, sortie)
+            options(&mut session, &tampon, sortie, bits)
         }
-        Mode::Contacteurs => direct::contacteurs(&mut session, &tampon, sortie),
+        Mode::Contacteurs => direct::contacteurs(&mut session, &tampon, sortie, bits),
         Mode::Air => direct::air(&mut session, &tampon, sortie),
         Mode::CompteTours => direct::compte_tours(&mut session, &tampon, sortie),
-        Mode::Organes => direct::organes(&mut session, &tampon, sortie),
+        Mode::Organes => direct::organes(&mut session, &tampon, sortie, bits),
         Mode::Capteurs => direct::capteurs(&mut session, &tampon, sortie),
-        Mode::Charge => direct::charge(&mut session, &tampon, sortie),
+        Mode::Charge => direct::charge(&mut session, &tampon, sortie, profil),
         Mode::Antidemarrage => direct::antidemarrage(&mut session, &tampon, sortie),
         Mode::Maintien(id) => {
             let max = direct::duree_max(id);
@@ -433,21 +438,36 @@ fn sans_vin(octets: &[u8]) -> Vec<u8> {
     copie
 }
 
-/// Nom de la carto. Un échec n'invalide pas la connexion.
-fn carto<P: PortK, S: Sortie>(session: &mut Session<P, Tampon>, tampon: &Tampon, sortie: &mut S) {
+/// Nom de la carto et profil du programme. Un échec n'invalide pas la connexion.
+fn carto<P: PortK, S: Sortie>(
+    session: &mut Session<P, Tampon>,
+    tampon: &Tampon,
+    sortie: &mut S,
+) -> Option<Profil> {
     session.ligne.port.attendre_ms(ATTENTE_LECTURE_FRAGILE_MS);
     let resultat = session.lire_identite();
     tampon.vider(sortie);
+    // La requête suivante part sinon aussitôt après la réponse.
+    session.ligne.port.attendre_ms(ATTENTE_LECTURE_FRAGILE_MS);
     match resultat {
-        Ok(i) => sortie.carto(&format!(
-            "{}\t{}\t{}\t{}\t{}",
-            i.programme(),
-            i.carburant(),
-            i.homologation(),
-            i.famille().unwrap_or(""),
-            i.moteur_prevu().unwrap_or(""),
-        )),
-        Err(e) => sortie.ligne(&format!("Nom de la carto non lu : {e}")),
+        Ok(i) => {
+            let profil = profils::profil([i.programme(), i.carburant()]);
+            sortie.carto(&format!(
+                "{}\t{}\t{}\t{}\t{}\t{}",
+                i.programme(),
+                i.carburant(),
+                i.homologation(),
+                i.famille().unwrap_or(""),
+                i.moteur_prevu().unwrap_or(""),
+                u8::from(profil.is_some()),
+            ));
+            profil
+        }
+        Err(e) => {
+            sortie.ligne(&format!("Nom de la carto non lu : {e}"));
+            sortie.carto("\t\t\t\t\t0");
+            None
+        }
     }
 }
 
@@ -521,6 +541,7 @@ fn options<P: PortK, S: Sortie>(
     session: &mut Session<P, Tampon>,
     tampon: &Tampon,
     sortie: &mut S,
+    profil: Profil,
 ) -> bool {
     session.ligne.port.attendre_ms(ATTENTE_LECTURE_FRAGILE_MS);
     let resultat = session.lire(liste_blanche::LECTURE_OPTIONS);
@@ -531,7 +552,7 @@ fn options<P: PortK, S: Sortie>(
                 "✓ Options du calculateur (21 20) : {}",
                 hexa(r.octets())
             ));
-            match direct::options(r.octets()) {
+            match direct::options(r.octets(), profil) {
                 Some(t) => sortie.tableau(&t),
                 None => return false,
             }
@@ -915,7 +936,7 @@ mod tests {
         );
         assert_eq!(
             r.cartos,
-            ["sttlp009\tsthle022\t0000\tDefender, boîte manuelle, Europe, EU2\t10P"]
+            ["sttlp009\tsthle022\t0000\tDefender, boîte manuelle, Europe, EU2\t10P\t1"]
         );
     }
 
@@ -1121,7 +1142,8 @@ mod tests {
 
     #[test]
     fn serie_garde_ce_qui_est_lu_si_la_liaison_tombe() {
-        let (reussi, r) = serie_avec(5, u32::MAX);
+        // La lecture du nom de la carto, à l'ouverture, compte pour la première.
+        let (reussi, r) = serie_avec(6, u32::MAX);
         assert!(!reussi);
         // 4 réponses, 3 silences, réouverture, 3 silences.
         assert_eq!(r.tableaux.len(), 10, "{:?}", r.tableaux);
