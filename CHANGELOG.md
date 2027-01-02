@@ -12,6 +12,7 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 
 ### Ajouté
 
+- Application Android 0.15.0 : profils par programme ([profils-programmes.csv](docs/donnees/profils-programmes.csv)). Le nom de la carto (`21 32`) est lu à chaque session ; sans profil, la charge injecteurs n'est pas lue et les écrans affichent « Programme non vérifié ». Essayé en simulé seulement.
 - Application Android 0.14.0 : VIN sur « Connexion » (`1A 87`, masqué, hors traces et rapport) et état de l'antidémarrage en lecture seule (`21 24`). Essayé en simulé seulement.
 - Application Android 0.13.0 : écran « Charge injecteurs » : les cinq temps de charge comparés et le temps depuis la mise du contact, par deux lectures mémoire figées (`05 23`). Essayé en simulé seulement.
 - Application Android 0.12.0 : rapport de problème au format 1, figé ([docs/rapport.md](docs/rapport.md)) : contexte, 200 dernières actions, valeurs du cœur, 300 dernières trames. Les traces `.jsonl` n'y sont plus jointes. Pas essayée sur véhicule.

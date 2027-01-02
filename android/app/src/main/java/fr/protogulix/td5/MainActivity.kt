@@ -1078,6 +1078,7 @@ class MainActivity : Activity(), Actions {
         val retour = object : Retour() {
             override fun ligne(texte: String) = noter(texte)
             override fun tableau(texte: String) = Trajet.recevoirMesures(texte)
+            override fun carto(texte: String) = Validation.recevoirCarto(texte)
             override fun defauts(texte: String) = Trajet.recevoirDefauts(texte)
             override fun trace(tMs: Long, sens: String, hex: String, etiquette: String, code: String) =
                 JournalApp.echange(sens, hex, etiquette, code)

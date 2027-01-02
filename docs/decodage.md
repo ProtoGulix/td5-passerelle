@@ -6,6 +6,12 @@ Document à mettre à jour dans toute PR qui décode quelque chose. Trames : [pr
 
 **États** : *prouvé* (réponse observée sur un NNN et rôle établi par le programme ou des sources concordantes), *probable* (indices concordants), *inconnu*.
 
+## Profils par programme
+
+Ce qui dépend du programme est dans [donnees/profils-programmes.csv](donnees/profils-programmes.csv), compilé dans l'application : adresses en mémoire vive, bits de `21 20`, `21 1E` et `21 36`. Seul `sttlp009` a un profil ; son état de preuve est celui des sections ci-dessous. Les positions des mesures (`mesures-td5.csv`) et le codage `21 3D` restent communs, ce qui n'est **pas vérifié** sur d'autres programmes.
+
+Pour un autre programme : sauvegarder sa mémoire, refaire l'analyse, ajouter ses lignes. Sans profil, aucune lecture mémoire vive ; les bits sont ceux de `sttlp009`, signalés « non vérifiés ».
+
 ## Refaire l'analyse
 
 1. Sauvegarder toute la mémoire (application, « Sauvegarder toute la mémoire ») : le `.bin` commence à `0x110000`. Le code de base (`0x100000`) n'y est pas.

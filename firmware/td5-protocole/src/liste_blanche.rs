@@ -5,6 +5,8 @@
 //! comparées sans leur somme de contrôle. Ajouter une trame ici passe par une
 //! pull request qui documente sa source et son effet.
 
+use crate::profils;
+
 pub const START_COMMUNICATION: &[u8] = &[0x81, 0x13, 0xF7, 0x81];
 pub const START_DIAGNOSTIC_SESSION: &[u8] = &[0x02, 0x10, 0xA0];
 pub const DEMANDE_SEED: &[u8] = &[0x02, 0x27, 0x01];
@@ -36,12 +38,6 @@ pub const LECTURE_CARTO: &[u8] = &[0x02, 0x21, 0x32];
 pub const LECTURE_OPTIONS: &[u8] = &[0x02, 0x21, 0x20];
 /// Codage des injecteurs, octets bruts : ajoutée le 01/01/2027, lecture seule.
 pub const LECTURE_INJECTEURS: &[u8] = &[0x02, 0x21, 0x3D];
-
-/// Temps de charge des cinq injecteurs et secondes sous tension : deux lectures de
-/// la mémoire vive (service `23`), adresse et longueur figées, ajoutées le
-/// 01/01/2027 (docs/securite.md). Aucune autre adresse : `23` lit aussi le VIN.
-pub const LECTURE_CHARGE_INJECTEURS: &[u8] = &[0x05, 0x23, 0x00, 0x0D, 0xAA, 0x0A];
-pub const LECTURE_TEMPS_SOUS_TENSION: &[u8] = &[0x05, 0x23, 0x00, 0x0F, 0x5C, 0x04];
 
 /// Identification (`1A 87`), dont le VIN : lecture seule, ajoutée le 01/01/2027
 /// (docs/securite.md). La réponse n'entre jamais dans un journal.
@@ -137,11 +133,6 @@ pub const TRAMES_FIXES: &[(&[u8], &str)] = &[
     (STOP_COMMUNICATION, "StopCommunication"),
     (LECTURE_REGIME, "Lecture régime"),
     (LECTURE_IDENTIFICATION, "Lecture identification"),
-    (
-        LECTURE_CHARGE_INJECTEURS,
-        "Lecture temps de charge des injecteurs",
-    ),
-    (LECTURE_TEMPS_SOUS_TENSION, "Lecture temps sous tension"),
     (LECTURE_BATTERIE, "Lecture tension batterie"),
     (LECTURE_TEMPERATURES, "Lecture températures"),
     (LECTURE_VITESSE, "Lecture vitesse"),
@@ -193,6 +184,11 @@ pub fn verifier(trame: &[u8]) -> Option<&'static str> {
         && LIDS_SERIE.contains(&identifiant)
     {
         return Some("Lecture (série)");
+    }
+    // Mémoire vive : seulement les adresses et longueurs d'un profil de programme
+    // ([`profils`]). `23` lit aussi le VIN.
+    if let Some(etiquette) = profils::etiquette(trame) {
+        return Some(etiquette);
     }
     if est_lecture_memoire(trame) {
         return Some("Lecture mémoire");
@@ -246,8 +242,8 @@ mod tests {
 
     #[test]
     fn lectures_de_memoire_vive_figees() {
-        assert!(verifier(LECTURE_CHARGE_INJECTEURS).is_some());
-        assert!(verifier(LECTURE_TEMPS_SOUS_TENSION).is_some());
+        assert!(verifier(&[0x05, 0x23, 0x00, 0x0D, 0xAA, 0x0A]).is_some());
+        assert!(verifier(&[0x05, 0x23, 0x00, 0x0F, 0x5C, 0x04]).is_some());
         // Adresse voisine, longueur différente, écriture `3D` : refusées.
         assert_eq!(verifier(&[0x05, 0x23, 0x00, 0x0D, 0xAA, 0x0C]), None);
         assert_eq!(verifier(&[0x05, 0x23, 0x00, 0x0D, 0xAB, 0x0A]), None);

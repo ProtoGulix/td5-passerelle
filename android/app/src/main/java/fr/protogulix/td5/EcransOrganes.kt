@@ -47,6 +47,7 @@ private fun Actions.libre() = !enEssai() && !Trajet.actif
 
 /** États des sorties (`21 36`) et accès aux tests. */
 class EcranOrganes(a: Actions) : Ecran(a) {
+    override val selonProgramme = true
     override val retour = true
 
     private val commande = ui.bouton("Lire", R.drawable.ic_play, true) {
@@ -341,6 +342,7 @@ class EcranTestInjecteurs(a: Actions) : Ecran(a) {
 
 /** Tensions des capteurs (`21 43`), en direct. */
 class EcranCapteurs(a: Actions) : Ecran(a) {
+    override val selonProgramme = true
     override val retour = true
 
     /** Voie du calculateur et nom, dans l'ordre d'affichage. */
@@ -417,6 +419,7 @@ private fun duree(s: Long) = when {
 
 /** Temps de charge des cinq injecteurs et temps depuis la mise du contact, en direct. */
 class EcranCharge(a: Actions) : Ecran(a) {
+    override val selonProgramme = true
     override val retour = true
 
     private val commande = ui.bouton("Lire", R.drawable.ic_play, true) {
@@ -443,13 +446,18 @@ class EcranCharge(a: Actions) : Ecran(a) {
         commande.actif(!Trajet.actif)
     }
 
-    override fun empreinte(): Any = listOf(Direct.version, a.enEssai(), Trajet.actif)
+    override fun empreinte(): Any = listOf(Direct.version, a.enEssai(), Trajet.actif, Validation.profil to Validation.carto)
 
     override fun dessiner() = with(ui) {
         corps.removeAllViews()
         if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
         val c = Direct.charge
-            ?: return@with vide(R.drawable.ic_play, "Rien de lu", "Moteur au ralenti, puis lance la lecture.")
+            ?: return@with if (Validation.profil == false) {
+                val nom = Validation.carto?.programme?.ifEmpty { null } ?: "non lu"
+                vide(R.drawable.ic_warn, "Rien n'est lu", "Programme $nom sans profil : l'adresse de ces valeurs n'est pas connue.")
+            } else {
+                vide(R.drawable.ic_play, "Rien de lu", "Moteur au ralenti, puis lance la lecture.")
+            }
         note("Temps de charge, sans unité. Normal : 251 à 449.", 4)
         val normaux = c.temps.filter { defautCharge(it) == null }.sorted()
         val mediane = normaux.getOrNull(normaux.size / 2)

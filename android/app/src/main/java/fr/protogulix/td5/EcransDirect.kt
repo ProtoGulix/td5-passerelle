@@ -21,6 +21,7 @@ private fun Actions.libre() = !enEssai() && !Trajet.actif
 
 /** Contacteurs (`21 1E`) en direct. */
 class EcranContacteurs(a: Actions) : Ecran(a) {
+    override val selonProgramme = true
     override val retour = true
 
     private val commande = ui.bouton("Lire", R.drawable.ic_play, true) {
@@ -104,6 +105,7 @@ abstract class EcranDeclare(a: Actions, private val titre: String) : Ecran(a) {
 
 /** Équipements (`21 20`). */
 class EcranOptions(a: Actions) : EcranDeclare(a, "Équipements") {
+    override val selonProgramme = true
     override fun lu() = Direct.options != null
 
     override fun dessiner() = with(ui) {
@@ -152,6 +154,7 @@ class EcranInjecteurs(a: Actions) : EcranDeclare(a, "Injecteurs") {
 
 /** Air mesuré par le débitmètre et air attendu (`21 1D`). Sans verdict. */
 class EcranAir(a: Actions) : Ecran(a) {
+    override val selonProgramme = true
     override val retour = true
 
     private val commande = ui.bouton("Lire", R.drawable.ic_play, true) {
