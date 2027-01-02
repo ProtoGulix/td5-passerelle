@@ -89,7 +89,7 @@ class EcranOrganes(a: Actions) : Ecran(a) {
     private fun tester(o: Organe) {
         val lu = Direct.organes?.get(o.cle)
         val bouton = ui.bouton("Tester", taille = 16f) { a.testerOrgane(o) }
-        bouton.actif(!Trajet.actif)
+        bouton.actif(!Trajet.actif && moteurArrete())
         val etat = when (lu) {
             true -> o.oui
             false -> o.non
@@ -101,6 +101,7 @@ class EcranOrganes(a: Actions) : Ecran(a) {
     override fun dessiner() = with(ui) {
         corps.removeAllViews()
         if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
+        blocage()?.let { note(it) }
         ajouter(rubrique("Carburant et préchauffage"), 4)
         CARBURANT.forEach(::tester)
         val injecteurs = ligne(texte("›", 26f))
@@ -117,8 +118,18 @@ class EcranOrganes(a: Actions) : Ecran(a) {
             null -> "—"
         }
         ligneOrgane(null, "Relais principal", "Lecture seule", etat, relais == true, ligne())
-        note("Test : moteur arrêté, contact mis.")
+        if (moteurArrete()) note("Test : moteur arrêté, contact mis.")
     }
+}
+
+/** Moteur lu à l'arrêt. Le cœur relit le régime juste avant tout envoi. */
+private fun moteurArrete() = Direct.organes?.get("moteur") == false
+
+/** Pourquoi les tests sont bloqués, ou `null`. */
+private fun blocage() = when (Direct.organes?.get("moteur")) {
+    false -> null
+    true -> "Moteur tournant : tests bloqués. Coupe-le, contact mis, puis « Lire »."
+    null -> "Tests bloqués tant que le régime n'est pas lu : « Lire » sur l'écran Organes."
 }
 
 /** Issue d'un test, commune aux organes et aux injecteurs. */
@@ -316,7 +327,7 @@ class EcranTestInjecteurs(a: Actions) : Ecran(a) {
 
     override fun dessiner() = with(ui) {
         corps.removeAllViews()
-        note("Moteur arrêté : écoute le claquement.")
+        note(blocage() ?: "Moteur arrêté : écoute le claquement.")
         val t = Direct.test
         val n = numero()
         if (t != null && n != null) {
@@ -329,7 +340,7 @@ class EcranTestInjecteurs(a: Actions) : Ecran(a) {
         if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
         for (i in 1..5) {
             val bouton = ui.bouton("Tester", taille = 16f) { a.impulsionInjecteur(i) }
-            bouton.actif(a.libre())
+            bouton.actif(a.libre() && moteurArrete())
             val contenu = ligne(
                 texte("Injecteur $i", 17f, police = gras).place(0, poids = 1f),
                 bouton.vue.place(WRAP_CONTENT, gauche = 10),
@@ -411,11 +422,6 @@ fun defautCharge(v: Int) = when {
     else -> null
 }
 
-private fun duree(s: Long) = when {
-    s >= 3600 -> "${s / 3600} h ${s / 60 % 60} min"
-    s >= 60 -> "${s / 60} min ${s % 60} s"
-    else -> "$s s"
-}
 
 /** Temps de charge des cinq injecteurs et temps depuis la mise du contact, en direct. */
 class EcranCharge(a: Actions) : Ecran(a) {
@@ -483,9 +489,9 @@ class EcranCharge(a: Actions) : Ecran(a) {
                 7,
             )
         }
-        ajouter(rubrique("Depuis la mise du contact"), 4)
-        ajouter(texte(duree(c.secondes), 28f, police = gras), 4)
-        note("Compteur du calculateur, remis à zéro à la coupure.", 2)
+        ajouter(rubrique("Compteur du calculateur"), 4)
+        ajouter(texte(String.format(Locale.FRANCE, "%,d", c.secondes), 28f, police = gras), 4)
+        note("Avance d'un par seconde. Ce qu'il compte n'est pas établi.", 2)
         note("Seuils et unité lus dans le programme, pas vérifiés sur la voiture.")
     }
 }

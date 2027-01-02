@@ -216,7 +216,14 @@ pub(crate) fn organes<P: PortK, S: Sortie>(
     en_direct(session, tampon, sortie, |session, tampon, sortie| {
         let reponse = session.lire(&[0x02, 0x21, 0x36]);
         tampon.vider(sortie);
-        Ok(lire_sorties(reponse?.octets(), profil))
+        let Some(mut table) = lire_sorties(reponse?.octets(), profil) else {
+            return Ok(None);
+        };
+        // Moteur tournant : l'écran bloque les tests. Régime non lu : pas de ligne.
+        if let Some(v) = regime(session, tampon, sortie) {
+            table.push_str(&format!("moteur\t{}\n", u8::from(v != 0.0)));
+        }
+        Ok(Some(table))
     })
 }
 
@@ -743,6 +750,13 @@ mod tests {
         };
         assert!(lancer(Rejeu::atelier(0, false), Mode::Organes, &mut r));
         assert!(r.tableaux[0].contains("pompe\t1\n"), "{}", r.tableaux[0]);
+        assert!(r.tableaux[0].contains("moteur\t0\n"), "{}", r.tableaux[0]);
+        let mut r = Recueil {
+            arret_apres: Some(1),
+            ..Recueil::default()
+        };
+        assert!(lancer(Rejeu::atelier(200, false), Mode::Organes, &mut r));
+        assert!(r.tableaux[0].contains("moteur\t1\n"), "{}", r.tableaux[0]);
         let mut r = Recueil {
             arret_apres: Some(1),
             ..Recueil::default()
