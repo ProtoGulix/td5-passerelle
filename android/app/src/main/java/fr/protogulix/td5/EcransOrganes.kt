@@ -501,9 +501,9 @@ class EcranCharge(a: Actions) : Ecran(a) {
                 7,
             )
         }
-        ajouter(rubrique("Cumul contact mis"), 4)
-        ajouter(texte(String.format(Locale.FRANCE, "%,d h %02d min", c.secondes / 3600, c.secondes % 3600 / 60), 28f, police = gras), 4)
-        note("Compteur du calculateur : arrêté contact coupé (constaté sur un véhicule).", 2)
+        ajouter(rubrique("Heures calculateur"), 4)
+        ajouter(texte(String.format(Locale.FRANCE, "%,d h", c.secondes / 3600), 28f, police = gras), 4)
+        note("Temps contact mis, véhicule précédent compris si le calculateur est d'occasion.", 2)
         note("Seuils et unité lus dans le programme, pas vérifiés sur la voiture.")
     }
 }
