@@ -405,13 +405,15 @@ class EcranCable(a: Actions) : Ecran(a) {
     private fun carte() = with(ui) {
         val c = Validation.carto
         val textes = colonne(texte("Carto en place", 14f, Teinte.DISCRET))
-        val titre = when {
-            c == null -> "Carto"
-            c.moteur.isEmpty() -> "Code inconnu"
-            else -> "Prévue pour un ${c.moteur}"
+        // Le code du programme en titre, et dessous ce qu'il désigne.
+        val titre = c?.programme?.ifEmpty { "Code non lu" } ?: "Carto"
+        val description = when {
+            c == null -> "Lecture de la carto"
+            c.famille.isEmpty() -> "Véhicule non reconnu"
+            else -> listOf(c.famille, c.moteur).filter { it.isNotEmpty() }.joinToString(" · ")
         }
         textes.addView(texte(titre, 20f, police = gras).place(haut = 2))
-        textes.addView(texte(c?.famille?.ifEmpty { "Véhicule non reconnu" } ?: "Lecture de la carto", 14f).place(haut = 2))
+        textes.addView(texte(description, 14f).place(haut = 2))
         val carte = ligne(
             icone(R.drawable.ic_chip).place(dp(28), dp(28)),
             textes.place(0, poids = 1f, gauche = 12),

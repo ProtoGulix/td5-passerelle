@@ -12,6 +12,7 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 
 ### Ajouté
 
+- Application Android 0.15.1 : la carte « Carto en place » affiche le code du programme, avec le véhicule et 10P/15P dessous.
 - Application Android 0.15.0 : profils par programme ([profils-programmes.csv](docs/donnees/profils-programmes.csv)). Le nom de la carto (`21 32`) est lu à chaque session ; sans profil, la charge injecteurs n'est pas lue et les écrans affichent « Programme non vérifié ». Essayé en simulé seulement.
 - Application Android 0.14.0 : VIN sur « Connexion » (`1A 87`, masqué, hors traces et rapport) et état de l'antidémarrage en lecture seule (`21 24`). Essayé en simulé seulement.
 - Application Android 0.13.0 : écran « Charge injecteurs » : les cinq temps de charge comparés et le temps depuis la mise du contact, par deux lectures mémoire figées (`05 23`). Essayé en simulé seulement.
