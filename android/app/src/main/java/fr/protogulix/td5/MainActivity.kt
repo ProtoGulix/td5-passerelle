@@ -74,7 +74,6 @@ class MainActivity : Activity(), Actions {
     private lateinit var usb: UsbManager
     override lateinit var ui: Ui
     private lateinit var contenu: FrameLayout
-    private lateinit var bandeauSimule: View
     private lateinit var barre: LinearLayout
     private lateinit var filetBarre: View
     private lateinit var ecrans: Map<Page, Ecran>
@@ -287,17 +286,12 @@ class MainActivity : Activity(), Actions {
             Page.CHARGE to EcranCharge(this@MainActivity),
             Page.ANTIDEMARRAGE to EcranAntidemarrage(this@MainActivity),
         )
-        bandeauSimule = texte("MODE SIMULÉ · aucune donnée de la voiture", 16f, police = gras).apply {
-            gravity = android.view.Gravity.CENTER
-            setBackgroundColor(Teinte.SIMULE)
-        }.marges(12, 10)
         contenu = Balayage(context) { sens ->
             if (page.onglet) Page.values().getOrNull(page.ordinal + sens)?.takeIf { it.onglet }?.let { aller(it) }
         }
         barre = ligne().apply { setBackgroundColor(Teinte.BOUTON) }
         filetBarre = filet(Teinte.TRAIT_FORT, 2)
         val racine = colonne(
-            bandeauSimule.place(),
             contenu.place(MATCH_PARENT, 0, 1f),
             filetBarre,
             barre.place(),
@@ -391,7 +385,6 @@ class MainActivity : Activity(), Actions {
     override fun actualiser() {
         // La série simulée a son fichier : elle ne prend pas la place de celle de la voiture.
         if (!enCours) SerieTests.ouvrir(java.io.File(filesDir, if (simule) "serie-simulee.txt" else "serie.txt"))
-        bandeauSimule.visibility = if (simule) View.VISIBLE else View.GONE
         surveiller()
         ecrans.getValue(page).actualiser()
         if (enCours || (ecranAllume && Trajet.actif) || page == Page.ROUTE || page == Page.VALEUR) {
