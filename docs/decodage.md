@@ -8,7 +8,20 @@ Document à mettre à jour dans toute PR qui décode quelque chose. Trames : [pr
 
 ## Profils par programme
 
-Ce qui dépend du programme est dans [donnees/profils-programmes.csv](donnees/profils-programmes.csv), compilé dans l'application : adresses en mémoire vive, bits de `21 20`, `21 1E` et `21 36`. Seul `sttlp009` a un profil ; son état de preuve est celui des sections ci-dessous. Les positions des mesures (`mesures-td5.csv`) et le codage `21 3D` restent communs, ce qui n'est **pas vérifié** sur d'autres programmes.
+Ce qui dépend du programme est dans [donnees/profils-programmes.csv](donnees/profils-programmes.csv), compilé dans l'application : adresses en mémoire vive, bits de `21 20`, `21 1E` et `21 36`. L'état de preuve des sections ci-dessous vaut pour `sttlp009`.
+
+Les 12 autres programmes NNN viennent d'une analyse **statique** des binaires TestBook publiés sur [andrewrevill.co.uk](https://www.andrewrevill.co.uk/) (MapFirmwareLibrary, non déposés ici). Rien n'a été émulé ni essayé sur véhicule. Les 13 ont les mêmes 38 identifiants du service 21, de mêmes longueurs.
+
+| Programmes | Charge | Compteur |
+| --- | --- | --- |
+| `sttlp009` `sttlp010` `sttdp010` `sutdp014` `sutzp005` | `0x0DAA` | `0x0F5C` |
+| `sttdp009` `sutdp012` `sutzp004` | `0x0DA8` | `0x0F58` |
+| `svtnp003` `svtnp005` `svtnp006` | `0x0DB6` | `0x0F78` |
+| `swtnp004` `swtnp006` | `0x0DB8` | `0x0F7C` |
+
+* Adresses : motifs d'instructions dans les 13 binaires ; compteur recoupé avec la table de corrélation de MEMS Tools, charge avec la seconde entrée `42` de la table 21.
+* `21 20` et `21 36` : mêmes positions sur les 13.
+* `21 1E` octet 0 : identique sur les 8 programmes `st*` / `su*`, non retrouvé sur `sv*` / `sw*`. Octet 1 (frein, clim, gamme courte) : non comparé. Ces contacteurs sont absents des profils. Les positions des mesures (`mesures-td5.csv`) et le codage `21 3D` restent communs, ce qui n'est **pas vérifié** sur d'autres programmes.
 
 Pour un autre programme : sauvegarder sa mémoire, refaire l'analyse, ajouter ses lignes. Sans profil, aucune lecture mémoire vive ; les bits sont ceux de `sttlp009`, signalés « non vérifiés ».
 
