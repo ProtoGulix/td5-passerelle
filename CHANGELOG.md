@@ -12,6 +12,8 @@ Toutes les évolutions notables du projet sont consignées ici. Le format suit [
 
 ### Ajouté
 
+- Application Android 0.15.3 : VIN du calculateur décodé (11 caractères puis la série en BCD), « Coupe le moteur » en rouge sur « Organes », compteur affiché en « Heures calculateur ». Les écrans de Diagnostic montrent leurs valeurs en gris avant la lecture, sans écran vide.
+- Application Android 0.15.2 : sur « Organes », les tests sont bloqués tant que le moteur n'est pas lu à l'arrêt. Le compteur de « Charge injecteurs » n'est plus présenté comme une durée depuis le contact (démenti sur véhicule). Quand le VIN n'est pas repéré, la carte VIN montre la réponse brute, à l'écran seulement.
 - Application Android 0.15.1 : la carte « Carto en place » affiche le code du programme, avec le véhicule et 10P/15P dessous.
 - Application Android 0.15.0 : profils par programme ([profils-programmes.csv](docs/donnees/profils-programmes.csv)). 28 programmes, NNN et MSB. Le nom de la carto (`21 32`) est lu à chaque session ; sans profil, la charge injecteurs n'est pas lue et les écrans affichent « Programme non vérifié ». Essayé en simulé seulement.
 - Application Android 0.14.0 : VIN sur « Connexion » (`1A 87`, masqué, hors traces et rapport) et état de l'antidémarrage en lecture seule (`21 24`). Essayé en simulé seulement.

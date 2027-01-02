@@ -59,6 +59,7 @@ class EcranOrganes(a: Actions) : Ecran(a) {
     }
 
     override fun bandeau() = when {
+        moteurTournant() -> Bandeau("Coupe le moteur", "Tests bloqués", Teinte.ERREUR)
         a.enEssai() && Direct.organes != null -> Bandeau("Organes", "En direct", Teinte.BON)
         a.enEssai() -> Bandeau("Organes", "Connexion…", Teinte.ATTENTION)
         Direct.organes != null -> Bandeau("Organes", "Lecture arrêtée")
@@ -81,6 +82,8 @@ class EcranOrganes(a: Actions) : Ecran(a) {
         if (o != null || etat.isNotEmpty()) {
             noms.addView(texte(etat, 15f, if (actif) Teinte.BON else Teinte.DISCRET, gras).place(haut = 2))
         }
+        // La ligne qui mène aux injecteurs n'a pas de valeur : elle reste noire.
+        if (etat.isNotEmpty()) noms.alpha = if (a.enEssai() && Direct.organes != null) 1f else PALE
         val contenu = ligne(noms.place(0, poids = 1f), fin.place(WRAP_CONTENT, gauche = 10))
         contenu.minimumHeight = dp(76)
         ajouter(colonne(contenu.marges(0, 6), filet()))
@@ -88,8 +91,8 @@ class EcranOrganes(a: Actions) : Ecran(a) {
 
     private fun tester(o: Organe) {
         val lu = Direct.organes?.get(o.cle)
-        val bouton = ui.bouton("Tester", taille = 16f) { a.testerOrgane(o) }
-        bouton.actif(!Trajet.actif)
+        val bouton = boutonTest(ui) { a.testerOrgane(o) }
+        bouton.bloquer(!Trajet.actif && moteurArrete())
         val etat = when (lu) {
             true -> o.oui
             false -> o.non
@@ -101,6 +104,7 @@ class EcranOrganes(a: Actions) : Ecran(a) {
     override fun dessiner() = with(ui) {
         corps.removeAllViews()
         if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
+        blocage()?.let { note(it) }
         ajouter(rubrique("Carburant et préchauffage"), 4)
         CARBURANT.forEach(::tester)
         val injecteurs = ligne(texte("›", 26f))
@@ -117,8 +121,29 @@ class EcranOrganes(a: Actions) : Ecran(a) {
             null -> "—"
         }
         ligneOrgane(null, "Relais principal", "Lecture seule", etat, relais == true, ligne())
-        note("Test : moteur arrêté, contact mis.")
+        if (moteurArrete()) note("Test : moteur arrêté, contact mis.")
     }
+}
+
+/** Moteur lu à l'arrêt. Le cœur relit le régime juste avant tout envoi. */
+private fun moteurArrete() = Direct.organes?.get("moteur") == false
+
+private fun moteurTournant() = Direct.organes?.get("moteur") == true
+
+private fun boutonTest(ui: Ui, action: () -> Unit) =
+    ui.bouton("Tester", couleur = if (moteurTournant()) Teinte.ERREUR else Teinte.TEXTE, taille = 16f, action = action)
+
+/** Moteur tournant : rouge, et bien visible. Autre blocage : grisé. */
+private fun Bouton.bloquer(libre: Boolean) {
+    actif(libre)
+    if (moteurTournant()) vue.alpha = 1f
+}
+
+/** Pourquoi les tests sont bloqués, ou `null`. */
+private fun blocage() = when (Direct.organes?.get("moteur")) {
+    false -> null
+    true -> "Moteur tournant. Coupe-le, laisse le contact, puis « Lire »."
+    null -> "Tests bloqués tant que le régime n'est pas lu : « Lire » sur l'écran Organes."
 }
 
 /** Issue d'un test, commune aux organes et aux injecteurs. */
@@ -299,7 +324,7 @@ class EcranTestInjecteurs(a: Actions) : Ecran(a) {
         a.actualiser()
     }
 
-    override fun bandeau() = Bandeau(
+    override fun bandeau() = if (moteurTournant()) Bandeau("Coupe le moteur", "Tests bloqués", Teinte.ERREUR) else Bandeau(
         "Injecteurs",
         if (a.enEssai()) "Envoi en cours" else "Une impulsion",
         if (a.enEssai()) Teinte.ATTENTION else Teinte.SOMBRE,
@@ -316,7 +341,7 @@ class EcranTestInjecteurs(a: Actions) : Ecran(a) {
 
     override fun dessiner() = with(ui) {
         corps.removeAllViews()
-        note("Moteur arrêté : écoute le claquement.")
+        note(blocage() ?: "Moteur arrêté : écoute le claquement.")
         val t = Direct.test
         val n = numero()
         if (t != null && n != null) {
@@ -328,8 +353,8 @@ class EcranTestInjecteurs(a: Actions) : Ecran(a) {
         }
         if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
         for (i in 1..5) {
-            val bouton = ui.bouton("Tester", taille = 16f) { a.impulsionInjecteur(i) }
-            bouton.actif(a.libre())
+            val bouton = boutonTest(ui) { a.impulsionInjecteur(i) }
+            bouton.bloquer(a.libre() && moteurArrete())
             val contenu = ligne(
                 texte("Injecteur $i", 17f, police = gras).place(0, poids = 1f),
                 bouton.vue.place(WRAP_CONTENT, gauche = 10),
@@ -394,9 +419,10 @@ class EcranCapteurs(a: Actions) : Ecran(a) {
     override fun dessiner() = with(ui) {
         corps.removeAllViews()
         if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
-        val volts = Direct.capteurs ?: return@with vide(R.drawable.ic_play, "Rien de lu", "Lance la lecture.")
+        val volts = Direct.capteurs
+        griser(a.enEssai() && volts != null)
         voies.forEach { (voie, nom) ->
-            rang(nom, volts[voie]?.let { String.format(Locale.FRANCE, "%.2f V", it) } ?: "—", false)
+            rang(nom, volts?.get(voie)?.let { String.format(Locale.FRANCE, "%.2f V", it) } ?: "—", false)
         }
         note("Capteur muet : tension collée près de 0 ou 5 V.")
     }
@@ -411,11 +437,6 @@ fun defautCharge(v: Int) = when {
     else -> null
 }
 
-private fun duree(s: Long) = when {
-    s >= 3600 -> "${s / 3600} h ${s / 60 % 60} min"
-    s >= 60 -> "${s / 60} min ${s % 60} s"
-    else -> "$s s"
-}
 
 /** Temps de charge des cinq injecteurs et temps depuis la mise du contact, en direct. */
 class EcranCharge(a: Actions) : Ecran(a) {
@@ -452,40 +473,42 @@ class EcranCharge(a: Actions) : Ecran(a) {
         corps.removeAllViews()
         if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
         val c = Direct.charge
-            ?: return@with if (Validation.profil == false) {
-                val nom = Validation.carto?.programme?.ifEmpty { null } ?: "non lu"
-                vide(R.drawable.ic_warn, "Rien n'est lu", "Programme $nom sans profil : l'adresse de ces valeurs n'est pas connue.")
-            } else {
-                vide(R.drawable.ic_play, "Rien de lu", "Moteur au ralenti, puis lance la lecture.")
-            }
-        note("Temps de charge, sans unité. Normal : 251 à 449.", 4)
-        val normaux = c.temps.filter { defautCharge(it) == null }.sorted()
+        if (c == null && Validation.profil == false) {
+            val nom = Validation.carto?.programme?.ifEmpty { null } ?: "non lu"
+            corps.alpha = 1f
+            return@with vide(R.drawable.ic_warn, "Rien n'est lu", "Programme $nom sans profil : l'adresse de ces valeurs n'est pas connue.")
+        }
+        griser(a.enEssai() && c != null)
+        note("Temps de charge, sans unité. Normal : 251 à 449. Moteur au ralenti.", 4)
+        val normaux = c?.temps.orEmpty().filter { defautCharge(it) == null }.sorted()
         val mediane = normaux.getOrNull(normaux.size / 2)
-        c.temps.forEachIndexed { i, v ->
-            val defaut = defautCharge(v)
+        repeat(5) { i ->
+            val v = c?.temps?.getOrNull(i)
+            val defaut = v?.let(::defautCharge)
             val couleur = if (defaut == null) Teinte.TEXTE else Teinte.ERREUR
-            val part = if (v == 0x8000) 0f else (v / 500f).coerceIn(0f, 1f)
+            val part = if (v == null || v == 0x8000) 0f else (v / 500f).coerceIn(0f, 1f)
             val barre = ligne(
                 View(context).apply { setBackgroundColor(couleur) }.place(0, dp(12), part),
                 View(context).apply { setBackgroundColor(Teinte.TRAIT) }.place(0, dp(12), 1f - part),
             )
-            val ecart = mediane?.takeIf { v != 0x8000 }?.let { String.format(Locale.FRANCE, " · écart %+d", v - it) }.orEmpty()
+            val ecart = mediane?.takeIf { v != null && v != 0x8000 }?.let { String.format(Locale.FRANCE, " · écart %+d", v!! - it) }.orEmpty()
+            val verdict = if (v == null) "—" else (defaut ?: "Normal") + ecart
             ajouter(
                 colonne(
                     ligne(
                         texte("Injecteur ${i + 1}", 17f, police = gras).place(0, poids = 1f),
-                        texte(if (v == 0x8000) "—" else "$v", 22f, couleur, gras).place(WRAP_CONTENT),
+                        texte(if (v == null || v == 0x8000) "—" else "$v", 22f, couleur, gras).place(WRAP_CONTENT),
                     ),
                     barre.place(haut = 4),
-                    texte((defaut ?: "Normal") + ecart, 14f, if (defaut == null) Teinte.DISCRET else couleur, gras).place(haut = 3),
+                    texte(verdict, 14f, if (defaut == null) Teinte.DISCRET else couleur, gras).place(haut = 3),
                     filet().apply { (layoutParams as android.widget.LinearLayout.LayoutParams).topMargin = dp(7) },
                 ),
                 7,
             )
         }
-        ajouter(rubrique("Depuis la mise du contact"), 4)
-        ajouter(texte(duree(c.secondes), 28f, police = gras), 4)
-        note("Compteur du calculateur, remis à zéro à la coupure.", 2)
+        ajouter(rubrique("Heures calculateur"), 4)
+        ajouter(texte(c?.let { String.format(Locale.FRANCE, "%,d h", it.secondes / 3600) } ?: "—", 28f, police = gras), 4)
+        note("Temps contact mis, véhicule précédent compris si le calculateur est d'occasion.", 2)
         note("Seuils et unité lus dans le programme, pas vérifiés sur la voiture.")
     }
 }
@@ -524,8 +547,9 @@ class EcranAntidemarrage(a: Actions) : Ecran(a) {
         corps.removeAllViews()
         if (Trajet.actif) note("Arrêter d'abord l'enregistrement.")
         val etat = Direct.antidemarrage
-            ?: return@with vide(R.drawable.ic_play, "Rien de lu", "Contact mis, puis lance la lecture.")
+        griser(a.enEssai() && etat != null)
         val (titre, detail) = when (etat) {
+            null -> "—" to "Contact mis, puis « Lire »."
             0 -> "Mise sous tension" to "Vérification pas encore commencée."
             1 -> "En attente" to "Aucun échange avec l'alarme pour l'instant."
             2 -> "Séquence terminée" to "La vérification est allée à son terme. Ce que donne un refus n'est pas connu."

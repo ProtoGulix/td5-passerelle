@@ -124,6 +124,9 @@ data class Bande(val texte: String, val fondu: Int, val couleur: Int, val cible:
  * Un écran : un bandeau d'état, un contenu reconstruit quand les données
  * changent, et des commandes fixes en bas (un appui n'est pas interrompu).
  */
+/** Opacité d'une valeur qui n'est pas lue en direct. */
+const val PALE = 0.45f
+
 abstract class Ecran(protected val a: Actions) {
     protected val ui = a.ui
     protected val corps = ui.colonne()
@@ -237,6 +240,11 @@ abstract class Ecran(protected val a: Actions) {
         ui.texte(contenu, 15f, Teinte.DISCRET).apply { setLineSpacing(0f, 1.2f) },
         haut,
     )
+
+    /** Grise ce qui n'est pas en direct : une valeur absente ou ancienne ne trompe pas. */
+    protected fun griser(direct: Boolean) {
+        corps.alpha = if (direct) 1f else PALE
+    }
 
     /** Ligne « nom … état » des lectures en clair. */
     protected fun rang(libelle: String, valeur: String, actif: Boolean, detail: String = "") = with(ui) {
@@ -379,7 +387,10 @@ class EcranCable(a: Actions) : Ecran(a) {
 
     private fun carteVin(vin: String): Unit = with(ui) {
         val clair = montre == vin
-        val masque = vin.take(3) + "•".repeat(vin.length - 7) + vin.takeLast(4)
+        // `?texte|hexa` : réponse dont le VIN n'a pas été repéré.
+        val brut = vin.startsWith("?")
+        val masque = if (brut) "Non repéré dans la réponse" else vin.take(3) + "•".repeat(vin.length - 7) + vin.takeLast(4)
+        val montrable = if (brut) vin.drop(1).replace("|", "\n\n") else vin
         val lien = texte(if (clair) "Masquer" else "Afficher", 15f, police = gras).apply {
             gravity = Gravity.CENTER
             minimumHeight = dp(48)
@@ -391,8 +402,8 @@ class EcranCable(a: Actions) : Ecran(a) {
         }
         val carte = ligne(
             colonne(
-                texte("Numéro de châssis (VIN)", 14f, Teinte.DISCRET),
-                texte(if (clair) vin else masque, 18f, police = gras).place(haut = 2),
+                texte("VIN enregistré dans le calculateur", 14f, Teinte.DISCRET),
+                texte(if (clair) montrable else masque, if (clair && brut) 14f else 18f, police = gras).place(haut = 2),
             ).place(0, poids = 1f),
             lien.place(WRAP_CONTENT, gauche = 8),
         )
@@ -528,18 +539,12 @@ class EcranValeurs(a: Actions) : Ecran(a) {
         (droite.vue.layoutParams as LinearLayout.LayoutParams).leftMargin = if (Trajet.actif || direct) ui.dp(10) else 0
     }
 
-    override fun empreinte(): Any = listOf(Historique.version, a.seuils, rien())
+    override fun empreinte(): Any = listOf(Historique.version, a.seuils, rien(), Trajet.actif, a.valeursEnDirect())
 
     private var tuiles: List<Tuile> = emptyList()
     private var disposition: List<String>? = null
 
     override fun dessiner() = with(ui) {
-        if (rien()) {
-            disposition = null
-            corps.removeAllViews()
-            vide(R.drawable.ic_play, "Rien de lu", "Lance la lecture.")
-            return@with
-        }
         val suite = SUITE.filter { Historique.connue(it) }
         if (suite != disposition) {
             disposition = suite
@@ -568,7 +573,11 @@ class EcranValeurs(a: Actions) : Ecran(a) {
                 }
             }
         }
-        tuiles.forEach { it.maj() }
+        val direct = Trajet.actif || a.valeursEnDirect()
+        tuiles.forEach {
+            it.maj()
+            it.vue.alpha = if (direct && !it.vide) 1f else PALE
+        }
     }
 }
 

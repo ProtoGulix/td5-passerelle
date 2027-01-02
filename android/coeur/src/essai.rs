@@ -511,21 +511,47 @@ fn identification<P: PortK, S: Sortie>(
                 sortie.tableau(&format!("vin\t{v}\n"));
             }
             // La forme seule, pour établir le format sans rien divulguer.
-            None => sortie.ligne(&format!("VIN non reconnu, forme : {}", forme(r.octets()))),
+            None => {
+                sortie.ligne(&format!("VIN non reconnu, forme : {}", forme(r.octets())));
+                // Le contenu va à l'écran seulement, pour repérer le VIN à l'œil.
+                sortie.tableau(&format!("vin\t{}\n", brut(r.octets())));
+            }
         },
         Err(e) => sortie.ligne(&format!("VIN non lu : {e}")),
     }
 }
 
-/// 17 caractères de VIN : ceux qui commencent par `SAL` (Land Rover), sinon une
-/// suite d'exactement 17. Le format de la réponse n'est pas établi.
+/// VIN de la réponse : 11 caractères en ASCII qui commencent par `SAL` (Land Rover),
+/// puis les 6 chiffres du numéro de série en BCD sur 3 octets.
 fn vin(octets: &[u8]) -> Option<String> {
     let admis = |o: &u8| (o.is_ascii_digit() || o.is_ascii_uppercase()) && !b"IOQ".contains(o);
-    octets
-        .windows(17)
-        .find(|f| f.starts_with(b"SAL") && f.iter().all(admis))
-        .or_else(|| octets.split(|o| !admis(o)).find(|f| f.len() == 17))
-        .map(|f| f.iter().map(|&o| char::from(o)).collect())
+    octets.windows(14).find_map(|f| {
+        let (tete, serie) = f.split_at(11);
+        let bcd = |o: &u8| o >> 4 <= 9 && o & 0x0F <= 9;
+        (tete.starts_with(b"SAL") && tete.iter().all(admis) && serie.iter().all(bcd)).then(|| {
+            let mut v: String = tete.iter().map(|&o| char::from(o)).collect();
+            v.extend(serie.iter().map(|o| format!("{o:02X}")));
+            v
+        })
+    })
+}
+
+/// `?texte|hexa` des données de la réponse, sans longueur, service ni somme.
+fn brut(octets: &[u8]) -> String {
+    let fin = octets.len().saturating_sub(1);
+    let donnees = octets.get(3..fin).unwrap_or(&[]);
+    let texte: String = donnees
+        .iter()
+        .map(|&o| {
+            if o.is_ascii_graphic() && o != b'|' {
+                char::from(o)
+            } else {
+                '·'
+            }
+        })
+        .collect();
+    let hexa: Vec<String> = donnees.iter().map(|o| format!("{o:02X}")).collect();
+    format!("?{texte}|{}", hexa.join(" "))
 }
 
 /// `x` pour un caractère imprimable, `.` pour le reste.
@@ -960,11 +986,14 @@ mod tests {
     }
 
     #[test]
-    fn vin_extrait_sans_format_connu() {
+    fn vin_ascii_puis_serie_en_bcd() {
         let mut r = vec![0x16, 0x5A, 0x87, 0x01];
-        r.extend(b"AB1SALEXEMPLE0000000\x00");
-        assert_eq!(vin(&r).as_deref(), Some("SALEXEMPLE0000000"));
+        r.extend(b"AB1SALEXEMPLE0\x12\x34\x56\x00");
+        assert_eq!(vin(&r).as_deref(), Some("SALEXEMPLE0123456"));
+        // Série qui n'est pas du BCD : rien d'inventé.
+        assert_eq!(vin(b"SALEXEMPLE0\xFF\xFF\xFF"), None);
         assert_eq!(vin(b"\x01ABC"), None);
+        assert_eq!(brut(&[5, 0x5A, 0x87, b'A', 0, 0x12, 9]), "?A··|41 00 12");
     }
 
     #[test]

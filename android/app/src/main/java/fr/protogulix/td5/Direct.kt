@@ -103,7 +103,10 @@ object Direct {
                 tete.getOrElse(2) { "" },
                 tete.getOrElse(3) { "" },
                 tete.getOrNull(4)?.toIntOrNull() ?: 0,
-            )
+            ).also {
+                // Refus moteur tournant : la liste se bloque aussi.
+                if (it.verdict == "moteur") organes = organes?.plus("moteur" to true)
+            }
             else -> return
         }
         version++
