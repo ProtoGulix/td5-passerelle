@@ -168,7 +168,7 @@ abstract class Ecran(protected val a: Actions) {
         commandes()
         dessinerBande()
         val b = bandeau()
-        val e = listOf(b, empreinte())
+        val e = listOf(b, a.simule, empreinte())
         if (e == vu) return
         vu = e
         dessinerBandeau(b)
@@ -209,20 +209,23 @@ abstract class Ecran(protected val a: Actions) {
     }
 
     private fun dessinerBandeau(b: Bandeau) = with(ui) {
+        // En mode simulé, le bandeau passe en jaune et le dit à côté de l'engrenage.
+        val encre = if (a.simule) Teinte.TEXTE else Teinte.FOND
         fun touche(icone: Int, nom: String, action: () -> Unit) = FrameLayout(context).apply {
             contentDescription = nom
-            addView(icone(icone, Teinte.FOND), FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER))
+            addView(icone(icone, encre), FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER))
             setOnClickListener { action() }
         }.place(dp(56), dp(56))
         tete.removeAllViews()
-        tete.setBackgroundColor(b.couleur)
+        tete.setBackgroundColor(if (a.simule) Teinte.SIMULE else b.couleur)
         tete.minimumHeight = dp(72)
         tete.setPadding(dp(if (retour) 4 else 16), dp(6), dp(if (retour) 16 else 4), dp(6))
         if (retour) tete.addView(touche(R.drawable.ic_back, "Retour") { a.retour() })
-        val titres = colonne(texte(b.titre.uppercase(), 22f, Teinte.FOND, gras))
-        if (b.detail.isNotEmpty()) titres.addView(texte(b.detail, 15f, Teinte.FOND).place(haut = 4))
+        val titres = colonne(texte(b.titre.uppercase(), 22f, encre, gras))
+        if (b.detail.isNotEmpty()) titres.addView(texte(b.detail, 15f, encre).place(haut = 4))
         tete.addView(titres.place(0, poids = 1f))
         if (modeRoute) tete.addView(touche(R.drawable.ic_road, "Mode route") { a.aller(Page.ROUTE) })
+        if (a.simule) tete.addView(texte("SIMULÉ", 16f, encre, gras).place(WRAP_CONTENT, gauche = 6))
         val cible = if (retour) reglage else Page.PARAMETRES
         if (cible != null) tete.addView(touche(R.drawable.ic_gear, cible.libelle) { a.aller(cible) })
     }
