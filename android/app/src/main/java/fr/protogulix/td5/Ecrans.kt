@@ -379,7 +379,10 @@ class EcranCable(a: Actions) : Ecran(a) {
 
     private fun carteVin(vin: String): Unit = with(ui) {
         val clair = montre == vin
-        val masque = vin.take(3) + "•".repeat(vin.length - 7) + vin.takeLast(4)
+        // `?texte|hexa` : réponse dont le VIN n'a pas été repéré.
+        val brut = vin.startsWith("?")
+        val masque = if (brut) "Non repéré dans la réponse" else vin.take(3) + "•".repeat(vin.length - 7) + vin.takeLast(4)
+        val montrable = if (brut) vin.drop(1).replace("|", "\n\n") else vin
         val lien = texte(if (clair) "Masquer" else "Afficher", 15f, police = gras).apply {
             gravity = Gravity.CENTER
             minimumHeight = dp(48)
@@ -392,7 +395,7 @@ class EcranCable(a: Actions) : Ecran(a) {
         val carte = ligne(
             colonne(
                 texte("Numéro de châssis (VIN)", 14f, Teinte.DISCRET),
-                texte(if (clair) vin else masque, 18f, police = gras).place(haut = 2),
+                texte(if (clair) montrable else masque, if (clair && brut) 14f else 18f, police = gras).place(haut = 2),
             ).place(0, poids = 1f),
             lien.place(WRAP_CONTENT, gauche = 8),
         )
