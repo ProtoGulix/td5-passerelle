@@ -1105,13 +1105,13 @@ class MainActivity : Activity(), Actions {
     override fun partager(traces: List<FichierTrace>) {
         if (traces.isEmpty()) return
         JournalApp.geste("Partager ${traces.size} trace(s)")
-        val envoi = if (traces.size == 1) {
-            Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, traces[0].uri)
+        val uris = traces.map { PartageTexte.uri(this, it) }
+        val envoi = if (uris.size == 1) {
+            Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
         } else {
-            Intent(Intent.ACTION_SEND_MULTIPLE)
-                .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(traces.map { it.uri }))
+            Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
         }
-        envoi.setType("application/octet-stream").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        envoi.setType("text/plain").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(envoi, "Partager"))
     }
 
